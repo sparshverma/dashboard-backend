@@ -1,0 +1,60 @@
+import { NestFactory } from "@nestjs/core";
+import { ValidationPipe } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import type { NextFunction, Request, Response } from "express";
+import { AppModule } from "./app.module";
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, { rawBody: true });
+  
+  app.setGlobalPrefix("api");
+
+  app.enableCors({
+    origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ["http://localhost:3000", "https://www.zitboard.com"],
+    credentials: true,
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.set("trust proxy", 1);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const isProd = process.env.NODE_ENV === "production";
+    const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "http");
+    if (isProd && proto !== "https") {
+      res.status(426).json({ message: "HTTPS is required" });
+      return;
+    }
+
+    // Minimal secure defaults without adding another middleware dependency.
+    if (isProd) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Frame-Options", "DENY");
+    }
+
+    next();
+  });
+
+  const config = new DocumentBuilder()
+    .setTitle("Dashboard API")
+    .setDescription("Multi-tenant SaaS API for sales, hiring, AI, and billing")
+    .setVersion("0.1.0")
+    .addBearerAuth()
+    .build();
+
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup("api/docs", app, document);
+
+  const port = Number(process.env.PORT || process.env.APP_PORT || 4000);
+  await app.listen(port, "0.0.0.0");
+}
+
+bootstrap();

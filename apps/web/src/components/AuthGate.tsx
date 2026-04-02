@@ -1,0 +1,132 @@
+"use client";
+
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { clearTokens, getAccessToken, saveTokens } from "../lib/auth";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+
+export function AuthGate({ children }: { children: ReactNode }) {
+  const [tenantId, setTenantId] = useState(DEFAULT_TENANT);
+  const [email, setEmail] = useState("admin@example.com");
+  const [fullName, setFullName] = useState("Demo Admin");
+  const [role, setRole] = useState<"owner" | "admin" | "member">("admin");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isMounted, setIsMounted] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsMounted(true);
+    setToken(getAccessToken());
+  }, []);
+
+  if (!isMounted) return null;
+
+  async function devLogin() {
+    setBusy(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/dev-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, fullName, tenantId, role }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Login failed with ${res.status}`);
+      }
+
+      const data = (await res.json()) as { accessToken: string; refreshToken: string };
+      saveTokens(data.accessToken, data.refreshToken);
+      window.location.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function signOut() {
+    void fetch(`${API_BASE}/auth/logout`, { method: "POST" }).finally(() => {
+      clearTokens();
+      window.location.reload();
+    });
+  }
+
+  if (token) {
+    return (
+      <>
+        <div className="auth-strip">
+          <span>Signed in</span>
+          <button onClick={signOut}>Sign out</button>
+        </div>
+        {children}
+      </>
+    );
+  }
+
+  return (
+    <main className="auth-page">
+      <section className="auth-card">
+        <p className="kicker">Authentication</p>
+        <h1>Sign in to your tenant workspace</h1>
+        <p>Use Google OAuth for production or dev login while credentials are being wired.</p>
+
+        <div className="auth-actions">
+          <a
+            className="oauth-link"
+            href={`${API_BASE}/auth/oauth/google/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+          >
+            Continue with Google
+          </a>
+          <a
+            className="oauth-link"
+            href={`${API_BASE}/auth/oauth/microsoft/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+          >
+            Continue with Microsoft
+          </a>
+          <a
+            className="oauth-link"
+            href={`${API_BASE}/auth/oauth/auth0/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+          >
+            Continue with Auth0
+          </a>
+          <a
+            className="oauth-link"
+            href={`${API_BASE}/auth/oauth/clerk/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+          >
+            Continue with Clerk
+          </a>
+        </div>
+
+        <div className="auth-divider">Developer Access</div>
+        <label>
+          Tenant ID
+          <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} />
+        </label>
+        <label>
+          Email
+          <input value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Full name
+          <input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        </label>
+        <label>
+          Role
+          <select value={role} onChange={(e) => setRole(e.target.value as "owner" | "admin" | "member")}>
+            <option value="owner">owner</option>
+            <option value="admin">admin</option>
+            <option value="member">member</option>
+          </select>
+        </label>
+
+        <button disabled={busy} onClick={devLogin}>{busy ? "Signing in..." : "Dev login"}</button>
+        {error ? <p className="auth-error">{error}</p> : null}
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,72 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dashboard-alerts
+  namespace: dashboard
+spec:
+  groups:
+    - name: dashboard-alerts
+      rules:
+        - alert: HighApiErrorRate
+          expr: rate(http_requests_total{status=~"5.."}[5m]) > 1
+          for: 10m
+          labels:
+            severity: critical
+            service: api
+            route: platform-oncall
+          annotations:
+            summary: "High API error rate"
+            description: "API 5xx rate exceeded threshold for 10m"
+            runbook: "docs/slo-alerting.md#api-slos"
+        - alert: HighWebErrorRate
+          expr: rate(http_requests_total{service="web",status=~"5.."}[5m]) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+            service: web
+            route: frontend-oncall
+          annotations:
+            summary: "High Web error rate"
+            description: "Web 5xx rate exceeded threshold for 10m"
+            runbook: "docs/slo-alerting.md#web-slos"
+        - alert: HighMlErrorRate
+          expr: rate(http_requests_total{service="ml-service",status=~"5.."}[5m]) > 0.3
+          for: 10m
+          labels:
+            severity: warning
+            service: ml-service
+            route: data-oncall
+          annotations:
+            summary: "High ML error rate"
+            description: "ML service 5xx rate exceeded threshold for 10m"
+            runbook: "docs/slo-alerting.md#ml-service-slos"
+        - alert: IngestionJobFailures
+          expr: increase(ingestion_job_failures_total[15m]) > 5
+          for: 5m
+          labels:
+            severity: critical
+            service: ingestion
+            route: data-oncall
+          annotations:
+            summary: "Ingestion failures spike"
+            description: "More than 5 ingestion failures in 15 minutes"
+            runbook: "docs/slo-alerting.md#ingestion-slos"
+        - alert: IngestionJobStalled
+          expr: time() - max(ingestion_job_last_success_timestamp_seconds) > 1800
+          for: 5m
+          labels:
+            severity: critical
+            service: ingestion
+            route: data-oncall
+          annotations:
+            summary: "Ingestion job stalled"
+            description: "No successful ingestion run for over 30 minutes"
+            runbook: "docs/slo-alerting.md#ingestion-slos"
+        - alert: ApiPodHighCpu
+          expr: avg(rate(container_cpu_usage_seconds_total{pod=~"api-.*"}[5m])) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "API pod CPU too high"
+            description: "Average CPU usage over threshold for 10m"

@@ -1,0 +1,4 @@
+
+> @dashboard/api@0.1.0 build B:\VS Code\Dashboard\apps\api
+> nest build
+

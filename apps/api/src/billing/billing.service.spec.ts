@@ -1,0 +1,137 @@
+import { BillingService } from "./billing.service";
+
+describe("BillingService", () => {
+  const prismaMock = {
+    subscription: {
+      upsert: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn().mockResolvedValue(undefined),
+    },
+    stripeWebhookEvent: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+  };
+  const auditMock = {
+    log: jest.fn(),
+  };
+
+  const stripeMock = {
+    checkout: {
+      sessions: {
+        create: jest.fn().mockResolvedValue({ id: "cs_123" }),
+      },
+    },
+    webhooks: {
+      constructEvent: jest.fn().mockReturnValue({
+        id: "evt_sub_updated_1",
+        livemode: false,
+        type: "customer.subscription.updated",
+        data: {
+          object: {
+            id: "sub_123",
+            status: "active",
+            current_period_start: 1_710_000_000,
+            current_period_end: 1_712_592_000,
+            trial_start: null,
+            trial_end: null,
+            cancel_at_period_end: false,
+            canceled_at: null,
+            metadata: { tenantId: "tenant-a" },
+            items: { data: [{ price: { id: "price_pro" } }] },
+          },
+        },
+      }),
+    },
+  };
+
+  let service: BillingService;
+
+  beforeEach(() => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_123";
+    service = new BillingService(prismaMock as never, auditMock as never);
+    (service as unknown as Record<string, unknown>).stripe = stripeMock;
+
+    prismaMock.subscription.findUnique.mockResolvedValue(null);
+    prismaMock.stripeWebhookEvent.findUnique.mockResolvedValue(null);
+    prismaMock.stripeWebhookEvent.create.mockResolvedValue({ id: "wbe_1" });
+    prismaMock.stripeWebhookEvent.update.mockResolvedValue({ id: "wbe_1" });
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    delete process.env.STRIPE_SECRET_KEY;
+  });
+
+  it("creates checkout session", async () => {
+    const result = await service.createCheckoutSession("tenant-a", "price_pro", "owner@example.com");
+    expect(stripeMock.checkout.sessions.create).toHaveBeenCalled();
+    expect(result.id).toBe("cs_123");
+  });
+
+  it("syncs subscription changes from webhook", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_123";
+
+    const result = await service.handleWebhook("sig", Buffer.from("{}"));
+
+    expect(stripeMock.webhooks.constructEvent).toHaveBeenCalled();
+    expect(prismaMock.stripeWebhookEvent.create).toHaveBeenCalledWith({
+      data: {
+        stripeEventId: "evt_sub_updated_1",
+        type: "customer.subscription.updated",
+        livemode: false,
+        tenantId: "tenant-a",
+        status: "processing",
+      },
+    });
+    expect(prismaMock.subscription.upsert).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a" },
+      create: {
+        tenantId: "tenant-a",
+        stripeSubscriptionId: "sub_123",
+        status: "active",
+        plan: "price_pro",
+        currentPeriodStart: new Date(1_710_000_000 * 1000),
+        currentPeriodEnd: new Date(1_712_592_000 * 1000),
+        trialStart: null,
+        trialEnd: null,
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+      },
+      update: {
+        stripeSubscriptionId: "sub_123",
+        status: "active",
+        plan: "price_pro",
+        currentPeriodStart: new Date(1_710_000_000 * 1000),
+        currentPeriodEnd: new Date(1_712_592_000 * 1000),
+        trialStart: null,
+        trialEnd: null,
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+      },
+    });
+    expect(prismaMock.stripeWebhookEvent.update).toHaveBeenCalledWith({
+      where: { stripeEventId: "evt_sub_updated_1" },
+      data: {
+        status: "processed",
+        processedAt: expect.any(Date),
+        errorMessage: null,
+      },
+    });
+    expect(auditMock.log).toHaveBeenCalled();
+    expect(result).toEqual({ received: true });
+  });
+
+  it("returns duplicate marker for already processed Stripe events", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_123";
+    prismaMock.stripeWebhookEvent.findUnique.mockResolvedValueOnce({ id: "wbe_1", status: "processed" });
+
+    const result = await service.handleWebhook("sig", Buffer.from("{}"));
+
+    expect(prismaMock.stripeWebhookEvent.create).not.toHaveBeenCalled();
+    expect(prismaMock.subscription.upsert).not.toHaveBeenCalled();
+    expect(result).toEqual({ received: true, duplicate: true });
+  });
+});

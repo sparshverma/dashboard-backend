@@ -1,0 +1,22 @@
+# Node
+node_modules/
+dist/
+.next/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

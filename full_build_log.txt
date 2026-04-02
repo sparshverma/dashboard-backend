@@ -1,0 +1,15 @@
+
+> saas-dashboard-platform@0.1.0 build B:\VS Code\Dashboard
+> npm run --workspaces --if-present build
+
+
+> @dashboard/api@0.1.0 build
+> nest build
+
+
+> @dashboard/web@0.1.0 build
+> next build
+
+   Γû▓ Next.js 15.5.13
+
+   Creating an optimized production build ...

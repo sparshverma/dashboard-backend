@@ -1,0 +1,66 @@
+name: CD Pipeline (GKE)
+
+on:
+  push:
+    branches: [ main ]
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GKE_CLUSTER: ${{ secrets.GKE_CLUSTER }}
+  GKE_ZONE: ${{ secrets.GKE_ZONE }}
+  GAR_LOCATION: us-central1
+  REPOSITORY: dashboard-repo
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy to GKE
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - id: 'auth'
+        name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth@v2'
+        with:
+          credentials_json: '${{ secrets.GCP_CREDENTIALS }}'
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Docker configuration
+        run: gcloud auth configure-docker ${{ env.GAR_LOCATION }}-docker.pkg.dev
+
+      - name: Set up GKE credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GKE_ZONE }}
+
+      - name: Build Web Image
+        run: docker build -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-web:${{ github.sha }} -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-web:latest -f apps/web/Dockerfile .
+          
+      - name: Build API Image
+        run: docker build -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-api:${{ github.sha }} -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-api:latest -f apps/api/Dockerfile .
+          
+      - name: Build ML Service Image
+        run: docker build -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-ml:${{ github.sha }} -t ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-ml:latest -f apps/ml-service/Dockerfile .
+
+      - name: Push Docker Images
+        run: |
+          docker push -a ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-web
+          docker push -a ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-api
+          docker push -a ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-ml
+
+      - name: Deploy to GKE
+        run: |
+          sed -i "s|image: .*/dashboard-web:.*|image: ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-web:${{ github.sha }}|g" infra/k8s/web-deployment.yaml
+          sed -i "s|image: .*/dashboard-api:.*|image: ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-api:${{ github.sha }}|g" infra/k8s/api-deployment.yaml
+          sed -i "s|image: .*/dashboard-ml:.*|image: ${{ env.GAR_LOCATION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/dashboard-ml:${{ github.sha }}|g" infra/k8s/ml-deployment.yaml
+          
+          kubectl apply -f infra/k8s/namespace.yaml
+          kubectl apply -f infra/k8s/
+          
+          kubectl rollout status deployment/web -n dashboard || true
+          kubectl rollout status deployment/api -n dashboard || true
+          kubectl rollout status deployment/ml-deployment -n dashboard || true

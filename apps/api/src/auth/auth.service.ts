@@ -1,0 +1,326 @@
+import { Injectable, UnauthorizedException } from "@nestjs/common";
+import * as jwt from "jsonwebtoken";
+import type { SignOptions } from "jsonwebtoken";
+import { google } from "googleapis";
+import axios from "axios";
+import { AuditService } from "../audit/audit.service";
+import { AuthUser, UserRole } from "../common/tenant-context";
+
+export type OAuthProvider = "google" | "microsoft" | "auth0" | "clerk";
+
+type OAuthUserProfile = {
+  email: string;
+  fullName: string;
+};
+
+type OAuthProviderConfig = {
+  clientId: string;
+  clientSecret: string;
+  callbackUrl: string;
+  authorizeUrl: string;
+  tokenUrl: string;
+  userInfoUrl: string;
+};
+
+type OAuthCallbackResult = {
+  redirectUrl: string;
+  accessToken: string;
+  refreshToken: string;
+  tokenType: "Bearer";
+};
+
+@Injectable()
+export class AuthService {
+  private readonly secret = process.env.JWT_SECRET || "replace_me";
+  private readonly frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+
+  constructor(private readonly audit: AuditService) {}
+
+  private providerFromValue(provider: string): OAuthProvider {
+    if (provider === "google" || provider === "microsoft" || provider === "auth0" || provider === "clerk") {
+      return provider;
+    }
+    throw new UnauthorizedException(`Unsupported OAuth provider: ${provider}`);
+  }
+
+  private oauthClient() {
+    const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
+    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || "http://localhost:4000/auth/oauth/google/callback";
+
+    if (!clientId || !clientSecret) {
+      throw new UnauthorizedException("Google OAuth is not configured");
+    }
+
+    return new google.auth.OAuth2(clientId, clientSecret, callbackUrl);
+  }
+
+  private signToken(payload: Omit<AuthUser, "iat" | "exp">, expiresIn: string) {
+    const options: SignOptions = { expiresIn: expiresIn as SignOptions["expiresIn"] };
+    return jwt.sign(payload, this.secret, options);
+  }
+
+  private issueTokens(email: string, fullName: string, tenantId: string, role: UserRole) {
+    const accessToken = this.signToken(
+      { sub: email, email, fullName, tenantId, role, tokenType: "access" },
+      "15m",
+    );
+    const refreshToken = this.signToken(
+      { sub: email, email, fullName, tenantId, role, tokenType: "refresh" },
+      "7d",
+    );
+    return { accessToken, refreshToken, tokenType: "Bearer" as const };
+  }
+
+  private parseState(state: string) {
+    try {
+      return JSON.parse(Buffer.from(state, "base64url").toString("utf8")) as {
+        tenantId: string;
+        role: UserRole;
+        returnTo: string;
+        provider?: OAuthProvider;
+      };
+    } catch {
+      throw new UnauthorizedException("Invalid OAuth state");
+    }
+  }
+
+  private providerConfig(provider: OAuthProvider) {
+    if (provider === "google") {
+      return {
+        clientId: process.env.OAUTH_GOOGLE_CLIENT_ID,
+        clientSecret: process.env.OAUTH_GOOGLE_CLIENT_SECRET,
+        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || "http://localhost:4000/auth/oauth/google/callback",
+        authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+        tokenUrl: "https://oauth2.googleapis.com/token",
+        userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",
+      };
+    }
+
+    if (provider === "microsoft") {
+      const tenant = process.env.OAUTH_MICROSOFT_TENANT_ID || "common";
+      const base = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0`;
+      return {
+        clientId: process.env.OAUTH_MICROSOFT_CLIENT_ID,
+        clientSecret: process.env.OAUTH_MICROSOFT_CLIENT_SECRET,
+        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || "http://localhost:4000/auth/oauth/microsoft/callback",
+        authorizeUrl: `${base}/authorize`,
+        tokenUrl: `${base}/token`,
+        userInfoUrl: "https://graph.microsoft.com/oidc/userinfo",
+      };
+    }
+
+    if (provider === "auth0") {
+      const domain = process.env.OAUTH_AUTH0_DOMAIN;
+      return {
+        clientId: process.env.OAUTH_AUTH0_CLIENT_ID,
+        clientSecret: process.env.OAUTH_AUTH0_CLIENT_SECRET,
+        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || "http://localhost:4000/auth/oauth/auth0/callback",
+        authorizeUrl: domain ? `https://${domain}/authorize` : undefined,
+        tokenUrl: domain ? `https://${domain}/oauth/token` : undefined,
+        userInfoUrl: domain ? `https://${domain}/userinfo` : undefined,
+      };
+    }
+
+    return {
+      clientId: process.env.OAUTH_CLERK_CLIENT_ID,
+      clientSecret: process.env.OAUTH_CLERK_CLIENT_SECRET,
+      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || "http://localhost:4000/auth/oauth/clerk/callback",
+      authorizeUrl: process.env.OAUTH_CLERK_AUTHORIZE_URL,
+      tokenUrl: process.env.OAUTH_CLERK_TOKEN_URL,
+      userInfoUrl: process.env.OAUTH_CLERK_USERINFO_URL,
+    };
+  }
+
+  private ensureProviderConfig(provider: OAuthProvider): OAuthProviderConfig {
+    const config = this.providerConfig(provider);
+    if (!config.clientId || !config.clientSecret || !config.callbackUrl || !config.authorizeUrl || !config.tokenUrl || !config.userInfoUrl) {
+      throw new UnauthorizedException(`${provider} OAuth is not configured`);
+    }
+    return {
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+      callbackUrl: config.callbackUrl,
+      authorizeUrl: config.authorizeUrl,
+      tokenUrl: config.tokenUrl,
+      userInfoUrl: config.userInfoUrl,
+    } as OAuthProviderConfig;
+  }
+
+  private async exchangeCodeForProfile(provider: OAuthProvider, code: string): Promise<OAuthUserProfile> {
+    if (provider === "google") {
+      const client = this.oauthClient();
+      const { tokens } = await client.getToken(code);
+      client.setCredentials(tokens);
+
+      const oauth2 = google.oauth2({ version: "v2", auth: client });
+      const profile = await oauth2.userinfo.get();
+      const email = profile.data.email;
+      const fullName = profile.data.name || "Unknown User";
+
+      if (!email) {
+        throw new UnauthorizedException("OAuth profile is missing email");
+      }
+
+      return { email, fullName };
+    }
+
+    const config = this.ensureProviderConfig(provider);
+    const tokenRes = await axios.post(
+      config.tokenUrl,
+      new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        redirect_uri: config.callbackUrl,
+        code,
+      }).toString(),
+      {
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+      },
+    );
+
+    const accessToken = tokenRes.data?.access_token as string | undefined;
+    if (!accessToken) {
+      throw new UnauthorizedException(`${provider} token exchange failed`);
+    }
+
+    const profileRes = await axios.get(config.userInfoUrl, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+
+    const email = (profileRes.data?.email || profileRes.data?.upn) as string | undefined;
+    const fullName =
+      (profileRes.data?.name || profileRes.data?.preferred_username || profileRes.data?.nickname || "Unknown User") as string;
+
+    if (!email) {
+      throw new UnauthorizedException("OAuth profile is missing email");
+    }
+
+    return { email, fullName };
+  }
+
+  private async issueOAuthLogin(provider: OAuthProvider, code: string, state: string): Promise<OAuthCallbackResult> {
+    const parsed = this.parseState(state);
+    if (parsed.provider && parsed.provider !== provider) {
+      throw new UnauthorizedException("OAuth provider/state mismatch");
+    }
+
+    const profile = await this.exchangeCodeForProfile(provider, code);
+    const issued = this.issueTokens(profile.email, profile.fullName, parsed.tenantId, parsed.role || "member");
+
+    await this.audit.log({
+      tenantId: parsed.tenantId,
+      actorEmail: profile.email,
+      action: "auth.oauth.login",
+      resource: "auth",
+      outcome: "success",
+      details: `${provider} OAuth login success`,
+    });
+
+    const redirectUrl = new URL(`${this.frontendUrl}/auth/callback`);
+    redirectUrl.searchParams.set("accessToken", issued.accessToken);
+    redirectUrl.searchParams.set("refreshToken", issued.refreshToken);
+    redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
+
+    return {
+      redirectUrl: redirectUrl.toString(),
+      ...issued,
+    };
+  }
+
+  startOAuth(providerInput: string, tenantId: string, role: UserRole, returnTo?: string) {
+    const provider = this.providerFromValue(providerInput);
+
+    if (provider === "google") {
+      return this.startGoogleOAuth(tenantId, role, returnTo);
+    }
+
+    const config = this.ensureProviderConfig(provider);
+    const statePayload = Buffer.from(
+      JSON.stringify({ tenantId, role, returnTo: returnTo || "/", provider }),
+      "utf8",
+    ).toString("base64url");
+
+    const authUrl = new URL(config.authorizeUrl);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("client_id", config.clientId);
+    authUrl.searchParams.set("redirect_uri", config.callbackUrl);
+    authUrl.searchParams.set("scope", "openid profile email offline_access");
+    authUrl.searchParams.set("state", statePayload);
+
+    return { url: authUrl.toString() };
+  }
+
+  async handleOAuthCallback(providerInput: string, code: string, state: string) {
+    const provider = this.providerFromValue(providerInput);
+    return this.issueOAuthLogin(provider, code, state);
+  }
+
+  startGoogleOAuth(tenantId: string, role: UserRole, returnTo?: string) {
+    const client = this.oauthClient();
+    const statePayload = Buffer.from(
+      JSON.stringify({ tenantId, role, returnTo: returnTo || "/" }),
+      "utf8",
+    ).toString("base64url");
+
+    const url = client.generateAuthUrl({
+      access_type: "offline",
+      prompt: "consent",
+      scope: ["openid", "email", "profile"],
+      state: statePayload,
+    });
+
+    return { url };
+  }
+
+  async handleGoogleOAuthCallback(code: string, state: string) {
+    return this.issueOAuthLogin("google", code, state);
+  }
+
+  async devLogin(email: string, fullName: string, tenantId: string, role: UserRole) {
+    if (process.env.NODE_ENV === "production") {
+      throw new UnauthorizedException("Dev login is disabled in production");
+    }
+
+    const issued = this.issueTokens(email, fullName, tenantId, role);
+    await this.audit.log({
+      tenantId,
+      actorEmail: email,
+      action: "auth.dev.login",
+      resource: "auth",
+      outcome: "success",
+      details: "Development login used",
+    });
+
+    return issued;
+  }
+
+  async refresh(refreshToken: string) {
+    const payload = this.validate(refreshToken, "refresh");
+    const issued = this.issueTokens(payload.email, payload.fullName, payload.tenantId, payload.role);
+
+    await this.audit.log({
+      tenantId: payload.tenantId,
+      actorEmail: payload.email,
+      action: "auth.token.refresh",
+      resource: "auth",
+      outcome: "success",
+      details: "Access token refreshed",
+    });
+
+    return issued;
+  }
+
+  validate(token: string, expectedType: "access" | "refresh") {
+    try {
+      const payload = jwt.verify(token, this.secret) as AuthUser;
+      if (payload.tokenType !== expectedType) {
+        throw new UnauthorizedException("Token type mismatch");
+      }
+      return payload;
+    } catch {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+  }
+}

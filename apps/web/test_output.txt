@@ -1,0 +1,139 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mB:/VS Code/Dashboard/apps/web[39m
+
+stderr | src/components/DashboardShell.spec.tsx > DashboardShell > shows loading state while dashboard data loads
+Error: Uncaught [ReferenceError: React is not defined]
+    at reportException (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:26599:12) ReferenceError: React is not defined
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:130:3)
+    at renderWithHooks (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at mountIndeterminateComponent (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:20103:13)
+    at beginWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:21626:16)
+    at HTMLUnknownElement.callCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:350:25)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+Error: Uncaught [ReferenceError: React is not defined]
+    at reportException (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:26599:12) ReferenceError: React is not defined
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:130:3)
+    at renderWithHooks (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at mountIndeterminateComponent (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:20103:13)
+    at beginWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:21626:16)
+    at HTMLUnknownElement.callCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:350:25)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+The above error occurred in the <DashboardShell> component:
+
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:36:51)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+
+stderr | src/components/DashboardShell.spec.tsx > DashboardShell > shows error state when dashboard requests fail
+Error: Uncaught [ReferenceError: React is not defined]
+    at reportException (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:26599:12) ReferenceError: React is not defined
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:130:3)
+    at renderWithHooks (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at mountIndeterminateComponent (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:20103:13)
+    at beginWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:21626:16)
+    at HTMLUnknownElement.callCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:350:25)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+Error: Uncaught [ReferenceError: React is not defined]
+    at reportException (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:26599:12) ReferenceError: React is not defined
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:130:3)
+    at renderWithHooks (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at mountIndeterminateComponent (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:20103:13)
+    at beginWork (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:21626:16)
+    at HTMLUnknownElement.callCallback (B:\VS Code\Dashboard\node_modules\.pnpm\react-dom@18.3.1_react@18.3.1\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+    at innerInvokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:350:25)
+    at invokeEventListeners (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (B:\VS Code\Dashboard\node_modules\.pnpm\jsdom@25.0.1\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+The above error occurred in the <DashboardShell> component:
+
+    at DashboardShell (B:\VS Code\Dashboard\apps\web\src\components\DashboardShell.tsx:36:51)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+
+ [31mΓ¥»[39m src/components/DashboardShell.spec.tsx [2m([22m[2m2 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 110[2mms[22m[39m
+[31m   [31m├ù[31m DashboardShell[2m > [22mshows loading state while dashboard data loads[90m 93[2mms[22m[31m[39m
+[31m     ΓåÆ React is not defined[39m
+[31m   [31m├ù[31m DashboardShell[2m > [22mshows error state when dashboard requests fail[90m 14[2mms[22m[31m[39m
+[31m     ΓåÆ React is not defined[39m
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 2 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  src/components/DashboardShell.spec.tsx > DashboardShell > shows loading state while dashboard data loads
+ FAIL  src/components/DashboardShell.spec.tsx > DashboardShell > shows error state when dashboard requests fail
+ReferenceError: React is not defined
+ Γ¥» DashboardShell src/components/DashboardShell.tsx:130:3
+    128| 
+    129|   /* ΓöÇΓöÇ Render ΓöÇΓöÇ */
+    130|   return (
+       |   ^
+    131|     <div className="dashboard-root">
+    132|       {/* ΓöÇΓöÇ Sidebar ΓöÇΓöÇ */}
+ Γ¥» renderWithHooks ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:15486:18
+ Γ¥» mountIndeterminateComponent ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:20103:13
+ Γ¥» beginWork ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:21626:16
+ Γ¥» beginWork$1 ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:27465:14
+ Γ¥» performUnitOfWork ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:26599:12
+ Γ¥» workLoopSync ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:26505:5
+ Γ¥» renderRootSync ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:26473:7
+ Γ¥» recoverFromConcurrentError ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:25889:20
+ Γ¥» performConcurrentWorkOnRoot ../../node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:25789:22
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/2]ΓÄ»
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m   Start at [22m 22:25:15
+[2m   Duration [22m 6.17s[2m (transform 343ms, setup 369ms, collect 1.83s, tests 110ms, environment 2.13s, prepare 594ms)[22m
+

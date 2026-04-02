@@ -1,0 +1,214 @@
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import * as request from "supertest";
+import { AppModule } from "../app.module";
+import { PrismaService } from "../prisma/prisma.service";
+import { BillingService } from "../billing/billing.service";
+import { AiService } from "../ai/ai.service";
+
+type TaskRecord = {
+  id: string;
+  tenantId: string;
+  title: string;
+  description?: string;
+  done: boolean;
+  createdAt: Date;
+};
+
+describe("Phase 1 workflows (integration)", () => {
+  let app: INestApplication;
+
+  const tasks: TaskRecord[] = [];
+  const salesByTenant: Record<string, Array<{ valueEstimate: number; status: string }>> = {
+    "tenant-a": [{ valueEstimate: 1000, status: "new" }],
+    "tenant-b": [{ valueEstimate: 500, status: "won" }],
+  };
+  const applicantsByTenant: Record<string, Array<{ stage: string }>> = {
+    "tenant-a": [{ stage: "applied" }, { stage: "interview" }],
+    "tenant-b": [{ stage: "offer" }],
+  };
+
+  const prismaMock = {
+    $connect: jest.fn(),
+    $disconnect: jest.fn(),
+    task: {
+      findMany: jest.fn(({ where }: { where: { tenantId: string } }) =>
+        Promise.resolve(tasks.filter((item) => item.tenantId === where.tenantId)),
+      ),
+      create: jest.fn(({ data }: { data: { tenantId: string; title: string; description?: string; done: boolean } }) => {
+        const task: TaskRecord = {
+          id: `task-${tasks.length + 1}`,
+          tenantId: data.tenantId,
+          title: data.title,
+          description: data.description,
+          done: data.done,
+          createdAt: new Date(),
+        };
+        tasks.push(task);
+        return Promise.resolve(task);
+      }),
+      updateMany: jest.fn(({ where, data }: { where: { id: string; tenantId: string }; data: { done: boolean } }) => {
+        let count = 0;
+        for (const task of tasks) {
+          if (task.id === where.id && task.tenantId === where.tenantId) {
+            task.done = data.done;
+            count += 1;
+          }
+        }
+        return Promise.resolve({ count });
+      }),
+      findFirst: jest.fn(({ where }: { where: { id: string; tenantId: string } }) =>
+        Promise.resolve(tasks.find((item) => item.id === where.id && item.tenantId === where.tenantId) || null),
+      ),
+    },
+    salesLead: {
+      findMany: jest.fn(({ where }: { where: { tenantId: string } }) => Promise.resolve(salesByTenant[where.tenantId] || [])),
+      upsert: jest.fn(),
+    },
+    applicant: {
+      findMany: jest.fn(({ where }: { where: { tenantId: string } }) => Promise.resolve(applicantsByTenant[where.tenantId] || [])),
+      upsert: jest.fn(),
+    },
+    subscription: {
+      upsert: jest.fn(),
+    },
+    auditLog: {
+      create: jest.fn().mockResolvedValue(undefined),
+    },
+  };
+
+  const billingMock = {
+    createCheckoutSession: jest.fn().mockResolvedValue({ id: "cs_test", url: "https://checkout.test/session" }),
+    handleWebhook: jest.fn().mockResolvedValue({ received: true }),
+    ensureFeatureAccess: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const aiMock = {
+    recommend: jest.fn().mockResolvedValue({
+      tenantId: "tenant-a",
+      topLeads: [{ id: "lead-1", score: 0.9, reason: "High conversion" }],
+      topApplicants: [{ id: "app-1", score: 0.8, reason: "Role fit" }],
+    }),
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue(prismaMock)
+      .overrideProvider(BillingService)
+      .useValue(billingMock)
+      .overrideProvider(AiService)
+      .useValue(aiMock)
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function login(tenantId: string, role: "owner" | "admin" | "member" = "admin") {
+    const res = await request(app.getHttpServer())
+      .post("/auth/dev-login")
+      .send({
+        email: `${tenantId}@example.com`,
+        fullName: tenantId,
+        tenantId,
+        role,
+      })
+      .expect(201);
+
+    return res.body.accessToken as string;
+  }
+
+  it("supports signup/login workflow and /auth/me", async () => {
+    const token = await login("tenant-a", "owner");
+
+    const me = await request(app.getHttpServer())
+      .get("/auth/me")
+      .set("authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(me.body.tenantId).toBe("tenant-a");
+    expect(me.body.role).toBe("owner");
+  });
+
+  it("blocks cross-tenant task modification attempts (tenant isolation negative test)", async () => {
+    const tokenA = await login("tenant-a", "admin");
+    const tokenB = await login("tenant-b", "admin");
+
+    const created = await request(app.getHttpServer())
+      .post("/tasks")
+      .set("authorization", `Bearer ${tokenA}`)
+      .set("x-tenant-id", "tenant-a")
+      .send({ title: "Tenant A task" })
+      .expect(201);
+
+    const attempt = await request(app.getHttpServer())
+      .patch(`/tasks/${created.body.id}`)
+      .set("authorization", `Bearer ${tokenB}`)
+      .set("x-tenant-id", "tenant-b")
+      .send({ done: true })
+      .expect(200);
+
+    expect(attempt.body.id).toBeUndefined();
+
+    const listA = await request(app.getHttpServer())
+      .get("/tasks")
+      .set("authorization", `Bearer ${tokenA}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+
+    expect(listA.body).toHaveLength(1);
+    expect(listA.body[0].done).toBe(false);
+  });
+
+  it("runs plugin sync, billing, and dashboard API workflows", async () => {
+    const token = await login("tenant-a", "admin");
+
+    const plugins = await request(app.getHttpServer())
+      .get("/plugins")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+    expect(plugins.body.length).toBeGreaterThan(0);
+
+    await request(app.getHttpServer())
+      .post("/billing/checkout")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .send({ priceId: "price_pro", customerEmail: "owner@example.com" })
+      .expect(201);
+    expect(billingMock.createCheckoutSession).toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .get("/sales/trends")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get("/hiring/funnel")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get("/ai/recommendations")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+
+    const list = await request(app.getHttpServer())
+      .get("/tasks")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+
+    expect(Array.isArray(list.body)).toBe(true);
+  });
+});

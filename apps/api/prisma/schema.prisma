@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  fullName      String
+  createdAt     DateTime      @default(now())
+  memberships   Membership[]
+  tasks         Task[]
+  crmActivities CrmActivity[]
+}
+
+model Organization {
+  id           String        @id @default(uuid())
+  tenantId     String        @unique
+  name         String
+  createdAt    DateTime      @default(now())
+  memberships  Membership[]
+  subscription Subscription?
+}
+
+model Membership {
+  id             String       @id @default(uuid())
+  role           String
+  userId         String
+  organizationId String
+  user           User         @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+model Subscription {
+  id                   String       @id @default(uuid())
+  tenantId             String       @unique
+  stripeSubscriptionId String       @unique
+  stripeCustomerId     String?
+  status               String
+  plan                 String
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  trialStart           DateTime?
+  trialEnd             DateTime?
+  cancelAtPeriodEnd    Boolean      @default(false)
+  canceledAt           DateTime?
+  dunningStatus        String?
+  dunningStartedAt     DateTime?
+  lastInvoiceStatus    String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  organization         Organization @relation(fields: [tenantId], references: [tenantId])
+  invoices             Invoice[]
+}
+
+model Invoice {
+  id              String        @id @default(uuid())
+  tenantId        String
+  stripeInvoiceId String        @unique
+  subscriptionId  String?
+  status          String
+  amountDue       Int
+  amountPaid      Int
+  currency        String        @default("usd")
+  invoiceUrl      String?
+  invoicePdf      String?
+  periodStart     DateTime?
+  periodEnd       DateTime?
+  createdAt       DateTime      @default(now())
+  subscription    Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model StripeWebhookEvent {
+  id            String    @id @default(uuid())
+  stripeEventId String    @unique
+  type          String
+  livemode      Boolean
+  tenantId      String?
+  status        String
+  errorMessage  String?
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Task {
+  id             String   @id @default(uuid())
+  tenantId       String
+  title          String
+  description    String?
+  done           Boolean  @default(false)
+  assigneeUserId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  assignee       User?    @relation(fields: [assigneeUserId], references: [id])
+
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+}
+
+model SalesLead {
+  id            String   @id @default(uuid())
+  tenantId      String
+  source        String
+  externalId    String
+  companyName   String
+  valueEstimate Float
+  status        String
+  score         Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, status])
+}
+
+model CrmCompany {
+  id            String       @id @default(uuid())
+  tenantId      String
+  name          String
+  industry      String?
+  website       String?
+  annualRevenue Float?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  contacts      CrmContact[]
+  deals         CrmDeal[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, createdAt])
+}
+
+model CrmContact {
+  id         String        @id @default(uuid())
+  tenantId   String
+  firstName  String
+  lastName   String?
+  email      String
+  phone      String?
+  jobTitle   String?
+  companyId  String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  company    CrmCompany?   @relation(fields: [companyId], references: [id])
+  deals      CrmDeal[]
+  activities CrmActivity[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, companyId])
+}
+
+model CrmDeal {
+  id                String        @id @default(uuid())
+  tenantId          String
+  name              String
+  amount            Float         @default(0)
+  currency          String        @default("usd")
+  stage             String
+  expectedCloseDate DateTime?
+  contactId         String?
+  companyId         String?
+  contractFileUrl   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  contact           CrmContact?   @relation(fields: [contactId], references: [id])
+  company           CrmCompany?   @relation(fields: [companyId], references: [id])
+  activities        CrmActivity[]
+
+  @@index([tenantId, stage])
+  @@index([tenantId, expectedCloseDate])
+  @@index([tenantId, companyId])
+  @@index([tenantId, contactId])
+}
+
+model CrmActivity {
+  id        String      @id @default(uuid())
+  tenantId  String
+  type      String
+  content   String
+  authorId  String?
+  contactId String?
+  dealId    String?
+  createdAt DateTime    @default(now())
+  author    User?       @relation(fields: [authorId], references: [id])
+  contact   CrmContact? @relation(fields: [contactId], references: [id])
+  deal      CrmDeal?    @relation(fields: [dealId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, contactId])
+  @@index([tenantId, dealId])
+}
+
+model Applicant {
+  id         String   @id @default(uuid())
+  tenantId   String
+  source     String
+  externalId String
+  fullName   String
+  email      String
+  stage      String
+  score      Float?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, stage])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String
+  actorEmail String?
+  action     String
+  resource   String
+  outcome    String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model IngestionJob {
+  id           String    @id @default(uuid())
+  tenantId     String
+  plugin       String
+  status       String    @default("pending")
+  totalItems   Int       @default(0)
+  processed    Int       @default(0)
+  failed       Int       @default(0)
+  duplicates   Int       @default(0)
+  attempt      Int       @default(1)
+  maxAttempts  Int       @default(3)
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@index([status, createdAt])
+}
+
+model IngestionDedup {
+  id         String   @id @default(uuid())
+  tenantId   String
+  plugin     String
+  recordHash String
+  externalId String
+  createdAt  DateTime @default(now())
+
+  @@unique([tenantId, plugin, recordHash])
+  @@index([tenantId, plugin])
+}
+
+model SalesAggregate {
+  id          String   @id @default(uuid())
+  tenantId    String
+  period      String
+  status      String
+  source      String
+  leadCount   Int      @default(0)
+  totalValue  Float    @default(0)
+  avgValue    Float    @default(0)
+  refreshedAt DateTime @default(now())
+
+  @@unique([tenantId, period, status, source])
+  @@index([tenantId, period])
+}
+
+model HiringAggregate {
+  id             String   @id @default(uuid())
+  tenantId       String
+  period         String
+  stage          String
+  source         String
+  applicantCount Int      @default(0)
+  refreshedAt    DateTime @default(now())
+
+  @@unique([tenantId, period, stage, source])
+  @@index([tenantId, period])
+}
