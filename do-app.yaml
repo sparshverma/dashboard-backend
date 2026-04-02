@@ -3,7 +3,7 @@ region: nyc
 services:
   - name: api
     github:
-      repo: your-username/your-repo
+      repo: sparshverma/dashboard-backend
       branch: main
     source_dir: Dashboard/apps/api
     envs:
@@ -24,7 +24,7 @@ services:
 
   - name: ml-service
     github:
-      repo: your-username/your-repo
+      repo: sparshverma/dashboard-backend
       branch: main
     source_dir: Dashboard/apps/ml-service
     instance_size_slug: basic-xxs
