@@ -54,8 +54,8 @@ export class BillingService {
       line_items: [{ price: priceId, quantity: 1 }],
       customer_email: customerEmail,
       subscription_data: { trial_period_days: 14 },
-      success_url: ``${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/success`,
-      cancel_url: ``${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/cancel`,
+      success_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/success`,
+      cancel_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/cancel`,
       metadata: { tenantId },
     });
   }
@@ -70,7 +70,7 @@ export class BillingService {
     }
     return this.stripe.billingPortal.sessions.create({
       customer: sub.stripeCustomerId,
-      return_url: ``${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing`,
+      return_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing`,
     });
   }
 
