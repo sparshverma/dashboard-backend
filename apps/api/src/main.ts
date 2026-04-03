@@ -10,7 +10,7 @@ async function bootstrap() {
   app.setGlobalPrefix("api");
 
   app.enableCors({
-    origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ["http://localhost:3000", "https://www.zitboard.com"],
+    origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ["https://zitboard.vercel.app", "https://www.zitboard.com"],
     credentials: true,
   });
 

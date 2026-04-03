@@ -32,7 +32,8 @@ type OAuthCallbackResult = {
 @Injectable()
 export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
-  private readonly frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+  private readonly frontendUrl = process.env.FRONTEND_URL || "https://zitboard.vercel.app";
+  private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
 
   constructor(private readonly audit: AuditService) {}
 
@@ -46,7 +47,7 @@ export class AuthService {
   private oauthClient() {
     const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
     const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
-    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || "http://localhost:4000/auth/oauth/google/callback";
+    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendUrl}/auth/oauth/google/callback`;
 
     if (!clientId || !clientSecret) {
       throw new UnauthorizedException("Google OAuth is not configured");
@@ -90,7 +91,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_GOOGLE_CLIENT_ID,
         clientSecret: process.env.OAUTH_GOOGLE_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || "http://localhost:4000/auth/oauth/google/callback",
+        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendUrl}/auth/oauth/google/callback`,
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
         tokenUrl: "https://oauth2.googleapis.com/token",
         userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",
@@ -103,7 +104,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_MICROSOFT_CLIENT_ID,
         clientSecret: process.env.OAUTH_MICROSOFT_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || "http://localhost:4000/auth/oauth/microsoft/callback",
+        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || `${this.backendUrl}/auth/oauth/microsoft/callback`,
         authorizeUrl: `${base}/authorize`,
         tokenUrl: `${base}/token`,
         userInfoUrl: "https://graph.microsoft.com/oidc/userinfo",
@@ -115,7 +116,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_AUTH0_CLIENT_ID,
         clientSecret: process.env.OAUTH_AUTH0_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || "http://localhost:4000/auth/oauth/auth0/callback",
+        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || `${this.backendUrl}/auth/oauth/auth0/callback`,
         authorizeUrl: domain ? `https://${domain}/authorize` : undefined,
         tokenUrl: domain ? `https://${domain}/oauth/token` : undefined,
         userInfoUrl: domain ? `https://${domain}/userinfo` : undefined,
@@ -125,7 +126,7 @@ export class AuthService {
     return {
       clientId: process.env.OAUTH_CLERK_CLIENT_ID,
       clientSecret: process.env.OAUTH_CLERK_CLIENT_SECRET,
-      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || "http://localhost:4000/auth/oauth/clerk/callback",
+      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || `${this.backendUrl}/auth/oauth/clerk/callback`,
       authorizeUrl: process.env.OAUTH_CLERK_AUTHORIZE_URL,
       tokenUrl: process.env.OAUTH_CLERK_TOKEN_URL,
       userInfoUrl: process.env.OAUTH_CLERK_USERINFO_URL,
@@ -324,3 +325,4 @@ export class AuthService {
     }
   }
 }
+
