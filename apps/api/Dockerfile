@@ -1,5 +1,6 @@
 FROM node:22-alpine AS base
 WORKDIR /app
+RUN apk add --no-cache openssl openssl-dev
 COPY package.json tsconfig.json nest-cli.json ./
 COPY prisma ./prisma
 COPY src ./src
