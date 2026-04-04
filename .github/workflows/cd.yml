@@ -27,10 +27,10 @@ jobs:
         run: az acr login --name $AZURE_CONTAINER_REGISTRY
 
       - name: Build API Image
-        run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:latest -f apps/api/Dockerfile .
+        run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:latest -f apps/api/Dockerfile apps/api
 
       - name: Build ML Service Image
-        run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:latest -f apps/ml-service/Dockerfile .
+        run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:latest -f apps/ml-service/Dockerfile apps/ml-service
 
       - name: Push Docker Images
         run: |
