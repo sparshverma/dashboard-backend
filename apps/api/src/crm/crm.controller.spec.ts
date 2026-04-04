@@ -81,7 +81,7 @@ describe('CrmController - Integration Tests', () => {
       const result = await controller.deleteContact(req as any, '1');
 
       expect(crmServiceMock.deleteContact).toHaveBeenCalledWith('tenant-a', '1');
-      expect(result).toEqual({ message: 'Contact deleted successfully' });
+      expect(result).toEqual({ id: '1', firstName: 'John', tenantId: 'tenant-a' });
     });
   });
 

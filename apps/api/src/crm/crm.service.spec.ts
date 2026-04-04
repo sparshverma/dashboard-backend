@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 describe('CrmService - Unit Tests', () => {
   let service: CrmService;
   const prismaMock = {
+    $transaction: jest.fn().mockImplementation((args) => Promise.all(args)),
     crmContact: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
