@@ -17,6 +17,7 @@ async function bootstrap() {
     "https://www.zitboard.com",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io",
   ];
   const configuredOrigins = (process.env.FRONTEND_URL || "")
     .split(",")
