@@ -9,9 +9,40 @@ async function bootstrap() {
   
   app.setGlobalPrefix("api");
 
+  const defaultOrigins = [
+    "https://app.zitboard.dev",
+    "https://www.zitboard.dev",
+    "https://zitboard.dev",
+    "https://zitboard.vercel.app",
+    "https://www.zitboard.com",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+  ];
+  const configuredOrigins = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const allowedOrigins = Array.from(new Set([...defaultOrigins, ...configuredOrigins]));
+
+  const dynamicOriginMatchers: RegExp[] = [
+    /^https:\/\/([a-z0-9-]+\.)*zitboard\.dev$/i,
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+  ];
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : ["https://zitboard.vercel.app", "https://www.zitboard.com"],
+    origin: (origin, callback) => {
+      const isDynamicOrigin = !!origin && dynamicOriginMatchers.some((matcher) => matcher.test(origin));
+      if (!origin || allowedOrigins.includes(origin) || isDynamicOrigin) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error(`Origin ${origin} is not allowed by CORS`), false);
+    },
     credentials: true,
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-tenant-id"],
   });
 
   app.useGlobalPipes(

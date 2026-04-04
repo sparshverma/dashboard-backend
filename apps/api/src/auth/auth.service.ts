@@ -32,8 +32,17 @@ type OAuthCallbackResult = {
 @Injectable()
 export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
-  private readonly frontendUrl = process.env.FRONTEND_URL || "https://zitboard.vercel.app";
+  private readonly dashboardUrl =
+    process.env.DASHBOARD_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://app.zitboard.dev";
   private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+  private readonly backendApiUrl =
+    process.env.BACKEND_API_URL || `${(process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io").replace(/\/+$/, "")}/api`;
+  private readonly supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  private readonly supabaseKey =
+    process.env.SUPABASE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    "";
 
   constructor(private readonly audit: AuditService) {}
 
@@ -47,7 +56,7 @@ export class AuthService {
   private oauthClient() {
     const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
     const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
-    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendUrl}/auth/oauth/google/callback`;
+    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/google/callback`;
 
     if (!clientId || !clientSecret) {
       throw new UnauthorizedException("Google OAuth is not configured");
@@ -91,7 +100,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_GOOGLE_CLIENT_ID,
         clientSecret: process.env.OAUTH_GOOGLE_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendUrl}/auth/oauth/google/callback`,
+        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/google/callback`,
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
         tokenUrl: "https://oauth2.googleapis.com/token",
         userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",
@@ -104,7 +113,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_MICROSOFT_CLIENT_ID,
         clientSecret: process.env.OAUTH_MICROSOFT_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || `${this.backendUrl}/auth/oauth/microsoft/callback`,
+        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/microsoft/callback`,
         authorizeUrl: `${base}/authorize`,
         tokenUrl: `${base}/token`,
         userInfoUrl: "https://graph.microsoft.com/oidc/userinfo",
@@ -116,7 +125,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_AUTH0_CLIENT_ID,
         clientSecret: process.env.OAUTH_AUTH0_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || `${this.backendUrl}/auth/oauth/auth0/callback`,
+        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/auth0/callback`,
         authorizeUrl: domain ? `https://${domain}/authorize` : undefined,
         tokenUrl: domain ? `https://${domain}/oauth/token` : undefined,
         userInfoUrl: domain ? `https://${domain}/userinfo` : undefined,
@@ -126,7 +135,7 @@ export class AuthService {
     return {
       clientId: process.env.OAUTH_CLERK_CLIENT_ID,
       clientSecret: process.env.OAUTH_CLERK_CLIENT_SECRET,
-      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || `${this.backendUrl}/auth/oauth/clerk/callback`,
+      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/clerk/callback`,
       authorizeUrl: process.env.OAUTH_CLERK_AUTHORIZE_URL,
       tokenUrl: process.env.OAUTH_CLERK_TOKEN_URL,
       userInfoUrl: process.env.OAUTH_CLERK_USERINFO_URL,
@@ -219,7 +228,7 @@ export class AuthService {
       details: `${provider} OAuth login success`,
     });
 
-    const redirectUrl = new URL(`${this.frontendUrl}/auth/callback`);
+    const redirectUrl = new URL(`${this.dashboardUrl}/auth/callback`);
     redirectUrl.searchParams.set("accessToken", issued.accessToken);
     redirectUrl.searchParams.set("refreshToken", issued.refreshToken);
     redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
@@ -228,6 +237,29 @@ export class AuthService {
       redirectUrl: redirectUrl.toString(),
       ...issued,
     };
+  }
+
+  private async getSupabaseUser(accessToken: string): Promise<OAuthUserProfile> {
+    if (!this.supabaseUrl || !this.supabaseKey) {
+      throw new UnauthorizedException("Supabase bridge is not configured");
+    }
+
+    const cleanBase = this.supabaseUrl.replace(/\/+$/, "");
+    const response = await axios.get(`${cleanBase}/auth/v1/user`, {
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        apikey: this.supabaseKey,
+      },
+    });
+
+    const email = response.data?.email as string | undefined;
+    const fullName = (response.data?.user_metadata?.full_name || response.data?.email || "Unknown User") as string;
+
+    if (!email) {
+      throw new UnauthorizedException("Supabase user email is missing");
+    }
+
+    return { email, fullName };
   }
 
   startOAuth(providerInput: string, tenantId: string, role: UserRole, returnTo?: string) {
@@ -279,8 +311,24 @@ export class AuthService {
     return this.issueOAuthLogin("google", code, state);
   }
 
+  async loginWithSupabaseToken(accessToken: string, tenantId: string, role: UserRole) {
+    const profile = await this.getSupabaseUser(accessToken);
+    const issued = this.issueTokens(profile.email, profile.fullName, tenantId, role);
+
+    await this.audit.log({
+      tenantId,
+      actorEmail: profile.email,
+      action: "auth.supabase.bridge",
+      resource: "auth",
+      outcome: "success",
+      details: "Supabase token bridged to dashboard session",
+    });
+
+    return issued;
+  }
+
   async devLogin(email: string, fullName: string, tenantId: string, role: UserRole) {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEV_LOGIN !== "true") {
       throw new UnauthorizedException("Dev login is disabled in production");
     }
 

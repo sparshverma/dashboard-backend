@@ -24,6 +24,17 @@ class RefreshDto {
   refreshToken?: string;
 }
 
+class SupabaseLoginDto {
+  @IsString()
+  accessToken!: string;
+
+  @IsString()
+  tenantId!: string;
+
+  @IsIn(["owner", "admin", "member"])
+  role!: "owner" | "admin" | "member";
+}
+
 @Controller("auth")
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -70,8 +81,13 @@ export class AuthController {
     @Query("tenantId") tenantId = "demo-tenant",
     @Query("role") role: "owner" | "admin" | "member" = "admin",
     @Query("returnTo") returnTo?: string,
+    @Res() res?: Response,
   ) {
-    return this.auth.startOAuth(provider, tenantId, role, returnTo);
+    const result = this.auth.startOAuth(provider, tenantId, role, returnTo);
+    if (res) {
+      return res.redirect(result.url);
+    }
+    return result;
   }
 
   @Get("oauth/:provider/callback")
@@ -95,8 +111,13 @@ export class AuthController {
     @Query("tenantId") tenantId = "demo-tenant",
     @Query("role") role: "owner" | "admin" | "member" = "admin",
     @Query("returnTo") returnTo?: string,
+    @Res() res?: Response,
   ) {
-    return this.auth.startGoogleOAuth(tenantId, role, returnTo);
+    const result = this.auth.startGoogleOAuth(tenantId, role, returnTo);
+    if (res) {
+      return res.redirect(result.url);
+    }
+    return result;
   }
 
   @Get("oauth/google/callback")
@@ -113,6 +134,11 @@ export class AuthController {
   @Post("dev-login")
   devLogin(@Body() dto: DevLoginDto) {
     return this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
+  }
+
+  @Post("supabase-login")
+  supabaseLogin(@Body() dto: SupabaseLoginDto) {
+    return this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role);
   }
 
   @Post("refresh")

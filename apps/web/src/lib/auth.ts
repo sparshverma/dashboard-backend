@@ -1,6 +1,12 @@
 export const ACCESS_TOKEN_KEY = "dashboard_access_token";
 export const REFRESH_TOKEN_KEY = "dashboard_refresh_token";
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
+
+function normalizeApiBase(rawBase: string): string {
+  const trimmed = rawBase.replace(/\/+$/, "");
+  return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
+}
+
+export const API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000");
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;

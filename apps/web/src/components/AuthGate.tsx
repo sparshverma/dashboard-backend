@@ -1,10 +1,10 @@
 "use client";
 
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { clearTokens, getAccessToken, saveTokens } from "../lib/auth";
+import { API_BASE, clearTokens, getAccessToken, saveTokens } from "../lib/auth";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+const DEV_LOGIN_TIMEOUT_MS = 12000;
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const [tenantId, setTenantId] = useState(DEFAULT_TENANT);
@@ -27,24 +27,44 @@ export function AuthGate({ children }: { children: ReactNode }) {
   async function devLogin() {
     setBusy(true);
     setError(null);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), DEV_LOGIN_TIMEOUT_MS);
 
     try {
       const res = await fetch(`${API_BASE}/auth/dev-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, fullName, tenantId, role }),
+        signal: controller.signal,
       });
 
       if (!res.ok) {
-        throw new Error(`Login failed with ${res.status}`);
+        let details = "";
+        try {
+          const body = (await res.json()) as { message?: string | string[] };
+          if (Array.isArray(body.message)) {
+            details = body.message.join(", ");
+          } else if (body.message) {
+            details = body.message;
+          }
+        } catch {
+          // Keep default message when body parsing fails.
+        }
+
+        throw new Error(details ? `Login failed (${res.status}): ${details}` : `Login failed with ${res.status}`);
       }
 
       const data = (await res.json()) as { accessToken: string; refreshToken: string };
       saveTokens(data.accessToken, data.refreshToken);
       window.location.reload();
     } catch (e) {
-      setError((e as Error).message);
+      if ((e as Error).name === "AbortError") {
+        setError("Login request timed out. Please check backend availability and CORS settings.");
+      } else {
+        setError((e as Error).message);
+      }
     } finally {
+      clearTimeout(timeout);
       setBusy(false);
     }
   }
