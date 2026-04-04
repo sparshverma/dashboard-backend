@@ -9,7 +9,6 @@ env:
   AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
   API_CONTAINER_APP_NAME: ${{ secrets.API_CONTAINER_APP_NAME }}
   ML_CONTAINER_APP_NAME: ${{ secrets.ML_CONTAINER_APP_NAME }}
-  WEB_CONTAINER_APP_NAME: ${{ secrets.WEB_CONTAINER_APP_NAME }}
 
 jobs:
   build-and-deploy:
@@ -27,9 +26,6 @@ jobs:
       - name: Log in to Azure Container Registry
         run: az acr login --name ${{ env.AZURE_CONTAINER_REGISTRY }}
 
-      - name: Build Web Image
-        run: docker build -t ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-web:${{ github.sha }} -t ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-web:latest -f apps/web/Dockerfile .
-
       - name: Build API Image
         run: docker build -t ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-api:${{ github.sha }} -t ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-api:latest -f apps/api/Dockerfile .
 
@@ -38,17 +34,8 @@ jobs:
 
       - name: Push Docker Images
         run: |
-          docker push -a ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-web
           docker push -a ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-api
           docker push -a ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-ml
-
-      - name: Deploy Web to Azure Container Apps
-        uses: azure/container-apps-deploy-action@v2
-        if: env.WEB_CONTAINER_APP_NAME != ''
-        with:
-          containerAppName: ${{ env.WEB_CONTAINER_APP_NAME }}
-          resourceGroup: ${{ env.AZURE_RESOURCE_GROUP }}
-          imageToDeploy: ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/dashboard-web:${{ github.sha }}
 
       - name: Deploy API to Azure Container Apps
         uses: azure/container-apps-deploy-action@v2
