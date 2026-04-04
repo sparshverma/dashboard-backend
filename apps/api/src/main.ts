@@ -58,8 +58,11 @@ async function bootstrap() {
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     const isProd = process.env.NODE_ENV === "production";
-    const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "http");
-    if (isProd && proto !== "https") {
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "");
+    const proto = forwardedProto.split(",")[0].trim().toLowerCase() || String(req.protocol || "http").toLowerCase();
+    const isHttps = proto === "https" || req.secure;
+
+    if (isProd && !isHttps) {
       res.status(426).json({ message: "HTTPS is required" });
       return;
     }

@@ -5,6 +5,11 @@ import { API_BASE, saveTokens } from "../../../lib/auth";
 
 const CALLBACK_TIMEOUT_MS = 12000;
 
+function normalizeApiBase(rawBase: string): string {
+  const trimmed = rawBase.replace(/\/+$/, "");
+  return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
+}
+
 function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -27,6 +32,8 @@ export default function AuthCallbackPage() {
       }
 
       const supabaseAccessToken = params.get("supabaseAccessToken");
+      const apiBaseOverride = params.get("apiBase");
+      const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
       const tenantId = params.get("tenantId") || "app";
       const role = (params.get("role") || "admin") as "owner" | "admin" | "member";
 
@@ -37,7 +44,7 @@ export default function AuthCallbackPage() {
 
       try {
         const response = await fetchWithTimeout(
-          `${API_BASE}/auth/supabase-login`,
+          `${authApiBase}/auth/supabase-login`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -65,5 +72,5 @@ export default function AuthCallbackPage() {
     void completeSignIn();
   }, []);
 
-  return <p style={{ padding: "2rem" }}>Completing sign-in...</p>;
+  return <p className="auth-callback-status">Completing sign-in...</p>;
 }

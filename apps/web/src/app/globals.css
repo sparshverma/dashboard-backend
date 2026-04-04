@@ -60,3 +60,7 @@ a {
   white-space: nowrap;
   border-width: 0;
 }
+
+.auth-callback-status {
+  padding: 2rem;
+}
