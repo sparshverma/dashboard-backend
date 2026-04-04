@@ -5,10 +5,10 @@ on:
     branches: [ main ]
 
 env:
-  AZURE_CONTAINER_REGISTRY: ${{ secrets.acr34ywlssfgxyec }}
-  AZURE_RESOURCE_GROUP: ${{ secrets.rg-dashboard-env }}
-  API_CONTAINER_APP_NAME: ${{ secrets.api }}
-  ML_CONTAINER_APP_NAME: ${{ secrets.ml_services }}
+  AZURE_CONTAINER_REGISTRY: "acr34ywlssfgxyec"
+  AZURE_RESOURCE_GROUP: "rg-dashboard-env"
+  API_CONTAINER_APP_NAME: "api"
+  ML_CONTAINER_APP_NAME: "ml-service"
 
 jobs:
   build-and-deploy:
