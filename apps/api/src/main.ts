@@ -32,18 +32,10 @@ async function bootstrap() {
   ];
 
   app.enableCors({
-    origin: (origin, callback) => {
-      const isDynamicOrigin = !!origin && dynamicOriginMatchers.some((matcher) => matcher.test(origin));
-      if (!origin || allowedOrigins.includes(origin) || isDynamicOrigin) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error(`Origin ${origin} is not allowed by CORS`), false);
-    },
+    origin: true,
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-tenant-id"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-tenant-id", "x-role"],
   });
 
   app.useGlobalPipes(
