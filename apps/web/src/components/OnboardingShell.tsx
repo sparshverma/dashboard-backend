@@ -32,8 +32,10 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
   return (
     <div className="onboarding-shell-root">
       <div className="onboarding-bg" aria-hidden="true">
-        <div className="onboarding-corner onboarding-corner--teal" />
-        <div className="onboarding-corner onboarding-corner--purple" />
+        <div className="onboarding-bg-grid" />
+        <div className="onboarding-aurora onboarding-aurora--one" />
+        <div className="onboarding-aurora onboarding-aurora--two" />
+        <div className="onboarding-aurora onboarding-aurora--three" />
         <div className="onboarding-ring onboarding-ring--one" />
         <div className="onboarding-ring onboarding-ring--two" />
         <div className="onboarding-ring onboarding-ring--three" />
@@ -45,7 +47,12 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
           <span>ZitBoard</span>
         </Link>
 
-        <button type="button" className="onboarding-theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
+        <button
+          type="button"
+          className="onboarding-theme-toggle"
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
+        >
           {theme === "light" ? "Dark mode" : "Light mode"}
         </button>
       </header>
