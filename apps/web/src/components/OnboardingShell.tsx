@@ -31,12 +31,12 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="onboarding-shell-root">
-      <div className="onboarding-bg" aria-hidden="true">
-        <div className="onboarding-bg-grid" />
-        <div className="onboarding-aurora onboarding-aurora--one" />
-        <div className="onboarding-aurora onboarding-aurora--two" />
-        <div className="onboarding-aurora onboarding-aurora--three" />
-        <div className="onboarding-aurora onboarding-aurora--four" />
+      <div className="onboarding-fluid-bg" aria-hidden="true">
+        <div className="fluid-blob fluid-blob-1" />
+        <div className="fluid-blob fluid-blob-2" />
+        <div className="fluid-blob fluid-blob-3" />
+        <div className="fluid-blob fluid-blob-4" />
+        <div className="fluid-overlay" />
       </div>
 
       <header className="onboarding-topbar">
