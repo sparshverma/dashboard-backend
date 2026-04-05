@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fetchWithAuth } from "../lib/auth";
+import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 
 type PluginScope = "sales" | "hiring" | "both";
@@ -76,7 +75,7 @@ export function OnboardingWizard() {
       setError(null);
 
       try {
-        const res = await fetchWithAuth(`${API_BASE}/api/onboarding/status`, {}, TENANT);
+        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT);
         if (res.status === 404 || res.status === 204) {
           if (cancelled) return;
           setPluginScope(null);
@@ -203,7 +202,7 @@ export function OnboardingWizard() {
       if (!pluginScope) throw new Error("Plugin scope is required");
 
       const res = await fetchWithAuth(
-        `${API_BASE}/api/onboarding/start`,
+        `${API_BASE}/onboarding/start`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -212,7 +211,17 @@ export function OnboardingWizard() {
         TENANT,
       );
 
-      if (!res.ok) throw new Error("Failed to save plugin selection");
+      if (!res.ok) {
+        try {
+          const body = (await res.json()) as { message?: string | string[] };
+          if (Array.isArray(body.message)) throw new Error(body.message.join(", "));
+          if (body.message) throw new Error(body.message);
+        } catch (e) {
+          if (e instanceof Error) throw e;
+        }
+
+        throw new Error("Failed to save plugin selection");
+      }
       return;
     }
 
@@ -249,7 +258,7 @@ export function OnboardingWizard() {
     }
 
     const res = await fetchWithAuth(
-      `${API_BASE}/api/onboarding/step`,
+      `${API_BASE}/onboarding/step`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -286,7 +295,7 @@ export function OnboardingWizard() {
 
       if (currentStep === "review") {
         const completeRes = await fetchWithAuth(
-          `${API_BASE}/api/onboarding/complete`,
+          `${API_BASE}/onboarding/complete`,
           { method: "POST" },
           TENANT,
         );

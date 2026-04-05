@@ -511,16 +511,28 @@
 }
 
 .onboarding-welcome-card {
-  min-height: 380px;
+  width: min(640px, 100%);
+  justify-self: center;
   display: grid;
   align-content: center;
   gap: 1rem;
   background:
-    radial-gradient(circle at top right, rgba(139, 92, 246, 0.15), transparent 38%),
+    radial-gradient(circle at top right, rgba(139, 92, 246, 0.16), transparent 38%),
     radial-gradient(circle at bottom left, rgba(20, 184, 166, 0.2), transparent 34%),
-    color-mix(in srgb, var(--card-bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+    color-mix(in srgb, var(--card-bg) 56%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  box-shadow: 0 18px 60px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] .onboarding-welcome-card {
+  background:
+    radial-gradient(circle at top right, rgba(139, 92, 246, 0.2), transparent 38%),
+    radial-gradient(circle at bottom left, rgba(20, 184, 166, 0.18), transparent 34%),
+    rgba(15, 23, 42, 0.58);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 60px rgba(2, 6, 23, 0.3);
 }
 
 .onboarding-welcome-card h1 {
@@ -533,8 +545,8 @@
 
 .onboarding-welcome-card p {
   margin: 0;
-  max-width: 56ch;
-  opacity: 0.78;
+  max-width: 52ch;
+  opacity: 0.76;
 }
 
 .onboarding-chip {

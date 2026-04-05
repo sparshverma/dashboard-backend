@@ -3,9 +3,8 @@
 import { ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { fetchWithAuth } from "../lib/auth";
+import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 
 type OnboardingStatus = {
@@ -22,7 +21,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
     async function checkOnboarding() {
       try {
-        const res = await fetchWithAuth(`${API_BASE}/api/onboarding/status`, {}, TENANT);
+        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT);
 
         if (!res.ok) {
           if (!cancelled) {
