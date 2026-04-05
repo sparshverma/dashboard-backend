@@ -15,6 +15,7 @@ import { MonitoringModule } from "./monitoring/monitoring.module";
 import { AuditModule } from "./audit/audit.module";
 import { CrmModule } from "./crm/crm.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
+import { OnboardingModule } from "./onboarding/onboarding.module";
 import { OrganizationController } from "./common/organization.controller";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
@@ -40,6 +41,7 @@ import { RolesGuard } from "./common/guards/roles.guard";
     AuditModule,
     CrmModule,
     AnalyticsModule,
+    OnboardingModule,
   ],
   controllers: [OrganizationController],
   providers: [

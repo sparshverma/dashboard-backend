@@ -264,6 +264,34 @@ model IngestionDedup {
   @@index([tenantId, plugin])
 }
 
+model OnboardingSession {
+  id          String           @id @default(uuid())
+  tenantId     String           @unique
+  status       String           @default("not_started")
+  pluginScope  String?
+  currentStep  String?
+  answers      Json?
+  completedAt  DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  stepResponses OnboardingStep[]
+
+  @@index([status, updatedAt])
+}
+
+model OnboardingStep {
+  id         String            @id @default(uuid())
+  sessionId  String
+  stepKey    String
+  payload    Json
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  session    OnboardingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, stepKey])
+  @@index([sessionId, updatedAt])
+}
+
 model SalesAggregate {
   id          String   @id @default(uuid())
   tenantId    String
