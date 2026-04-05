@@ -30,4 +30,88 @@ describe("AuthService", () => {
     const login = await service.devLogin("member@example.com", "Member", "tenant-c", "member");
     expect(() => service.validate(login.refreshToken, "access")).toThrow(UnauthorizedException);
   });
+
+  it("builds Microsoft OAuth start url when configured", () => {
+    const prevClientId = process.env.OAUTH_MICROSOFT_CLIENT_ID;
+    const prevClientSecret = process.env.OAUTH_MICROSOFT_CLIENT_SECRET;
+    const prevCallback = process.env.OAUTH_MICROSOFT_CALLBACK_URL;
+    const prevTenant = process.env.OAUTH_MICROSOFT_TENANT_ID;
+
+    process.env.OAUTH_MICROSOFT_CLIENT_ID = "ms-client";
+    process.env.OAUTH_MICROSOFT_CLIENT_SECRET = "ms-secret";
+    process.env.OAUTH_MICROSOFT_CALLBACK_URL = "http://localhost:4000/api/auth/oauth/microsoft/callback";
+    process.env.OAUTH_MICROSOFT_TENANT_ID = "common";
+
+    try {
+      const started = service.startOAuth("microsoft", "tenant-ms", "admin", "/dashboard");
+      const url = new URL(started.url);
+
+      expect(url.hostname).toBe("login.microsoftonline.com");
+      expect(url.searchParams.get("client_id")).toBe("ms-client");
+      expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:4000/api/auth/oauth/microsoft/callback");
+
+      const state = url.searchParams.get("state");
+      expect(state).toBeTruthy();
+      const decodedState = JSON.parse(Buffer.from(state as string, "base64url").toString("utf8")) as {
+        provider: string;
+        tenantId: string;
+        returnTo: string;
+      };
+
+      expect(decodedState.provider).toBe("microsoft");
+      expect(decodedState.tenantId).toBe("tenant-ms");
+      expect(decodedState.returnTo).toBe("/dashboard");
+    } finally {
+      process.env.OAUTH_MICROSOFT_CLIENT_ID = prevClientId;
+      process.env.OAUTH_MICROSOFT_CLIENT_SECRET = prevClientSecret;
+      process.env.OAUTH_MICROSOFT_CALLBACK_URL = prevCallback;
+      process.env.OAUTH_MICROSOFT_TENANT_ID = prevTenant;
+    }
+  });
+
+  it("builds Twitter OAuth start url when configured", () => {
+    const prevClientId = process.env.OAUTH_TWITTER_CLIENT_ID;
+    const prevClientSecret = process.env.OAUTH_TWITTER_CLIENT_SECRET;
+    const prevCallback = process.env.OAUTH_TWITTER_CALLBACK_URL;
+    const prevAuthorizeUrl = process.env.OAUTH_TWITTER_AUTHORIZE_URL;
+    const prevTokenUrl = process.env.OAUTH_TWITTER_TOKEN_URL;
+    const prevUserInfoUrl = process.env.OAUTH_TWITTER_USERINFO_URL;
+    const prevScope = process.env.OAUTH_TWITTER_SCOPE;
+
+    process.env.OAUTH_TWITTER_CLIENT_ID = "tw-client";
+    process.env.OAUTH_TWITTER_CLIENT_SECRET = "tw-secret";
+    process.env.OAUTH_TWITTER_CALLBACK_URL = "http://localhost:4000/api/auth/oauth/twitter/callback";
+    process.env.OAUTH_TWITTER_AUTHORIZE_URL = "https://twitter.com/i/oauth2/authorize";
+    process.env.OAUTH_TWITTER_TOKEN_URL = "https://api.twitter.com/2/oauth2/token";
+    process.env.OAUTH_TWITTER_USERINFO_URL = "https://api.twitter.com/2/users/me?user.fields=id,name,username,email";
+    process.env.OAUTH_TWITTER_SCOPE = "tweet.read users.read users.email offline.access";
+
+    try {
+      const started = service.startOAuth("twitter", "tenant-tw", "member", "/");
+      const url = new URL(started.url);
+
+      expect(url.hostname).toBe("twitter.com");
+      expect(url.pathname).toBe("/i/oauth2/authorize");
+      expect(url.searchParams.get("client_id")).toBe("tw-client");
+      expect(url.searchParams.get("scope")).toContain("users.read");
+
+      const state = url.searchParams.get("state");
+      expect(state).toBeTruthy();
+      const decodedState = JSON.parse(Buffer.from(state as string, "base64url").toString("utf8")) as {
+        provider: string;
+        tenantId: string;
+      };
+
+      expect(decodedState.provider).toBe("twitter");
+      expect(decodedState.tenantId).toBe("tenant-tw");
+    } finally {
+      process.env.OAUTH_TWITTER_CLIENT_ID = prevClientId;
+      process.env.OAUTH_TWITTER_CLIENT_SECRET = prevClientSecret;
+      process.env.OAUTH_TWITTER_CALLBACK_URL = prevCallback;
+      process.env.OAUTH_TWITTER_AUTHORIZE_URL = prevAuthorizeUrl;
+      process.env.OAUTH_TWITTER_TOKEN_URL = prevTokenUrl;
+      process.env.OAUTH_TWITTER_USERINFO_URL = prevUserInfoUrl;
+      process.env.OAUTH_TWITTER_SCOPE = prevScope;
+    }
+  });
 });

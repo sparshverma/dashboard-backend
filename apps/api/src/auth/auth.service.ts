@@ -6,7 +6,7 @@ import axios from "axios";
 import { AuditService } from "../audit/audit.service";
 import { AuthUser, UserRole } from "../common/tenant-context";
 
-export type OAuthProvider = "google" | "microsoft" | "auth0" | "clerk";
+export type OAuthProvider = "google" | "microsoft" | "twitter" | "auth0" | "clerk";
 
 type OAuthUserProfile = {
   email: string;
@@ -47,7 +47,7 @@ export class AuthService {
   constructor(private readonly audit: AuditService) {}
 
   private providerFromValue(provider: string): OAuthProvider {
-    if (provider === "google" || provider === "microsoft" || provider === "auth0" || provider === "clerk") {
+    if (provider === "google" || provider === "microsoft" || provider === "twitter" || provider === "auth0" || provider === "clerk") {
       return provider;
     }
     throw new UnauthorizedException(`Unsupported OAuth provider: ${provider}`);
@@ -117,6 +117,19 @@ export class AuthService {
         authorizeUrl: `${base}/authorize`,
         tokenUrl: `${base}/token`,
         userInfoUrl: "https://graph.microsoft.com/oidc/userinfo",
+      };
+    }
+
+    if (provider === "twitter") {
+      return {
+        clientId: process.env.OAUTH_TWITTER_CLIENT_ID,
+        clientSecret: process.env.OAUTH_TWITTER_CLIENT_SECRET,
+        callbackUrl: process.env.OAUTH_TWITTER_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/twitter/callback`,
+        authorizeUrl: process.env.OAUTH_TWITTER_AUTHORIZE_URL || "https://twitter.com/i/oauth2/authorize",
+        tokenUrl: process.env.OAUTH_TWITTER_TOKEN_URL || "https://api.twitter.com/2/oauth2/token",
+        userInfoUrl:
+          process.env.OAUTH_TWITTER_USERINFO_URL ||
+          "https://api.twitter.com/2/users/me?user.fields=id,name,username,email",
       };
     }
 
@@ -199,9 +212,25 @@ export class AuthService {
       headers: { authorization: `Bearer ${accessToken}` },
     });
 
-    const email = (profileRes.data?.email || profileRes.data?.upn) as string | undefined;
+    const providerData = (profileRes.data?.data || profileRes.data) as Record<string, unknown>;
+    let email = (providerData?.email || profileRes.data?.email || providerData?.upn || profileRes.data?.upn) as
+      | string
+      | undefined;
+    const twitterUsername = providerData?.username as string | undefined;
+    const twitterId = providerData?.id as string | undefined;
     const fullName =
-      (profileRes.data?.name || profileRes.data?.preferred_username || profileRes.data?.nickname || "Unknown User") as string;
+      (providerData?.name ||
+        profileRes.data?.name ||
+        providerData?.preferred_username ||
+        profileRes.data?.preferred_username ||
+        providerData?.nickname ||
+        profileRes.data?.nickname ||
+        twitterUsername ||
+        "Unknown User") as string;
+
+    if (!email && provider === "twitter" && (twitterUsername || twitterId)) {
+      email = `twitter-${twitterId || twitterUsername}@users.zitboard.local`;
+    }
 
     if (!email) {
       throw new UnauthorizedException("OAuth profile is missing email");
@@ -279,7 +308,11 @@ export class AuthService {
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("client_id", config.clientId);
     authUrl.searchParams.set("redirect_uri", config.callbackUrl);
-    authUrl.searchParams.set("scope", "openid profile email offline_access");
+    const scope =
+      provider === "twitter"
+        ? process.env.OAUTH_TWITTER_SCOPE || "tweet.read users.read users.email offline.access"
+        : "openid profile email offline_access";
+    authUrl.searchParams.set("scope", scope);
     authUrl.searchParams.set("state", statePayload);
 
     return { url: authUrl.toString() };
