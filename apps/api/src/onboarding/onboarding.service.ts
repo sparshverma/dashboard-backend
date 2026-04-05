@@ -276,10 +276,10 @@ export class OnboardingService {
 
         this.assertNonEmptyString(payload.source, "source");
         this.assertNonEmptyString(payload.externalId, "externalId");
-        this.assertNonEmptyString(payload.companyName, "companyName");
 
-        if (typeof payload.valueEstimate !== "number" || Number.isNaN(payload.valueEstimate)) {
-          throw new BadRequestException("valueEstimate must be a number");
+        const valueEstimate = String(payload.valueEstimate || "");
+        if (!(valueEstimate === "low" || valueEstimate === "mid" || valueEstimate === "high") && typeof payload.valueEstimate !== "number") {
+          throw new BadRequestException("valueEstimate must be low, mid, high, or a number");
         }
 
         const status = String(payload.status || "");
@@ -296,8 +296,6 @@ export class OnboardingService {
 
         this.assertNonEmptyString(payload.source, "source");
         this.assertNonEmptyString(payload.externalId, "externalId");
-        this.assertNonEmptyString(payload.fullName, "fullName");
-        this.assertNonEmptyString(payload.email, "email");
 
         const stage = String(payload.stage || "");
         if (!HIRING_STAGES.has(stage)) {
@@ -305,9 +303,12 @@ export class OnboardingService {
         }
 
         const syncMode = String(payload.syncMode || "");
-        if (syncMode === "google-sheets") {
-          this.assertNonEmptyString(payload.spreadsheetId, "spreadsheetId");
-          this.assertNonEmptyString(payload.serviceAccountJson, "serviceAccountJson");
+        if (syncMode === "upload") {
+          this.assertNonEmptyString(payload.uploadFileName, "uploadFileName");
+        } else if (syncMode === "google-sheets") {
+          this.assertNonEmptyString(payload.googleSheetsLink, "googleSheetsLink");
+        } else {
+          throw new BadRequestException("syncMode must be upload or google-sheets");
         }
         break;
       }

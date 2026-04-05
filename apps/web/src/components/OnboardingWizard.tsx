@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
@@ -35,6 +36,162 @@ function flowForScope(scope: PluginScope | null): StepKey[] {
   return ["plugin-selection"];
 }
 
+type DropdownOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
+function GlassDropdown({
+  label,
+  helperText,
+  value,
+  options,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  helperText?: string;
+  value: string;
+  options: DropdownOption[];
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, []);
+
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <div className="glass-dropdown-field" ref={rootRef}>
+      <div className="glass-dropdown-label-row">
+        <span className="glass-dropdown-label">{label}</span>
+        {helperText ? <span className="onboarding-field-help">{helperText}</span> : null}
+      </div>
+
+      <button
+        type="button"
+        className={`glass-dropdown-trigger ${open ? "open" : ""}`}
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        <span>{selected?.label || placeholder || "Select an option"}</span>
+        <span className="glass-dropdown-caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+
+      {open ? (
+        <div className="glass-dropdown-menu" role="listbox" aria-label={label}>
+          {options.map((option) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                className={`glass-dropdown-option ${isSelected ? "selected" : ""}`}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                role="option"
+                aria-selected={isSelected}
+              >
+                <span className="glass-dropdown-option-title">{option.label}</span>
+                {option.description ? <span className="glass-dropdown-option-description">{option.description}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PluginScopeChoice({
+  title,
+  value,
+  selected,
+  description,
+  details,
+  onSelect,
+}: {
+  title: string;
+  value: PluginScope;
+  selected: boolean;
+  description: string;
+  details: string;
+  onSelect: (value: PluginScope) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`onboarding-scope-card ${selected ? "selected" : ""}`}
+      onClick={() => onSelect(value)}
+      aria-pressed={selected}
+    >
+      <div className="onboarding-scope-card-heading">
+        <span className="onboarding-scope-card-title">{title}</span>
+        <span className="onboarding-scope-card-description">{description}</span>
+      </div>
+      <div className="onboarding-scope-card-details">
+        <p>{details}</p>
+      </div>
+    </button>
+  );
+}
+
+const VALUE_ESTIMATE_MAP: Record<string, number> = {
+  low: 1000,
+  mid: 5000,
+  high: 15000,
+};
+
+function valueEstimateTier(value: unknown): string {
+  const numericValue = typeof value === "number" ? value : Number(value);
+  if (Number.isNaN(numericValue)) {
+    const textValue = String(value || "").toLowerCase();
+    if (textValue === "low" || textValue === "mid" || textValue === "high") {
+      return textValue;
+    }
+    return "mid";
+  }
+
+  if (numericValue <= VALUE_ESTIMATE_MAP.low) return "low";
+  if (numericValue <= VALUE_ESTIMATE_MAP.mid) return "mid";
+  return "high";
+}
+
+function normalizeHiringSyncMode(value: unknown): string {
+  const text = String(value || "").toLowerCase();
+  if (text === "google-sheets" || text === "upload") {
+    return text;
+  }
+  return "upload";
+}
+
+const TIMEZONE_SOURCE =
+  typeof Intl.supportedValuesOf === "function"
+    ? Intl.supportedValuesOf("timeZone")
+    : ["UTC"];
+
+const TIMEZONE_OPTIONS = Array.from(new Set(["UTC", ...TIMEZONE_SOURCE])).map((zone) => ({
+  value: zone,
+  label: zone,
+}));
+
 export function OnboardingWizard() {
   const router = useRouter();
 
@@ -51,18 +208,15 @@ export function OnboardingWizard() {
 
   const [salesSource, setSalesSource] = useState("crm");
   const [salesExternalId, setSalesExternalId] = useState("");
-  const [salesCompanyName, setSalesCompanyName] = useState("");
-  const [salesValueEstimate, setSalesValueEstimate] = useState("0");
+  const [salesValueEstimate, setSalesValueEstimate] = useState("mid");
   const [salesStatus, setSalesStatus] = useState("new");
 
   const [hiringSource, setHiringSource] = useState("google-form");
   const [hiringExternalId, setHiringExternalId] = useState("");
-  const [hiringFullName, setHiringFullName] = useState("");
-  const [hiringEmail, setHiringEmail] = useState("");
   const [hiringStage, setHiringStage] = useState("applied");
-  const [hiringSyncMode, setHiringSyncMode] = useState("manual");
-  const [spreadsheetId, setSpreadsheetId] = useState("");
-  const [serviceAccountJson, setServiceAccountJson] = useState("");
+  const [hiringSyncMode, setHiringSyncMode] = useState("upload");
+  const [hiringUploadFile, setHiringUploadFile] = useState<File | null>(null);
+  const [hiringGoogleSheetsLink, setHiringGoogleSheetsLink] = useState("");
 
   const steps = useMemo(() => flowForScope(pluginScope), [pluginScope]);
   const currentStep = steps[currentStepIndex] || "plugin-selection";
@@ -116,8 +270,7 @@ export function OnboardingWizard() {
         if (salesPayload) {
           setSalesSource(String(salesPayload.source || "crm"));
           setSalesExternalId(String(salesPayload.externalId || ""));
-          setSalesCompanyName(String(salesPayload.companyName || ""));
-          setSalesValueEstimate(String(salesPayload.valueEstimate || "0"));
+          setSalesValueEstimate(valueEstimateTier(salesPayload.valueEstimate));
           setSalesStatus(String(salesPayload.status || "new"));
         }
 
@@ -125,12 +278,9 @@ export function OnboardingWizard() {
         if (hiringPayload) {
           setHiringSource(String(hiringPayload.source || "google-form"));
           setHiringExternalId(String(hiringPayload.externalId || ""));
-          setHiringFullName(String(hiringPayload.fullName || ""));
-          setHiringEmail(String(hiringPayload.email || ""));
           setHiringStage(String(hiringPayload.stage || "applied"));
-          setHiringSyncMode(String(hiringPayload.syncMode || "manual"));
-          setSpreadsheetId(String(hiringPayload.spreadsheetId || ""));
-          setServiceAccountJson(String(hiringPayload.serviceAccountJson || ""));
+          setHiringSyncMode(normalizeHiringSyncMode(hiringPayload.syncMode));
+          setHiringGoogleSheetsLink(String(hiringPayload.googleSheetsLink || ""));
         }
 
         const resolvedScope = data.pluginScope && isPluginScope(data.pluginScope) ? data.pluginScope : null;
@@ -165,15 +315,15 @@ export function OnboardingWizard() {
     }
 
     if (step === "common-crm") {
-      if (!dedupKey.trim()) return "A dedup key is required.";
+      if (!dedupKey.trim()) return "Choose how to identify duplicate records.";
     }
 
     if (step === "sales-required") {
-      if (!salesSource.trim() || !salesExternalId.trim() || !salesCompanyName.trim()) {
-        return "Sales source, externalId, and company name are required.";
+      if (!salesSource.trim() || !salesExternalId.trim()) {
+        return "Sales source and externalId are required.";
       }
-      if (Number.isNaN(Number(salesValueEstimate))) {
-        return "Sales value estimate must be a valid number.";
+      if (!salesValueEstimate.trim()) {
+        return "Choose a value estimate tier.";
       }
       if (!["new", "contacted", "qualified", "won", "lost"].includes(salesStatus)) {
         return "Sales status is invalid.";
@@ -181,16 +331,19 @@ export function OnboardingWizard() {
     }
 
     if (step === "hiring-required") {
-      if (!hiringSource.trim() || !hiringExternalId.trim() || !hiringFullName.trim() || !hiringEmail.trim()) {
-        return "Hiring source, externalId, full name, and email are required.";
+      if (!hiringSource.trim() || !hiringExternalId.trim()) {
+        return "Hiring source and externalId are required.";
       }
       if (!["applied", "screening", "interview", "offer", "hired", "rejected"].includes(hiringStage)) {
         return "Hiring stage is invalid.";
       }
-      if (hiringSyncMode === "google-sheets") {
-        if (!spreadsheetId.trim() || !serviceAccountJson.trim()) {
-          return "Spreadsheet ID and service account JSON are required for Google Sheets sync.";
+      if (hiringSyncMode === "upload") {
+        if (!hiringUploadFile) {
+          return "Upload a CSV or Excel file to continue.";
         }
+      }
+      if (hiringSyncMode === "google-sheets" && !hiringGoogleSheetsLink.trim()) {
+        return "Paste your Google Sheets link to continue.";
       }
     }
 
@@ -235,20 +388,20 @@ export function OnboardingWizard() {
       payload = {
         source: salesSource.trim(),
         externalId: salesExternalId.trim(),
-        companyName: salesCompanyName.trim(),
-        valueEstimate: Number(salesValueEstimate),
+        companyName: organizationName.trim(),
+        valueEstimate: VALUE_ESTIMATE_MAP[salesValueEstimate] ?? VALUE_ESTIMATE_MAP.mid,
         status: salesStatus,
       };
     } else if (step === "hiring-required") {
       payload = {
         source: hiringSource.trim(),
         externalId: hiringExternalId.trim(),
-        fullName: hiringFullName.trim(),
-        email: hiringEmail.trim(),
         stage: hiringStage,
         syncMode: hiringSyncMode,
-        spreadsheetId: spreadsheetId.trim(),
-        serviceAccountJson: serviceAccountJson.trim(),
+        uploadFileName: hiringUploadFile?.name || "",
+        uploadFileType: hiringUploadFile?.type || "",
+        uploadFileSize: hiringUploadFile?.size || 0,
+        googleSheetsLink: hiringGoogleSheetsLink.trim(),
       };
     } else if (step === "review") {
       payload = {
@@ -321,6 +474,11 @@ export function OnboardingWizard() {
     setCurrentStepIndex((idx) => Math.max(idx - 1, 0));
   }
 
+  function onHiringUploadChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] || null;
+    setHiringUploadFile(file);
+  }
+
   if (loading) {
     return (
       <section aria-busy="true" aria-label="Loading onboarding wizard">
@@ -350,149 +508,235 @@ export function OnboardingWizard() {
       <div className="onboarding-step-transition" key={currentStep}>
         <article className="card onboarding-card">
           {currentStep === "plugin-selection" && (
-            <div className="onboarding-step-grid">
-              <label className="onboarding-option">
-                <input
-                  type="radio"
-                  name="pluginScope"
-                  checked={pluginScope === "sales"}
-                  onChange={() => setPluginScope("sales")}
+            <div className="onboarding-step-panel">
+              <div className="onboarding-step-heading">
+                <h2>Choose your plugin scope</h2>
+                <p>Select the workflow your workspace needs. The selected card expands to explain what we will ask next.</p>
+              </div>
+
+              <div className="onboarding-scope-grid">
+                <PluginScopeChoice
+                  title="Sales only"
+                  value="sales"
+                  selected={pluginScope === "sales"}
+                  description="For pipeline tracking and CRM ingestion."
+                  details="We will ask for the sales source, a duplicate key, a rough value tier, and status defaults."
+                  onSelect={setPluginScope}
                 />
-                <span>Sales plugin only</span>
-              </label>
-              <label className="onboarding-option">
-                <input
-                  type="radio"
-                  name="pluginScope"
-                  checked={pluginScope === "hiring"}
-                  onChange={() => setPluginScope("hiring")}
+                <PluginScopeChoice
+                  title="Hiring only"
+                  value="hiring"
+                  selected={pluginScope === "hiring"}
+                  description="For applicant intake and hiring workflows."
+                  details="We will ask how hiring data arrives, the source IDs, and whether you upload files or connect Google Sheets."
+                  onSelect={setPluginScope}
                 />
-                <span>Hiring plugin only</span>
-              </label>
-              <label className="onboarding-option">
-                <input
-                  type="radio"
-                  name="pluginScope"
-                  checked={pluginScope === "both"}
-                  onChange={() => setPluginScope("both")}
+                <PluginScopeChoice
+                  title="Sales + Hiring"
+                  value="both"
+                  selected={pluginScope === "both"}
+                  description="Use both workflows inside the same workspace."
+                  details="You will see both sales and hiring sections so we can prepare ingestion for both sides of the business."
+                  onSelect={setPluginScope}
                 />
-                <span>Both Sales and Hiring</span>
-              </label>
+              </div>
             </div>
           )}
 
           {currentStep === "common-workspace" && (
-            <div className="onboarding-step-grid">
-              <label>
-                Organization name
-                <input value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} />
-              </label>
-              <label>
-                Timezone
-                <input value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="UTC" />
-              </label>
+            <div className="onboarding-step-panel">
+              <div className="onboarding-step-heading">
+                <h2>Workspace details</h2>
+                <p>Tell us the workspace name and the timezone your team uses day to day.</p>
+              </div>
+
+              <div className="onboarding-step-grid">
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Organization name</span>
+                  <span className="onboarding-field-help">Use the main workspace or company name that your team recognizes.</span>
+                  <input value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} />
+                </label>
+
+                <GlassDropdown
+                  label="Timezone"
+                  helperText="Pick the timezone where most of the team works."
+                  value={timezone}
+                  options={TIMEZONE_OPTIONS}
+                  placeholder="Choose a timezone"
+                  onChange={setTimezone}
+                />
+              </div>
             </div>
           )}
 
           {currentStep === "common-crm" && (
-            <div className="onboarding-step-grid">
-              <label>
-                Dedup key
-                <select value={dedupKey} onChange={(e) => setDedupKey(e.target.value)}>
-                  <option value="externalId">externalId</option>
-                  <option value="email">email</option>
-                </select>
-              </label>
+            <div className="onboarding-step-panel">
+              <div className="onboarding-step-heading">
+                <h2>Duplicate matching</h2>
+                <p>Choose the field we should use when checking if a record already exists in your workspace.</p>
+              </div>
+
+              <GlassDropdown
+                label="How should we match duplicates?"
+                helperText="This tells us which field should identify the same record across imports."
+                value={dedupKey}
+                options={[
+                  {
+                    value: "externalId",
+                    label: "External ID",
+                    description: "Use the unique identifier from the source system.",
+                  },
+                  {
+                    value: "email",
+                    label: "Email",
+                    description: "Use email when that is the most reliable unique field.",
+                  },
+                ]}
+                placeholder="Choose a matching key"
+                onChange={setDedupKey}
+              />
             </div>
           )}
 
           {currentStep === "sales-required" && (
-            <div className="onboarding-step-grid">
-              <label>
-                Sales source
-                <input value={salesSource} onChange={(e) => setSalesSource(e.target.value)} />
-              </label>
-              <label>
-                Sales externalId
-                <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
-              </label>
-              <label>
-                Company name
-                <input value={salesCompanyName} onChange={(e) => setSalesCompanyName(e.target.value)} />
-              </label>
-              <label>
-                Value estimate
-                <input
-                  type="number"
+            <div className="onboarding-step-panel">
+              <div className="onboarding-step-heading">
+                <h2>Sales data details</h2>
+                <p>We only need the essentials to prepare the sales pipeline.</p>
+              </div>
+
+              <div className="onboarding-step-grid">
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Sales source</span>
+                  <span className="onboarding-field-help">Where these sales records will come from.</span>
+                  <input value={salesSource} onChange={(e) => setSalesSource(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">External ID</span>
+                  <span className="onboarding-field-help">The unique identifier from that sales source.</span>
+                  <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
+                </label>
+
+                <GlassDropdown
+                  label="Value estimate"
+                  helperText="Pick a rough tier rather than typing an exact amount."
                   value={salesValueEstimate}
-                  onChange={(e) => setSalesValueEstimate(e.target.value)}
+                  options={[
+                    { value: "low", label: "Low", description: "Smaller opportunities or early-stage leads." },
+                    { value: "mid", label: "Mid", description: "Typical deals with moderate expected value." },
+                    { value: "high", label: "High", description: "Larger opportunities that are worth tracking closely." },
+                  ]}
+                  placeholder="Choose a tier"
+                  onChange={setSalesValueEstimate}
                 />
-              </label>
-              <label>
-                Status
-                <select value={salesStatus} onChange={(e) => setSalesStatus(e.target.value)}>
-                  <option value="new">new</option>
-                  <option value="contacted">contacted</option>
-                  <option value="qualified">qualified</option>
-                  <option value="won">won</option>
-                  <option value="lost">lost</option>
-                </select>
-              </label>
+
+                <GlassDropdown
+                  label="Status"
+                  helperText="How should new sales records start in the pipeline?"
+                  value={salesStatus}
+                  options={[
+                    { value: "new", label: "New", description: "Freshly imported and not yet worked." },
+                    { value: "contacted", label: "Contacted", description: "Someone already reached out." },
+                    { value: "qualified", label: "Qualified", description: "Confirmed as a real opportunity." },
+                    { value: "won", label: "Won", description: "Already closed successfully." },
+                    { value: "lost", label: "Lost", description: "Closed without a win." },
+                  ]}
+                  placeholder="Choose a status"
+                  onChange={setSalesStatus}
+                />
+              </div>
             </div>
           )}
 
           {currentStep === "hiring-required" && (
-            <div className="onboarding-step-grid">
-              <label>
-                Hiring source
-                <input value={hiringSource} onChange={(e) => setHiringSource(e.target.value)} />
-              </label>
-              <label>
-                Hiring externalId
-                <input value={hiringExternalId} onChange={(e) => setHiringExternalId(e.target.value)} />
-              </label>
-              <label>
-                Full name
-                <input value={hiringFullName} onChange={(e) => setHiringFullName(e.target.value)} />
-              </label>
-              <label>
-                Email
-                <input type="email" value={hiringEmail} onChange={(e) => setHiringEmail(e.target.value)} />
-              </label>
-              <label>
-                Stage
-                <select value={hiringStage} onChange={(e) => setHiringStage(e.target.value)}>
-                  <option value="applied">applied</option>
-                  <option value="screening">screening</option>
-                  <option value="interview">interview</option>
-                  <option value="offer">offer</option>
-                  <option value="hired">hired</option>
-                  <option value="rejected">rejected</option>
-                </select>
-              </label>
-              <label>
-                Sync mode
-                <select value={hiringSyncMode} onChange={(e) => setHiringSyncMode(e.target.value)}>
-                  <option value="manual">manual</option>
-                  <option value="google-sheets">google-sheets</option>
-                </select>
-              </label>
-              {hiringSyncMode === "google-sheets" && (
-                <>
-                  <label>
-                    Spreadsheet ID
-                    <input value={spreadsheetId} onChange={(e) => setSpreadsheetId(e.target.value)} />
+            <div className="onboarding-step-panel">
+              <div className="onboarding-step-heading">
+                <h2>Hiring data details</h2>
+                <p>Tell us where the hiring data comes from and how you want it delivered.</p>
+              </div>
+
+              <div className="onboarding-step-grid">
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Hiring source</span>
+                  <span className="onboarding-field-help">Where the applicant records will come from.</span>
+                  <input value={hiringSource} onChange={(e) => setHiringSource(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">External ID</span>
+                  <span className="onboarding-field-help">The identifier from that hiring source.</span>
+                  <input value={hiringExternalId} onChange={(e) => setHiringExternalId(e.target.value)} />
+                </label>
+
+                <GlassDropdown
+                  label="Import mode"
+                  helperText="Choose whether you will upload a file or connect Google Sheets."
+                  value={hiringSyncMode}
+                  options={[
+                    {
+                      value: "upload",
+                      label: "Upload file",
+                      description: "Use a CSV, XLS, or XLSX file that you already have.",
+                    },
+                    {
+                      value: "google-sheets",
+                      label: "Google Sheets",
+                      description: "Use a shareable Google Sheets link instead of uploading a file.",
+                    },
+                  ]}
+                  placeholder="Choose an import mode"
+                  onChange={(value) => {
+                    setHiringSyncMode(value);
+                    if (value === "upload") {
+                      setHiringGoogleSheetsLink("");
+                    }
+                    if (value === "google-sheets") {
+                      setHiringUploadFile(null);
+                    }
+                  }}
+                />
+
+                {hiringSyncMode === "upload" && (
+                  <label className="onboarding-field onboarding-upload-field">
+                    <span className="onboarding-field-label">Upload CSV or Excel file</span>
+                    <span className="onboarding-field-help">We accept CSV, XLS, and XLSX files only.</span>
+                    <input type="file" accept=".csv,.xls,.xlsx" onChange={onHiringUploadChange} />
+                    {hiringUploadFile ? (
+                      <span className="onboarding-upload-name">Selected: {hiringUploadFile.name}</span>
+                    ) : null}
                   </label>
-                  <label>
-                    Service Account JSON
-                    <textarea
-                      value={serviceAccountJson}
-                      onChange={(e) => setServiceAccountJson(e.target.value)}
-                      rows={4}
+                )}
+
+                {hiringSyncMode === "google-sheets" && (
+                  <label className="onboarding-field">
+                    <span className="onboarding-field-label">Google Sheets link</span>
+                    <span className="onboarding-field-help">Paste the shareable link to the sheet you want us to read.</span>
+                    <input
+                      type="url"
+                      value={hiringGoogleSheetsLink}
+                      onChange={(e) => setHiringGoogleSheetsLink(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/..."
                     />
                   </label>
-                </>
-              )}
+                )}
+
+                <GlassDropdown
+                  label="Stage"
+                  helperText="How far along should new applicants start in the pipeline?"
+                  value={hiringStage}
+                  options={[
+                    { value: "applied", label: "Applied", description: "A new application has just arrived." },
+                    { value: "screening", label: "Screening", description: "The team is filtering the applicant list." },
+                    { value: "interview", label: "Interview", description: "The candidate is already in interview rounds." },
+                    { value: "offer", label: "Offer", description: "The candidate is at the offer stage." },
+                    { value: "hired", label: "Hired", description: "The candidate has already been hired." },
+                    { value: "rejected", label: "Rejected", description: "The candidate is no longer active." },
+                  ]}
+                  placeholder="Choose a stage"
+                  onChange={setHiringStage}
+                />
+              </div>
             </div>
           )}
 

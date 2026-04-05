@@ -644,6 +644,210 @@
   gap: 0.75rem;
 }
 
+.onboarding-step-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.onboarding-step-heading {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.onboarding-step-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.onboarding-step-heading p {
+  margin: 0;
+  opacity: 0.76;
+  max-width: 60ch;
+}
+
+.onboarding-scope-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.onboarding-scope-card {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 1rem 1.05rem;
+  text-align: left;
+  background: color-mix(in srgb, var(--card-bg) 68%, transparent);
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  gap: 0.75rem;
+  overflow: hidden;
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(20px) saturate(165%);
+}
+
+.onboarding-scope-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.onboarding-scope-card.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 30%, var(--card-bg));
+  box-shadow: 0 16px 40px rgba(20, 184, 166, 0.12);
+}
+
+.onboarding-scope-card-heading {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.onboarding-scope-card-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.onboarding-scope-card-description {
+  opacity: 0.78;
+}
+
+.onboarding-scope-card-details {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-4px);
+  transition:
+    max-height 420ms ease,
+    opacity 280ms ease,
+    transform 280ms ease;
+}
+
+.onboarding-scope-card.selected .onboarding-scope-card-details {
+  max-height: 120px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.onboarding-scope-card-details p {
+  margin: 0;
+  max-width: 58ch;
+  line-height: 1.5;
+}
+
+.glass-dropdown-field {
+  display: grid;
+  gap: 0.45rem;
+  position: relative;
+}
+
+.glass-dropdown-label-row {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.glass-dropdown-label {
+  font-weight: 600;
+}
+
+.onboarding-field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.onboarding-field-label {
+  font-weight: 600;
+}
+
+.onboarding-field-help {
+  font-size: 0.84rem;
+  opacity: 0.74;
+  line-height: 1.45;
+}
+
+.glass-dropdown-trigger {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 18px;
+  background: color-mix(in srgb, var(--card-bg) 64%, transparent);
+  color: var(--ink);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  text-align: left;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.glass-dropdown-trigger.open {
+  border-radius: 18px 18px 0 0;
+}
+
+.glass-dropdown-caret {
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+
+.glass-dropdown-menu {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  max-height: 310px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: 0 0 18px 18px;
+  background: color-mix(in srgb, var(--card-bg) 68%, transparent);
+  box-shadow: 0 20px 55px rgba(15, 23, 42, 0.14);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.glass-dropdown-option {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0.8rem 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.glass-dropdown-option:hover,
+.glass-dropdown-option.selected {
+  background: var(--accent-soft);
+}
+
+.glass-dropdown-option-title {
+  font-weight: 600;
+}
+
+.glass-dropdown-option-description {
+  font-size: 0.84rem;
+  opacity: 0.75;
+  line-height: 1.45;
+}
+
+.onboarding-upload-field {
+  gap: 0.35rem;
+}
+
+.onboarding-upload-name {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 .onboarding-step-grid label {
   display: grid;
   gap: 0.35rem;
@@ -659,6 +863,15 @@
   font-family: "Space Grotesk", sans-serif;
   background: var(--bg);
   color: var(--ink);
+}
+
+.onboarding-upload-field input[type="file"] {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card-bg) 66%, transparent);
+  padding: 0.8rem 0.85rem;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 
 .onboarding-option {
