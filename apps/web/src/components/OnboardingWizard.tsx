@@ -356,7 +356,8 @@ export function OnboardingWizard() {
     return null;
   }
 
-  async function saveStep(step: StepKey) {
+  async function saveStep(step: StepKey, tenantId: string) {
+
     if (step === "plugin-selection") {
       if (!pluginScope) throw new Error("Plugin scope is required");
 
@@ -367,7 +368,7 @@ export function OnboardingWizard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ pluginScope }),
         },
-          getTenantId() || "demo-tenant",
+        tenantId,
       );
 
       if (!res.ok) {
@@ -423,7 +424,7 @@ export function OnboardingWizard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stepKey: step, payload }),
       },
-      getTenantId() || "demo-tenant",
+      tenantId,
     );
 
     if (!res.ok) {
@@ -442,6 +443,12 @@ export function OnboardingWizard() {
   async function onNext() {
     setError(null);
 
+    const tenantId = getTenantId();
+    if (!tenantId) {
+      setError("Unable to determine your tenant. Please sign in again.");
+      return;
+    }
+
     const validationError = validateCurrentStep(currentStep);
     if (validationError) {
       setError(validationError);
@@ -450,13 +457,13 @@ export function OnboardingWizard() {
 
     setSubmitting(true);
     try {
-      await saveStep(currentStep);
+      await saveStep(currentStep, tenantId);
 
       if (currentStep === "review") {
         const completeRes = await fetchWithAuth(
           `${API_BASE}/onboarding/complete`,
           { method: "POST" },
-          getTenantId() || "demo-tenant",
+          tenantId,
         );
 
         if (!completeRes.ok) {
