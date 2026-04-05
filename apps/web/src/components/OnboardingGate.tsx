@@ -26,8 +26,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
         if (!res.ok) {
           if (!cancelled) {
-            // Fail open to avoid blocking existing users if onboarding backend is unavailable.
-            setAllow(true);
+            setAllow(false);
+            router.replace("/onboarding" as Route);
           }
           return;
         }
@@ -43,8 +43,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         }
       } catch {
         if (!cancelled) {
-          // Fail open for transient API failures.
-          setAllow(true);
+          setAllow(false);
+          router.replace("/onboarding" as Route);
         }
       } finally {
         if (!cancelled) {
