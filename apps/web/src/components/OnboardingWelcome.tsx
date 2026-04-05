@@ -56,7 +56,7 @@ export function OnboardingWelcome() {
           className="onboarding-btn-primary onboarding-welcome-cta"
           onClick={() => router.push("/onboarding/setup" as Route)}
         >
-          Let's get started
+          Let&apos;s get started
         </button>
       </article>
     </section>
