@@ -36,9 +36,7 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
         <div className="onboarding-aurora onboarding-aurora--one" />
         <div className="onboarding-aurora onboarding-aurora--two" />
         <div className="onboarding-aurora onboarding-aurora--three" />
-        <div className="onboarding-ring onboarding-ring--one" />
-        <div className="onboarding-ring onboarding-ring--two" />
-        <div className="onboarding-ring onboarding-ring--three" />
+        <div className="onboarding-aurora onboarding-aurora--four" />
       </div>
 
       <header className="onboarding-topbar">
