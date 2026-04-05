@@ -40,6 +40,29 @@ type DropdownOption = {
   description?: string;
 };
 
+const SALES_SOURCE_OPTIONS: DropdownOption[] = [
+  {
+    value: "crm",
+    label: "CRM",
+    description: "Use this when sales records come from a CRM like HubSpot, Salesforce, or Pipedrive.",
+  },
+  {
+    value: "csv-excel",
+    label: "CSV / Excel",
+    description: "Use this when sales records are imported from a CSV or spreadsheet export.",
+  },
+  {
+    value: "webhook",
+    label: "Webhook",
+    description: "Use this when sales records are pushed from another system in real time.",
+  },
+  {
+    value: "google-sheets",
+    label: "Google Sheets",
+    description: "Use this when sales records should stay linked to a live Google Sheet.",
+  },
+];
+
 function GlassDropdown({
   label,
   helperText,
@@ -180,6 +203,17 @@ function normalizeHiringSyncMode(value: unknown): string {
   return "upload";
 }
 
+function normalizeSalesSource(value: unknown): string {
+  const text = String(value || "").toLowerCase();
+  if (text === "csv") {
+    return "csv-excel";
+  }
+  if (text === "crm" || text === "csv-excel" || text === "webhook" || text === "google-sheets") {
+    return text;
+  }
+  return "crm";
+}
+
 const TIMEZONE_SOURCE =
   typeof Intl.supportedValuesOf === "function"
     ? Intl.supportedValuesOf("timeZone")
@@ -206,6 +240,7 @@ export function OnboardingWizard() {
 
   const [salesSource, setSalesSource] = useState("crm");
   const [salesExternalId, setSalesExternalId] = useState("");
+  const [salesGoogleSheetsLink, setSalesGoogleSheetsLink] = useState("");
   const [salesValueEstimate, setSalesValueEstimate] = useState("mid");
   const [salesStatus, setSalesStatus] = useState("new");
 
@@ -274,8 +309,9 @@ export function OnboardingWizard() {
 
         const salesPayload = payloadByStep.get("sales-required");
         if (salesPayload) {
-          setSalesSource(String(salesPayload.source || "crm"));
+          setSalesSource(normalizeSalesSource(salesPayload.source));
           setSalesExternalId(String(salesPayload.externalId || ""));
+          setSalesGoogleSheetsLink(String(salesPayload.googleSheetsLink || ""));
           setSalesValueEstimate(valueEstimateTier(salesPayload.valueEstimate));
           setSalesStatus(String(salesPayload.status || "new"));
         }
@@ -327,6 +363,9 @@ export function OnboardingWizard() {
     if (step === "sales-required") {
       if (!salesSource.trim() || !salesExternalId.trim()) {
         return "Sales source and externalId are required.";
+      }
+      if (salesSource === "google-sheets" && !salesGoogleSheetsLink.trim()) {
+        return "Paste your Google Sheets link to continue.";
       }
       if (!salesValueEstimate.trim()) {
         return "Choose a value estimate tier.";
@@ -398,6 +437,7 @@ export function OnboardingWizard() {
         companyName: organizationName.trim(),
         valueEstimate: VALUE_ESTIMATE_MAP[salesValueEstimate] ?? VALUE_ESTIMATE_MAP.mid,
         status: salesStatus,
+        googleSheetsLink: salesSource === "google-sheets" ? salesGoogleSheetsLink.trim() : "",
       };
     } else if (step === "hiring-required") {
       payload = {
@@ -619,17 +659,38 @@ export function OnboardingWizard() {
               </div>
 
               <div className="onboarding-step-grid">
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">Sales source</span>
-                  <span className="onboarding-field-help">Where these sales records will come from.</span>
-                  <input value={salesSource} onChange={(e) => setSalesSource(e.target.value)} />
-                </label>
+                <GlassDropdown
+                  label="Sales source"
+                  helperText="Choose where the sales records will come from."
+                  value={salesSource}
+                  options={SALES_SOURCE_OPTIONS}
+                  placeholder="Choose a source"
+                  onChange={(value) => {
+                    setSalesSource(value);
+                    if (value !== "google-sheets") {
+                      setSalesGoogleSheetsLink("");
+                    }
+                  }}
+                />
 
                 <label className="onboarding-field">
-                  <span className="onboarding-field-label">External ID</span>
-                  <span className="onboarding-field-help">The unique identifier from that sales source.</span>
+                  <span className="onboarding-field-label">Source record ID</span>
+                  <span className="onboarding-field-help">The stable identifier for each individual sale or lead from that source.</span>
                   <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
                 </label>
+
+                {salesSource === "google-sheets" && (
+                  <label className="onboarding-field">
+                    <span className="onboarding-field-label">Google Sheets link</span>
+                    <span className="onboarding-field-help">Paste the shareable link to the live sheet you want the dashboard to read.</span>
+                    <input
+                      type="url"
+                      value={salesGoogleSheetsLink}
+                      onChange={(e) => setSalesGoogleSheetsLink(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/..."
+                    />
+                  </label>
+                )}
 
                 <GlassDropdown
                   label="Value estimate"

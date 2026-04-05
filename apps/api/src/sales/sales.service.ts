@@ -2,6 +2,11 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
+import {
+  getConfiguredSalesGoogleSheetsLink,
+  loadSalesLeadsFromGoogleSheet,
+  persistSalesLeads,
+} from "../common/sales-google-sheets";
 
 type IngestLeadInput = {
   source: string;
@@ -37,6 +42,8 @@ export class SalesService {
   }
 
   async trends(tenantId: string) {
+    await this.syncGoogleSheetsIfConfigured(tenantId);
+
     const leads = (await this.prisma.salesLead.findMany({ where: { tenantId } })) as Array<{
       valueEstimate: number;
       status: string;
@@ -49,7 +56,9 @@ export class SalesService {
     return { totalLeads: total, pipelineValue, wonValue };
   }
 
-  topLeads(tenantId: string) {
+  async topLeads(tenantId: string) {
+    await this.syncGoogleSheetsIfConfigured(tenantId);
+
     return this.prisma.salesLead.findMany({
       where: { tenantId },
       orderBy: [{ score: "desc" }, { valueEstimate: "desc" }],
@@ -58,6 +67,8 @@ export class SalesService {
   }
 
   async analytics(tenantId: string, filters: { dateFrom?: string; dateTo?: string; status?: string; segment?: string }) {
+    await this.syncGoogleSheetsIfConfigured(tenantId);
+
     const where: Record<string, unknown> = { tenantId };
 
     if (filters.dateFrom || filters.dateTo) {
@@ -114,6 +125,8 @@ export class SalesService {
   }
 
   async exportData(tenantId: string, format: ExportFormat): Promise<{ contentType: string; data: string }> {
+    await this.syncGoogleSheetsIfConfigured(tenantId);
+
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
       orderBy: { createdAt: "desc" },
@@ -128,5 +141,19 @@ export class SalesService {
     }
 
     return { contentType: "application/json", data: JSON.stringify(leads, null, 2) };
+  }
+
+  private async syncGoogleSheetsIfConfigured(tenantId: string) {
+    const link = await getConfiguredSalesGoogleSheetsLink(this.prisma, tenantId);
+    if (!link) {
+      return;
+    }
+
+    const leads = await loadSalesLeadsFromGoogleSheet(link);
+    if (leads.length === 0) {
+      return;
+    }
+
+    await persistSalesLeads(this.prisma, tenantId, leads);
   }
 }

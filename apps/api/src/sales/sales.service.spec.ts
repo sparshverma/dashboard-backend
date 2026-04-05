@@ -2,6 +2,9 @@ import { SalesService } from "./sales.service";
 
 describe("SalesService", () => {
   const prismaMock = {
+    onboardingSession: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     salesLead: {
       upsert: jest.fn(),
       findMany: jest.fn(),
@@ -67,6 +70,10 @@ describe("SalesService", () => {
 
     const trends = await service.trends("tenant-a");
 
+    expect(prismaMock.onboardingSession.findUnique).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-a" },
+      select: { answers: true },
+    });
     expect(prismaMock.salesLead.findMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-a" } });
     expect(trends).toEqual({ totalLeads: 2, pipelineValue: 400, wonValue: 300 });
   });

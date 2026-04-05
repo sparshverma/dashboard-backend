@@ -1,6 +1,11 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  getConfiguredSalesGoogleSheetsLink,
+  loadSalesLeadsFromGoogleSheet,
+  persistSalesLeads,
+} from "./sales-google-sheets";
 
 @Injectable()
 export class AnalyticsService {
@@ -89,6 +94,36 @@ export class AnalyticsService {
     return { refreshed: buckets.size };
   }
 
+  async getSalesTrend(tenantId: string) {
+    await this.syncSalesGoogleSheetIfConfigured(tenantId);
+
+    const leads = await this.prisma.salesLead.findMany({
+      where: { tenantId },
+      select: { valueEstimate: true, status: true, createdAt: true },
+    });
+
+    const monthlyTotals = new Map<string, number>();
+    for (const lead of leads) {
+      const period = lead.createdAt.toISOString().slice(0, 7);
+      monthlyTotals.set(period, (monthlyTotals.get(period) ?? 0) + lead.valueEstimate);
+    }
+
+    const periods = [...monthlyTotals.keys()].sort();
+    const pipelineValue = leads.reduce((sum, lead) => sum + lead.valueEstimate, 0);
+    const wonValue = leads.filter((lead) => lead.status === "won").reduce((sum, lead) => sum + lead.valueEstimate, 0);
+    const lastMonthValue = periods.length > 0 ? monthlyTotals.get(periods[periods.length - 1]) ?? 0 : 0;
+    const previousMonthValue = periods.length > 1 ? monthlyTotals.get(periods[periods.length - 2]) ?? 0 : 0;
+    const trendPercentage = previousMonthValue > 0 ? ((lastMonthValue - previousMonthValue) / previousMonthValue) * 100 : 0;
+
+    return {
+      pipelineValue,
+      wonValue,
+      trendPercentage,
+      trendDirection: trendPercentage > 0 ? "up" : trendPercentage < 0 ? "down" : "flat",
+      lastMonthValue,
+    };
+  }
+
   /**
    * Fast analytics query from pre-computed aggregates.
    */
@@ -122,5 +157,19 @@ export class AnalyticsService {
       where: where as Prisma.HiringAggregateWhereInput,
       orderBy: { period: "asc" },
     });
+  }
+
+  private async syncSalesGoogleSheetIfConfigured(tenantId: string) {
+    const link = await getConfiguredSalesGoogleSheetsLink(this.prisma, tenantId);
+    if (!link) {
+      return;
+    }
+
+    const leads = await loadSalesLeadsFromGoogleSheet(link);
+    if (leads.length === 0) {
+      return;
+    }
+
+    await persistSalesLeads(this.prisma, tenantId, leads);
   }
 }

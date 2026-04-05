@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 type PluginScope = "sales" | "hiring" | "both";
 
 const SALES_STATUSES = new Set(["new", "contacted", "qualified", "won", "lost"]);
+const SALES_SOURCES = new Set(["crm", "csv", "csv-excel", "webhook", "google-sheets"]);
 const HIRING_STAGES = new Set(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 
 type StepResponseRecord = {
@@ -276,6 +277,15 @@ export class OnboardingService {
 
         this.assertNonEmptyString(payload.source, "source");
         this.assertNonEmptyString(payload.externalId, "externalId");
+
+        const source = String(payload.source || "");
+        if (!SALES_SOURCES.has(source)) {
+          throw new BadRequestException("source must be crm, csv, csv-excel, webhook, or google-sheets");
+        }
+
+        if (source === "google-sheets") {
+          this.assertNonEmptyString(payload.googleSheetsLink, "googleSheetsLink");
+        }
 
         const valueEstimate = String(payload.valueEstimate || "");
         if (!(valueEstimate === "low" || valueEstimate === "mid" || valueEstimate === "high") && typeof payload.valueEstimate !== "number") {
