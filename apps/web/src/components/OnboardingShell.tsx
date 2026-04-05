@@ -32,11 +32,18 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
   return (
     <div className="onboarding-shell-root">
       <div className="onboarding-fluid-bg" aria-hidden="true">
-        <div className="fluid-blob fluid-blob-1" />
-        <div className="fluid-blob fluid-blob-2" />
-        <div className="fluid-blob fluid-blob-3" />
-        <div className="fluid-blob fluid-blob-4" />
-        <div className="fluid-overlay" />
+        <video
+          key={theme}
+          className="onboarding-background-video"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+        >
+          <source src={theme === "dark" ? "/bga_dark.mp4" : "/bga_light.mp4"} type="video/mp4" />
+        </video>
+        <div className="onboarding-background-scrim" />
       </div>
 
       <header className="onboarding-topbar">
