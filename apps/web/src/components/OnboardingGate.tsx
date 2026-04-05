@@ -3,9 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { API_BASE, fetchWithAuth } from "../lib/auth";
-
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+import { API_BASE, fetchWithAuth, getTenantId } from "../lib/auth";
 
 type OnboardingStatus = {
   status: "not_started" | "in_progress" | "completed";
@@ -21,7 +19,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
     async function checkOnboarding() {
       try {
-        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT);
+        const tenantId = getTenantId();
+        if (!tenantId) {
+          setAllow(false);
+          router.replace("/onboarding" as Route);
+          return;
+        }
+
+        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, tenantId);
 
         if (!res.ok) {
           if (!cancelled) {

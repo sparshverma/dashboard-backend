@@ -1,5 +1,11 @@
 export const ACCESS_TOKEN_KEY = "dashboard_access_token";
 export const REFRESH_TOKEN_KEY = "dashboard_refresh_token";
+export const TENANT_ID_KEY = "tenantId";
+
+type JwtPayload = {
+  exp?: number;
+  tenantId?: string;
+};
 
 function normalizeApiBase(rawBase: string): string {
   const trimmed = rawBase.replace(/\/+$/, "");
@@ -22,12 +28,18 @@ export function saveTokens(accessToken: string, refreshToken: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+
+  const payload = parseJwt(accessToken);
+  if (payload?.tenantId) {
+    localStorage.setItem(TENANT_ID_KEY, payload.tenantId);
+  }
 }
 
 export function clearTokens() {
   if (typeof window === "undefined") return;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(TENANT_ID_KEY);
 }
 
 export function authHeaders(defaultTenant: string) {
@@ -38,16 +50,37 @@ export function authHeaders(defaultTenant: string) {
   };
 }
 
-function parseJwt(token: string): { exp?: number } | null {
+function parseJwt(token: string): JwtPayload | null {
   try {
     const payload = token.split(".")[1];
     if (!payload) {
       return null;
     }
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as JwtPayload;
   } catch {
     return null;
   }
+}
+
+export function getTenantId(): string | null {
+  if (typeof window === "undefined") return null;
+
+  const storedTenantId = localStorage.getItem(TENANT_ID_KEY);
+  if (storedTenantId) {
+    return storedTenantId;
+  }
+
+  const token = getAccessToken();
+  if (!token) {
+    return null;
+  }
+
+  const payload = parseJwt(token);
+  const tenantId = payload?.tenantId || null;
+  if (tenantId) {
+    localStorage.setItem(TENANT_ID_KEY, tenantId);
+  }
+  return tenantId;
 }
 
 function isExpiringSoon(token: string, skewSeconds = 30): boolean {

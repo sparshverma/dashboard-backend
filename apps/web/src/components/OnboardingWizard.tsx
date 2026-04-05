@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { API_BASE, fetchWithAuth } from "../lib/auth";
-
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+import { API_BASE, fetchWithAuth, getTenantId } from "../lib/auth";
 
 type PluginScope = "sales" | "hiring" | "both";
 type StepKey =
@@ -228,8 +226,16 @@ export function OnboardingWizard() {
       setLoading(true);
       setError(null);
 
+      const tenantId = getTenantId();
+      if (!tenantId) {
+        setError("Unable to determine your tenant. Please sign in again.");
+        setLoading(false);
+        router.replace("/");
+        return;
+      }
+
       try {
-        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT);
+        const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, tenantId);
         if (res.status === 404 || res.status === 204) {
           if (cancelled) return;
           setPluginScope(null);
@@ -361,7 +367,7 @@ export function OnboardingWizard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ pluginScope }),
         },
-        TENANT,
+          getTenantId() || "demo-tenant",
       );
 
       if (!res.ok) {
@@ -417,7 +423,7 @@ export function OnboardingWizard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stepKey: step, payload }),
       },
-      TENANT,
+      getTenantId() || "demo-tenant",
     );
 
     if (!res.ok) {
@@ -450,7 +456,7 @@ export function OnboardingWizard() {
         const completeRes = await fetchWithAuth(
           `${API_BASE}/onboarding/complete`,
           { method: "POST" },
-          TENANT,
+          getTenantId() || "demo-tenant",
         );
 
         if (!completeRes.ok) {

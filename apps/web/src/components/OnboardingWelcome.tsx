@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { API_BASE, fetchWithAuth } from "../lib/auth";
-
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+import { API_BASE, fetchWithAuth, getTenantId } from "../lib/auth";
 
 type MeResponse = {
   fullName?: string;
@@ -21,7 +19,12 @@ export function OnboardingWelcome() {
 
     async function loadName() {
       try {
-        const res = await fetchWithAuth(`${API_BASE}/auth/me`, {}, TENANT);
+        const tenantId = getTenantId();
+        if (!tenantId) {
+          return;
+        }
+
+        const res = await fetchWithAuth(`${API_BASE}/auth/me`, {}, tenantId);
         if (!res.ok) return;
 
         const data = (await res.json()) as MeResponse;
