@@ -302,6 +302,51 @@
   gap: 1rem;
 }
 
+.onboarding-welcome-card {
+  min-height: 380px;
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  background:
+    radial-gradient(circle at top right, rgba(139, 92, 246, 0.15), transparent 38%),
+    radial-gradient(circle at bottom left, rgba(20, 184, 166, 0.2), transparent 34%),
+    var(--card-bg);
+}
+
+.onboarding-welcome-card h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.onboarding-welcome-card p {
+  margin: 0;
+  max-width: 56ch;
+  opacity: 0.85;
+}
+
+.onboarding-chip {
+  justify-self: start;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--accent-purple);
+  background: color-mix(in srgb, var(--accent-purple) 10%, var(--card-bg));
+  color: var(--accent-purple);
+  padding: 0.35rem 0.7rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.onboarding-welcome-cta {
+  justify-self: start;
+  margin-top: 0.5rem;
+  padding: 0.8rem 1.35rem;
+}
+
 .onboarding-header h1 {
   margin: 0;
   font-size: 1.9rem;
