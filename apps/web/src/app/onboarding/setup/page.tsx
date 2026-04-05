@@ -1,13 +1,14 @@
-import { AuthGate } from "../../../components/AuthGate";
+import { OnboardingAccessGate } from "../../../components/OnboardingAccessGate";
+import { OnboardingShell } from "../../../components/OnboardingShell";
 import { OnboardingWizard } from "../../../components/OnboardingWizard";
 import "../../dashboard.css";
 
 export default function OnboardingSetupPage() {
   return (
-    <AuthGate>
-      <main className="dashboard-main" id="main-content">
+    <OnboardingAccessGate>
+      <OnboardingShell>
         <OnboardingWizard />
-      </main>
-    </AuthGate>
+      </OnboardingShell>
+    </OnboardingAccessGate>
   );
 }

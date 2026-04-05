@@ -43,7 +43,7 @@ export function OnboardingWelcome() {
   }, []);
 
   return (
-    <section className="onboarding-shell" aria-label="Onboarding welcome">
+    <section className="onboarding-page-stack" aria-label="Onboarding welcome">
       <article className="card onboarding-welcome-card">
         <p className="onboarding-chip">New Workspace Setup</p>
         <h1>{loading ? "Greatings..." : `Greatings, ${fullName}`}</h1>
