@@ -164,10 +164,10 @@ export function DashboardShell() {
     <div className="dashboard-root">
       {/* ── Sidebar ── */}
       <aside className="dashboard-sidebar">
-        <div className="sidebar-logo">
+        <a href="https://www.zitboard.dev" className="sidebar-logo" aria-label="Go to ZitBoard home">
           <img src="/logo_nobg.jpg" alt="ZitBoard Logo" />
           <span>ZitBoard</span>
-        </div>
+        </a>
 
         <nav className="sidebar-nav" aria-label="Dashboard sections" role="tablist">
           {tabs.map((tab) => (

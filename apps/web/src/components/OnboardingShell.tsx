@@ -1,7 +1,6 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import Link from "next/link";
 
 const THEME_KEY = "zitboard-theme";
 
@@ -47,10 +46,10 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
       </div>
 
       <header className="onboarding-topbar">
-        <Link href="/" className="onboarding-brand" aria-label="Go to landing page">
+        <a href="https://www.zitboard.dev" className="onboarding-brand" aria-label="Go to ZitBoard home">
           <img src="/logo_nobg.jpg" alt="ZitBoard logo" />
           <span>ZitBoard</span>
-        </Link>
+        </a>
 
         <button
           type="button"
