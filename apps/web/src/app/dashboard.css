@@ -492,6 +492,22 @@
   gap: 1rem;
 }
 
+.onboarding-wizard-shell {
+  padding: 1.5rem;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: color-mix(in srgb, var(--card-bg) 70%, transparent);
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.08);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(22px) saturate(175%);
+}
+
+[data-theme="dark"] .onboarding-wizard-shell {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 80px rgba(2, 6, 23, 0.34);
+}
+
 .onboarding-welcome-card {
   min-height: 380px;
   display: grid;
@@ -529,7 +545,6 @@
   padding: 0.35rem 0.7rem;
   font-family: "IBM Plex Mono", monospace;
   font-size: 0.78rem;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
@@ -548,19 +563,25 @@
 }
 
 .onboarding-header h1 {
-  margin: 0;
   font-size: 1.9rem;
   color: var(--ink);
+  letter-spacing: -0.02em;
 }
 
 .onboarding-header p {
   margin: 0.5rem 0 0;
-  opacity: 0.8;
+  opacity: 0.74;
 }
 
 .onboarding-progress {
   display: grid;
   gap: 0.35rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
 .onboarding-progress-track {
@@ -683,12 +704,14 @@
 
 @keyframes onboarding-step-in {
   from {
-    transform: translateX(42px);
+    transform: translate3d(0, 16px, 0) scale(0.985);
     opacity: 0;
+    filter: blur(3px);
   }
   to {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
+    filter: blur(0);
   }
 }
 

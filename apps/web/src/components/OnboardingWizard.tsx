@@ -77,6 +77,13 @@ export function OnboardingWizard() {
 
       try {
         const res = await fetchWithAuth(`${API_BASE}/api/onboarding/status`, {}, TENANT);
+        if (res.status === 404 || res.status === 204) {
+          if (cancelled) return;
+          setPluginScope(null);
+          setCurrentStepIndex(0);
+          return;
+        }
+
         if (!res.ok) {
           throw new Error("Failed to load onboarding status");
         }
@@ -316,7 +323,7 @@ export function OnboardingWizard() {
   }
 
   return (
-    <section className="onboarding-shell" aria-label="Onboarding wizard">
+    <section className="onboarding-shell onboarding-wizard-shell" aria-label="Onboarding wizard">
       <header className="onboarding-header">
         <h1>Setup your workspace</h1>
         <p>
