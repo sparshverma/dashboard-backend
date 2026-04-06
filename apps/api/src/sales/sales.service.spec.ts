@@ -19,7 +19,26 @@ describe("SalesService", () => {
     getJobs: jest.fn(),
     getJobStats: jest.fn(),
   };
-  const service = new SalesService(prismaMock as never, ingestionMock as never);
+  const salesSyncMock = {
+    refreshConfiguredSalesSource: jest.fn().mockResolvedValue(0),
+  };
+  const salesMetricsMock = {
+    buildSummary: jest.fn().mockImplementation((leads: Array<{ valueEstimate: number; status: string }>) => ({
+      totalLeads: leads.length,
+      pipelineValue: leads.reduce((sum, lead) => sum + lead.valueEstimate, 0),
+      wonValue: leads.filter((lead) => lead.status === "won").reduce((sum, lead) => sum + lead.valueEstimate, 0),
+    })),
+    buildBreakdown: jest.fn().mockReturnValue({
+      totalLeads: 0,
+      pipelineValue: 0,
+      wonValue: 0,
+      conversionRate: 0,
+      byStatus: {},
+      bySource: {},
+      byMonth: [],
+    }),
+  };
+  const service = new SalesService(prismaMock as never, ingestionMock as never, salesSyncMock as never, salesMetricsMock as never);
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -74,7 +93,12 @@ describe("SalesService", () => {
       where: { tenantId: "tenant-a" },
       select: { answers: true },
     });
+    expect(salesSyncMock.refreshConfiguredSalesSource).toHaveBeenCalledWith("tenant-a");
     expect(prismaMock.salesLead.findMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-a" } });
+    expect(salesMetricsMock.buildSummary).toHaveBeenCalledWith([
+      { valueEstimate: 100, status: "new" },
+      { valueEstimate: 300, status: "won" },
+    ]);
     expect(trends).toEqual({ totalLeads: 2, pipelineValue: 400, wonValue: 300 });
   });
 });
