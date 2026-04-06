@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import { API_BASE, getAccessToken, saveTokens } from "../lib/auth";
+import { API_BASE, clearTokens, ensureAccessToken, getAccessToken, saveTokens } from "../lib/auth";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
@@ -16,13 +16,34 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const [isMounted, setIsMounted] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
-    setToken(getAccessToken());
+    async function bootstrapSession() {
+      setIsMounted(true);
+      const storedToken = getAccessToken();
+
+      if (!storedToken) {
+        setToken(null);
+        setSessionChecked(true);
+        return;
+      }
+
+      const activeToken = await ensureAccessToken();
+      if (activeToken) {
+        setToken(activeToken);
+      } else {
+        clearTokens();
+        setToken(null);
+      }
+
+      setSessionChecked(true);
+    }
+
+    void bootstrapSession();
   }, []);
 
-  if (!isMounted) return null;
+  if (!isMounted || !sessionChecked) return null;
 
   async function devLogin() {
     setBusy(true);

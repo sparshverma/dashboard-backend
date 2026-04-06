@@ -14,7 +14,7 @@ import {
   Legend,
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
-import { fetchWithAuth } from "../lib/auth";
+import { clearTokens, fetchWithAuth } from "../lib/auth";
 import { TaskList } from "./TaskList";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { PluginSetup } from "./PluginSetup";
@@ -114,6 +114,12 @@ export function DashboardShell() {
           fetchWithAuth(`${API_BASE}/api/analytics/hiring-funnel`, {}, TENANT),
           fetchWithAuth(`${API_BASE}/api/analytics/recommendations`, {}, TENANT),
         ]);
+
+        if ([salesRes, hiringRes, recsRes].some((response) => response.status === 401 || response.status === 403)) {
+          clearTokens();
+          window.location.replace("/");
+          return;
+        }
 
         if (!salesRes.ok || !hiringRes.ok || !recsRes.ok) {
           setError("One or more dashboard requests failed. Please check connectivity.");
