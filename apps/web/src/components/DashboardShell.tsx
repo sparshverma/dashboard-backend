@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Chart,
@@ -82,7 +82,9 @@ export function DashboardShell() {
       setTheme(saved);
       document.documentElement.setAttribute("data-theme", saved);
     } else {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const isDark =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
       const initial = isDark ? "dark" : "light";
       setTheme(initial);
       document.documentElement.setAttribute("data-theme", initial);
@@ -165,26 +167,25 @@ export function DashboardShell() {
       {/* ── Sidebar ── */}
       <aside className="dashboard-sidebar">
         <a href="https://www.zitboard.dev" className="sidebar-logo" aria-label="Go to ZitBoard home">
-          <img src="/logo_nobg.jpg" alt="ZitBoard Logo" />
+          <img src="/logo_nobg.webp" alt="ZitBoard Logo" />
           <span>ZitBoard</span>
         </a>
 
-        <nav className="sidebar-nav" aria-label="Dashboard sections" role="tablist">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              role="tab"
-              className={`sidebar-link ${activeTab === tab.key ? "active" : ""}`}
-              onClick={() => setActiveTab(tab.key)}
-              aria-selected={activeTab === tab.key}
-              aria-controls={`panel-${tab.key}`}
-              id={`tab-${tab.key}`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <nav className="sidebar-nav" aria-label="Dashboard sections">
+          <div className="sidebar-nav-primary">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                className={`sidebar-link ${activeTab === tab.key ? "active" : ""}`}
+                onClick={() => setActiveTab(tab.key)}
+                aria-current={activeTab === tab.key ? "page" : undefined}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-          <div className="sidebar-section-divider">
+          <div className="sidebar-section-divider sidebar-module-card">
             <span className="sidebar-section-label">CRM Modules</span>
             {crmLinks.map((link) => (
               <Link
@@ -198,9 +199,13 @@ export function DashboardShell() {
           </div>
         </nav>
 
-        <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
-          {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
-        </button>
+        <div className="sidebar-footer-card">
+          <p className="sidebar-footer-title">Workspace Theme</p>
+          <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
+            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+          </button>
+          <p className="sidebar-footer-note">Floating command navigation</p>
+        </div>
       </aside>
 
       {/* ── Main ── */}
