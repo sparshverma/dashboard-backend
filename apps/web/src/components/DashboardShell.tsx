@@ -185,7 +185,7 @@ export function DashboardShell() {
             ))}
           </div>
 
-          <div className="sidebar-section-divider sidebar-module-card">
+          <div className="sidebar-section-divider">
             <span className="sidebar-section-label">CRM Modules</span>
             {crmLinks.map((link) => (
               <Link
@@ -200,11 +200,9 @@ export function DashboardShell() {
         </nav>
 
         <div className="sidebar-footer-card">
-          <p className="sidebar-footer-title">Workspace Theme</p>
           <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
             {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
           </button>
-          <p className="sidebar-footer-note">Floating command navigation</p>
         </div>
       </aside>
 
@@ -214,9 +212,8 @@ export function DashboardShell() {
           <h1>{tabs.find((t) => t.key === activeTab)?.label}</h1>
           <div className="header-actions">
             <Link href={BILLING_ROUTE}>
-              <button className="user-profile-btn">Billing</button>
+              <button className="user-profile-btn">Profile</button>
             </Link>
-            <button className="user-profile-btn">Profile</button>
           </div>
         </header>
 
