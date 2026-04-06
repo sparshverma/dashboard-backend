@@ -4,6 +4,9 @@ import { ReactNode } from "react";
 export const metadata = {
   title: "Dashboard Platform",
   description: "AI + BI SaaS dashboard",
+  icons: {
+    icon: "/logo_nobg.webp",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
