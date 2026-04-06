@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import * as jwt from "jsonwebtoken";
 import type { AuthUser } from "../tenant-context";
 import { TenantRequest } from "../tenant-context";
@@ -16,16 +16,25 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Missing bearer token");
     }
 
+    let payload: AuthUser;
+
     try {
-      const payload = jwt.verify(token, this.secret) as AuthUser;
-      if (payload.tokenType !== "access") {
-        throw new UnauthorizedException("Invalid access token");
-      }
-      req.user = payload;
-      req.tenantId = payload.tenantId;
-      return true;
+      payload = jwt.verify(token, this.secret) as AuthUser;
     } catch {
       throw new UnauthorizedException("Invalid or expired token");
     }
+
+    if (payload.tokenType !== "access") {
+      throw new UnauthorizedException("Invalid access token");
+    }
+
+    const headerTenant = req.header("x-tenant-id")?.trim();
+    if (headerTenant && headerTenant !== payload.tenantId) {
+      throw new ForbiddenException("Tenant mismatch for authenticated request");
+    }
+
+    req.user = payload;
+    req.tenantId = payload.tenantId;
+    return true;
   }
 }

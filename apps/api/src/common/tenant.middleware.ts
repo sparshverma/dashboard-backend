@@ -6,7 +6,13 @@ import { TenantRequest } from "./tenant-context";
 export class TenantMiddleware implements NestMiddleware {
   use(req: TenantRequest, _res: Response, next: NextFunction) {
     const headerTenant = req.header("x-tenant-id");
-    req.tenantId = headerTenant || "demo-tenant";
+    if (headerTenant) {
+      req.tenantId = headerTenant;
+    } else if (req.path.startsWith("/auth")) {
+      req.tenantId = "demo-tenant";
+    } else {
+      req.tenantId = "";
+    }
     next();
   }
 }
