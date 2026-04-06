@@ -1,7 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useMemo, useState } from "react";
-import { API_BASE, clearTokens, getAccessToken, saveTokens } from "../lib/auth";
+import { ReactNode, useEffect, useState } from "react";
+import { API_BASE, getAccessToken, saveTokens } from "../lib/auth";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
@@ -69,23 +69,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
-  function signOut() {
-    void fetch(`${API_BASE}/auth/logout`, { method: "POST" }).finally(() => {
-      clearTokens();
-      window.location.reload();
-    });
-  }
-
   if (token) {
-    return (
-      <>
-        <div className="auth-strip">
-          <span>Signed in</span>
-          <button onClick={signOut}>Sign out</button>
-        </div>
-        {children}
-      </>
-    );
+    return <>{children}</>;
   }
 
   return (
