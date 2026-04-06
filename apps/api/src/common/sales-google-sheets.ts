@@ -1,7 +1,11 @@
 import { google } from "googleapis";
 import { PrismaService } from "../prisma/prisma.service";
-
-export type SalesStatus = "new" | "contacted" | "qualified" | "won" | "lost";
+import {
+  normalizeSalesHeader,
+  normalizeSalesStatus,
+  normalizeSalesValueEstimate,
+  type SalesStatus,
+} from "./sales-normalization";
 
 export type SalesLeadRecord = {
   source: string;
@@ -19,14 +23,6 @@ type SalesOnboardingAnswers = {
     googleSheetsLink?: string;
   };
 };
-
-const VALUE_ESTIMATE_MAP: Record<string, number> = {
-  low: 1000,
-  mid: 5000,
-  high: 15000,
-};
-
-const SALES_STATUSES: SalesStatus[] = ["new", "contacted", "qualified", "won", "lost"];
 
 export async function getConfiguredSalesGoogleSheetsLink(prisma: PrismaService, tenantId: string): Promise<string | null> {
   const session = await prisma.onboardingSession.findUnique({
@@ -84,6 +80,21 @@ export async function persistSalesLeads(prisma: PrismaService, tenantId: string,
   }
 }
 
+export async function syncSalesLeadsFromConfiguredGoogleSheet(prisma: PrismaService, tenantId: string): Promise<number> {
+  const link = await getConfiguredSalesGoogleSheetsLink(prisma, tenantId);
+  if (!link) {
+    return 0;
+  }
+
+  const leads = await loadSalesLeadsFromGoogleSheet(link);
+  if (leads.length === 0) {
+    return 0;
+  }
+
+  await persistSalesLeads(prisma, tenantId, leads);
+  return leads.length;
+}
+
 function extractSpreadsheetId(link: string): string | null {
   const text = link.trim();
   if (!text) {
@@ -99,7 +110,7 @@ function buildHeaderMap(row: unknown[] | undefined): Map<string, number> {
   if (!row) return map;
 
   row.forEach((value, index) => {
-    const header = normalizeHeader(value);
+    const header = normalizeSalesHeader(value);
     if (header) {
       map.set(header, index);
     }
@@ -129,46 +140,12 @@ function parseSalesRow(
   const externalIdFallback = hasHeaders ? `row-${index + 2}` : `row-${index + 1}`;
   const externalId = String(getCell(["externalid", "externalid", "recordid", "id"], 1) || "").trim() || externalIdFallback;
   const companyName = String(getCell(["companyname", "company", "name"], 2) || `Lead ${index + 1}`).trim() || `Lead ${index + 1}`;
-  const valueEstimate = normalizeValueEstimate(getCell(["valueestimate", "value", "pipelinevalue"], 3));
-  const status = normalizeStatus(getCell(["status"], 4));
+  const valueEstimate = normalizeSalesValueEstimate(getCell(["valueestimate", "value", "pipelinevalue"], 3));
+  const status = normalizeSalesStatus(getCell(["status"], 4));
 
   if (!externalId) {
     return null;
   }
 
   return { source, externalId, companyName, valueEstimate, status };
-}
-
-function normalizeHeader(value: unknown): string {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
-}
-
-function normalizeValueEstimate(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-
-  const text = String(value || "").trim().toLowerCase();
-  if (text in VALUE_ESTIMATE_MAP) {
-    return VALUE_ESTIMATE_MAP[text];
-  }
-
-  const parsed = Number(text.replace(/[^0-9.-]/g, ""));
-  if (Number.isFinite(parsed) && parsed > 0) {
-    return parsed;
-  }
-
-  return VALUE_ESTIMATE_MAP.mid;
-}
-
-function normalizeStatus(value: unknown): SalesStatus {
-  const text = String(value || "").trim().toLowerCase();
-  if (SALES_STATUSES.includes(text as SalesStatus)) {
-    return text as SalesStatus;
-  }
-
-  return "new";
 }

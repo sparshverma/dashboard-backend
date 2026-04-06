@@ -16,6 +16,12 @@ export class AnalyticsController {
     return this.analytics.getSalesTrend(req.tenantId);
   }
 
+  @Get("sales-forecast")
+  @Roles("owner", "admin", "member")
+  getSalesForecast(@Req() req: TenantRequest) {
+    return this.analytics.getSalesForecast(req.tenantId);
+  }
+
   @Get("hiring-funnel")
   @Roles("owner", "admin", "member")
   getHiringFunnel(@Req() req: TenantRequest) {

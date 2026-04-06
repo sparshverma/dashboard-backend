@@ -606,6 +606,205 @@
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
 
+.dashboard-widget-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+}
+
+.dashboard-widget {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-widget--wide {
+  grid-column: span 2;
+}
+
+.dashboard-widget-header {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.dashboard-widget-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.dashboard-widget-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dashboard-widget-stack {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.dashboard-widget-value {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.dashboard-widget-value--accent {
+  color: var(--accent);
+}
+
+.dashboard-widget-value--violet {
+  color: var(--accent-purple);
+}
+
+.dashboard-widget-score {
+  font-weight: 600;
+}
+
+.dashboard-widget-score--accent {
+  color: var(--accent);
+}
+
+.dashboard-widget-score--violet {
+  color: var(--accent-purple);
+}
+
+.confidence-track {
+  width: 100%;
+}
+
+.confidence-progress {
+  width: 100%;
+  height: 0.75rem;
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.confidence-progress::-webkit-progress-bar {
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+}
+
+.confidence-progress::-webkit-progress-value {
+  border-radius: 999px;
+}
+
+.confidence-progress--accent::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.confidence-progress--violet::-webkit-progress-value {
+  background: var(--accent-purple);
+}
+
+.confidence-progress--warn::-webkit-progress-value {
+  background: var(--warn);
+}
+
+.confidence-progress::-moz-progress-bar {
+  border-radius: 999px;
+}
+
+.confidence-progress--accent::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.confidence-progress--violet::-moz-progress-bar {
+  background: var(--accent-purple);
+}
+
+.confidence-progress--warn::-moz-progress-bar {
+  background: var(--warn);
+}
+
+.skeleton-block--short {
+  height: 80px;
+}
+
+.skeleton-block--tall {
+  height: 200px;
+}
+
+.dashboard-insight-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dashboard-insight-list--compact {
+  gap: 0.35rem;
+}
+
+.dashboard-insight-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.dashboard-insight-summary {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.dashboard-insight-columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dashboard-insight-columns h4 {
+  margin: 0 0 0.6rem;
+  font-size: 0.92rem;
+}
+
+.dashboard-risk-badge {
+  width: fit-content;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.dashboard-risk-badge--low {
+  color: var(--accent);
+  background: rgba(20, 184, 166, 0.12);
+}
+
+.dashboard-risk-badge--medium {
+  color: var(--warn);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.dashboard-risk-badge--high {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+@media (max-width: 900px) {
+  .dashboard-widget--wide {
+    grid-column: span 1;
+  }
+
+  .dashboard-insight-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── Onboarding ── */
 .onboarding-shell {
   max-width: 860px;

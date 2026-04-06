@@ -1,17 +1,20 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  getConfiguredSalesGoogleSheetsLink,
-  loadSalesLeadsFromGoogleSheet,
-  persistSalesLeads,
-} from "./sales-google-sheets";
+import { SalesSyncService } from "./sales-sync.service";
+import { SalesMetricsService } from "./sales-metrics.service";
+import { SalesForecastService } from "./sales-forecast.service";
 
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly salesSync: SalesSyncService,
+    private readonly salesMetrics: SalesMetricsService,
+    private readonly salesForecast: SalesForecastService,
+  ) {}
 
   /**
    * Refresh sales aggregate table from raw data.
@@ -23,38 +26,28 @@ export class AnalyticsService {
       select: { status: true, source: true, valueEstimate: true, createdAt: true },
     });
 
-    const buckets = new Map<string, { count: number; totalValue: number }>();
-
-    for (const lead of leads) {
-      const period = lead.createdAt.toISOString().slice(0, 7);
-      const key = `${period}|${lead.status}|${lead.source}`;
-      const bucket = buckets.get(key) ?? { count: 0, totalValue: 0 };
-      bucket.count++;
-      bucket.totalValue += lead.valueEstimate;
-      buckets.set(key, bucket);
-    }
+    const buckets = this.salesMetrics.buildAggregateBuckets(leads);
 
     // Delete old aggregates for this tenant and upsert fresh ones
     await this.prisma.salesAggregate.deleteMany({ where: { tenantId } });
 
-    for (const [key, data] of buckets) {
-      const [period, status, source] = key.split("|");
+    for (const bucket of buckets) {
       await this.prisma.salesAggregate.create({
         data: {
           tenantId,
-          period,
-          status,
-          source,
-          leadCount: data.count,
-          totalValue: data.totalValue,
-          avgValue: data.count > 0 ? data.totalValue / data.count : 0,
+          period: bucket.period,
+          status: bucket.status,
+          source: bucket.source,
+          leadCount: bucket.leadCount,
+          totalValue: bucket.totalValue,
+          avgValue: bucket.avgValue,
           refreshedAt: new Date(),
         },
       });
     }
 
-    this.logger.log(`Refreshed ${buckets.size} sales aggregate buckets for tenant ${tenantId}`);
-    return { refreshed: buckets.size };
+    this.logger.log(`Refreshed ${buckets.length} sales aggregate buckets for tenant ${tenantId}`);
+    return { refreshed: buckets.length };
   }
 
   /**
@@ -95,33 +88,26 @@ export class AnalyticsService {
   }
 
   async getSalesTrend(tenantId: string) {
-    await this.syncSalesGoogleSheetIfConfigured(tenantId);
+    await this.salesSync.refreshConfiguredSalesSource(tenantId);
 
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
       select: { valueEstimate: true, status: true, createdAt: true },
     });
 
-    const monthlyTotals = new Map<string, number>();
-    for (const lead of leads) {
-      const period = lead.createdAt.toISOString().slice(0, 7);
-      monthlyTotals.set(period, (monthlyTotals.get(period) ?? 0) + lead.valueEstimate);
-    }
-
-    const periods = [...monthlyTotals.keys()].sort();
-    const pipelineValue = leads.reduce((sum, lead) => sum + lead.valueEstimate, 0);
-    const wonValue = leads.filter((lead) => lead.status === "won").reduce((sum, lead) => sum + lead.valueEstimate, 0);
-    const lastMonthValue = periods.length > 0 ? monthlyTotals.get(periods[periods.length - 1]) ?? 0 : 0;
-    const previousMonthValue = periods.length > 1 ? monthlyTotals.get(periods[periods.length - 2]) ?? 0 : 0;
-    const trendPercentage = previousMonthValue > 0 ? ((lastMonthValue - previousMonthValue) / previousMonthValue) * 100 : 0;
+    const trend = this.salesMetrics.buildTrend(leads as Array<{ valueEstimate: number; status: string; source: string; createdAt: Date }>);
 
     return {
-      pipelineValue,
-      wonValue,
-      trendPercentage,
-      trendDirection: trendPercentage > 0 ? "up" : trendPercentage < 0 ? "down" : "flat",
-      lastMonthValue,
+      pipelineValue: trend.pipelineValue,
+      wonValue: trend.wonValue,
+      trendPercentage: trend.trendPercentage,
+      trendDirection: trend.trendDirection,
+      lastMonthValue: trend.lastMonthValue,
     };
+  }
+
+  async getSalesForecast(tenantId: string) {
+    return this.salesForecast.buildForecast(tenantId);
   }
 
   /**
@@ -157,19 +143,5 @@ export class AnalyticsService {
       where: where as Prisma.HiringAggregateWhereInput,
       orderBy: { period: "asc" },
     });
-  }
-
-  private async syncSalesGoogleSheetIfConfigured(tenantId: string) {
-    const link = await getConfiguredSalesGoogleSheetsLink(this.prisma, tenantId);
-    if (!link) {
-      return;
-    }
-
-    const leads = await loadSalesLeadsFromGoogleSheet(link);
-    if (leads.length === 0) {
-      return;
-    }
-
-    await persistSalesLeads(this.prisma, tenantId, leads);
   }
 }
