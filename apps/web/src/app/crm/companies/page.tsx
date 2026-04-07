@@ -41,7 +41,7 @@ export default function CompaniesPage() {
       setLoading(true);
       setError(null);
 
-      const companyResponse = await crmFetchJson<ListResponse<CompanyRecord>>('/api/crm/companies?page=1&pageSize=100');
+      const companyResponse = await crmFetchJson<ListResponse<CompanyRecord>>('/crm/companies?page=1&pageSize=100');
       setCompanies(companyResponse.items || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load companies');
@@ -86,7 +86,7 @@ export default function CompaniesPage() {
 
     try {
       setSaving(true);
-      await crmFetchJson<CompanyRecord>('/api/crm/companies', {
+      await crmFetchJson<CompanyRecord>('/crm/companies', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

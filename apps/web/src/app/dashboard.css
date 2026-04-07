@@ -12,6 +12,18 @@
     var(--bg);
 }
 
+.dashboard-route-shell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.billing-page {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+}
+
 /* ── Sidebar ── */
 .dashboard-sidebar {
   position: relative;

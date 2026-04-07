@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { buildCrmHeaders, crmFetchJson, formatDateTime, formatCurrency } from '../../crm-utils';
+import { buildCrmHeaders, crmFetch, crmFetchJson, formatDateTime, formatCurrency } from '../../crm-utils';
 
 type CompanyOption = {
   id: string;
@@ -80,10 +80,8 @@ export default function ContactDetailPage() {
       setError(null);
 
       const [contactResponse, companyResponse] = await Promise.all([
-        fetch(`/api/crm/contacts/${contactId}`, {
-          headers: buildCrmHeaders(),
-        }),
-        crmFetchJson<ListResponse<CompanyOption>>('/api/crm/companies?page=1&pageSize=100'),
+        crmFetch(`/crm/contacts/${contactId}`),
+        crmFetchJson<ListResponse<CompanyOption>>('/crm/companies?page=1&pageSize=100'),
       ]);
 
       if (contactResponse.status === 404) {
@@ -130,7 +128,7 @@ export default function ContactDetailPage() {
 
     try {
       setSaving(true);
-      await crmFetchJson<ContactDetail>(`/api/crm/contacts/${contactId}`, {
+      await crmFetchJson<ContactDetail>(`/crm/contacts/${contactId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

@@ -58,8 +58,8 @@ export default function ContactsPage() {
       setError(null);
 
       const [contactResponse, companyResponse] = await Promise.all([
-        crmFetchJson<ListResponse<ContactRecord>>('/api/crm/contacts?page=1&pageSize=100'),
-        crmFetchJson<ListResponse<CompanyOption>>('/api/crm/companies?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<ContactRecord>>('/crm/contacts?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<CompanyOption>>('/crm/companies?page=1&pageSize=100'),
       ]);
 
       setContacts(contactResponse.items || []);
@@ -109,7 +109,7 @@ export default function ContactsPage() {
 
     try {
       setSaving(true);
-      await crmFetchJson<ContactRecord>('/api/crm/contacts', {
+      await crmFetchJson<ContactRecord>('/crm/contacts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

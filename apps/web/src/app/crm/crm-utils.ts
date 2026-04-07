@@ -1,3 +1,5 @@
+import { API_BASE, fetchWithAuth, getTenantId } from "../../lib/auth";
+
 export const DEAL_STAGES = ["Lead", "Contacted", "Proposal", "Negotiation", "Won", "Lost"] as const;
 
 export const CRM_CURRENCY_OPTIONS = ["usd", "eur", "gbp"] as const;
@@ -17,11 +19,16 @@ export function buildCrmHeaders(init?: HeadersInit) {
   } as HeadersInit;
 }
 
+export async function crmFetch(url: string, init: RequestInit = {}) {
+  const normalizedUrl = url.startsWith("http")
+    ? url
+    : `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
+
+  return fetchWithAuth(normalizedUrl, init, getTenantId() || "demo-tenant");
+}
+
 export async function crmFetchJson<T>(url: string, init: RequestInit = {}) {
-  const response = await fetch(url, {
-    ...init,
-    headers: buildCrmHeaders(init.headers),
-  });
+  const response = await crmFetch(url, init);
 
   if (!response.ok) {
     throw new Error(`Request failed with status ${response.status}`);

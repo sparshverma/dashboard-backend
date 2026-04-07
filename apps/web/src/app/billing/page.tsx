@@ -138,7 +138,7 @@ function BillingWorkspace() {
 
   if (loading) {
     return (
-      <main className="dashboard-root" role="main" aria-busy="true">
+      <div className="billing-page" role="main" aria-busy="true">
         <div className="loading-skeleton" aria-label="Loading billing workspace">
           <div className="skeleton-block" style={{ height: "120px" }} />
           <div className="skeleton-row">
@@ -147,24 +147,24 @@ function BillingWorkspace() {
             <div className="skeleton-block" style={{ height: "80px" }} />
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <main className="dashboard-root" role="alert">
+      <div className="billing-page" role="alert">
         <section className="card error-card">
           <h2>Billing Error</h2>
           <p>{error}</p>
           <button onClick={() => void load()}>Retry</button>
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="dashboard-root" role="main">
+    <div className="billing-page" role="main">
       <header className="hero">
         <p className="kicker">Billing</p>
         <h1>Plans, Invoices &amp; Subscription Health</h1>
@@ -320,6 +320,6 @@ function BillingWorkspace() {
           </article>
         )}
       </section>
-    </main>
+    </div>
   );
 }

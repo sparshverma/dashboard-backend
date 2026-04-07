@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { buildCrmHeaders, crmFetchJson, CRM_CURRENCY_OPTIONS, DEAL_STAGES, formatCurrency, formatDateTime } from '../../crm-utils';
+import { buildCrmHeaders, crmFetch, crmFetchJson, CRM_CURRENCY_OPTIONS, DEAL_STAGES, formatCurrency, formatDateTime } from '../../crm-utils';
 
 type DealDetail = {
   id: string;
@@ -85,11 +85,9 @@ export default function DealDetailPage() {
       setError(null);
 
       const [dealResponse, contactResponse, companyResponse] = await Promise.all([
-        fetch(`/api/crm/deals/${dealId}`, {
-          headers: buildCrmHeaders(),
-        }),
-        crmFetchJson<ListResponse<ContactOption>>('/api/crm/contacts?page=1&pageSize=100'),
-        crmFetchJson<ListResponse<CompanyOption>>('/api/crm/companies?page=1&pageSize=100'),
+        crmFetch(`/crm/deals/${dealId}`),
+        crmFetchJson<ListResponse<ContactOption>>('/crm/contacts?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<CompanyOption>>('/crm/companies?page=1&pageSize=100'),
       ]);
 
       if (dealResponse.status === 404) {
@@ -139,7 +137,7 @@ export default function DealDetailPage() {
 
     try {
       setSaving(true);
-      await crmFetchJson<DealDetail>(`/api/crm/deals/${dealId}`, {
+      await crmFetchJson<DealDetail>(`/crm/deals/${dealId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -172,7 +170,7 @@ export default function DealDetailPage() {
 
     try {
       setAddingActivity(true);
-      await crmFetchJson('/api/crm/activities', {
+      await crmFetchJson('/crm/activities', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

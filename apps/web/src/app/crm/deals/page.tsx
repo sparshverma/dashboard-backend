@@ -83,9 +83,9 @@ export default function DealsPage() {
       setError(null);
 
       const [dealResponse, contactResponse, companyResponse] = await Promise.all([
-        crmFetchJson<ListResponse<DealRecord>>('/api/crm/deals?page=1&pageSize=100'),
-        crmFetchJson<ListResponse<ContactOption>>('/api/crm/contacts?page=1&pageSize=100'),
-        crmFetchJson<ListResponse<CompanyOption>>('/api/crm/companies?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<DealRecord>>('/crm/deals?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<ContactOption>>('/crm/contacts?page=1&pageSize=100'),
+        crmFetchJson<ListResponse<CompanyOption>>('/crm/companies?page=1&pageSize=100'),
       ]);
 
       setDeals(dealResponse.items || []);
@@ -146,7 +146,7 @@ export default function DealsPage() {
 
     try {
       setSaving(true);
-      await crmFetchJson<DealRecord>('/api/crm/deals', {
+      await crmFetchJson<DealRecord>('/crm/deals', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -174,7 +174,7 @@ export default function DealsPage() {
 
   const handleStageDrop = async (dealId: string, newStage: string) => {
     try {
-      await crmFetchJson<DealRecord>(`/api/crm/deals/${dealId}/stage`, {
+      await crmFetchJson<DealRecord>(`/crm/deals/${dealId}/stage`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
