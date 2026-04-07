@@ -128,12 +128,15 @@ describe('CrmService - Unit Tests', () => {
 
     it('should update deal stage via updateDealStage', async () => {
       const existingDeal = { id: 'deal-1', tenantId: 'tenant-a', name: 'Deal 1', stage: 'Lead' };
-      prismaMock.crmDeal.findUnique.mockResolvedValue(existingDeal);
+      prismaMock.crmDeal.findFirst.mockResolvedValue(existingDeal);
       prismaMock.crmDeal.update.mockResolvedValue({ ...existingDeal, stage: 'Proposal' });
 
       const result = await service.updateDealStage('tenant-a', 'deal-1', 'Proposal');
 
-      expect(prismaMock.crmDeal.findUnique).toHaveBeenCalledWith({ where: { id: 'deal-1' } });
+      expect(prismaMock.crmDeal.findFirst).toHaveBeenCalledWith({
+        where: { id: 'deal-1', tenantId: 'tenant-a' },
+        select: { id: true },
+      });
       expect(prismaMock.crmDeal.update).toHaveBeenCalled();
       expect(result.stage).toBe('Proposal');
     });
@@ -141,21 +144,15 @@ describe('CrmService - Unit Tests', () => {
 
   describe('Tenant Isolation', () => {
     it('should fail to update deal from different tenant', async () => {
-      const dealFromOtherTenant = { id: 'deal-1', tenantId: 'tenant-b', stage: 'Lead' };
-      prismaMock.crmDeal.findUnique.mockResolvedValue(dealFromOtherTenant);
+      prismaMock.crmDeal.findFirst.mockResolvedValue(null);
 
-      const result = await service.updateDealStage('tenant-a', 'deal-1', 'Proposal');
-
-      expect(result).toBeNull();
+      await expect(service.updateDealStage('tenant-a', 'deal-1', 'Proposal')).rejects.toThrow('Deal not found');
     });
 
     it('should fail to delete contact from different tenant', async () => {
-      const contactFromOtherTenant = { id: 'contact-1', tenantId: 'tenant-b' };
-      prismaMock.crmContact.findUnique.mockResolvedValue(contactFromOtherTenant);
+      prismaMock.crmContact.findFirst.mockResolvedValue(null);
 
-      const result = await service.deleteContact('tenant-a', 'contact-1');
-
-      expect(result).toBeNull();
+      await expect(service.deleteContact('tenant-a', 'contact-1')).rejects.toThrow('Contact not found');
     });
   });
 });

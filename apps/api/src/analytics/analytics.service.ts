@@ -1,41 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { AnalyticsService as SharedAnalyticsService } from "../common/analytics.service";
 
 @Injectable()
 export class AnalyticsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sharedAnalytics: SharedAnalyticsService,
+  ) {}
 
   async getSalesTrend(tenantId: string) {
-    // In a real app, this would aggregate data from the 'CrmDeal' or 'SalesLead' tables.
-    // The Overview page expects total counts plus value trend data, so return that shape directly.
-    return {
-      totalLeads: 24,
-      pipelineValue: 1250000,
-      wonValue: 850000,
-      conversionRate: 68,
-      trendPercentage: 12, // +12%
-      trendDirection: "up",
-      lastMonthValue: 1100000,
-      byStatus: {
-        new: { count: 8, value: 220000 },
-        contacted: { count: 6, value: 310000 },
-        qualified: { count: 5, value: 420000 },
-        won: { count: 3, value: 850000 },
-        lost: { count: 2, value: 80000 },
-      },
-      bySource: {
-        referrals: { count: 9, value: 410000 },
-        web: { count: 8, value: 390000 },
-        outbound: { count: 5, value: 260000 },
-        events: { count: 2, value: 190000 },
-      },
-      byMonth: [
-        { month: "Jan", count: 5, value: 180000 },
-        { month: "Feb", count: 6, value: 240000 },
-        { month: "Mar", count: 7, value: 320000 },
-        { month: "Apr", count: 6, value: 510000 },
-      ],
-    };
+    return this.sharedAnalytics.getSalesTrend(tenantId);
+  }
+
+  async getSalesForecast(tenantId: string) {
+    return this.sharedAnalytics.getSalesForecast(tenantId);
   }
 
   async getHiringFunnel(tenantId: string) {
@@ -74,7 +53,7 @@ export class AnalyticsService {
       offers: 12,
       hires: 8,
       conversionRate: 1.8,
-      trend: 4.2, // +4.2%
+      trend: 4.2,
     };
   }
 
