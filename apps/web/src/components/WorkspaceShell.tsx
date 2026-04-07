@@ -8,7 +8,7 @@ import type { LucideIcon } from "lucide-react";
 import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch } from "lucide-react";
 
 type WorkspaceNavItem = {
-  href: string;
+  href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
   label: string;
   icon: LucideIcon;
   exact?: boolean;
