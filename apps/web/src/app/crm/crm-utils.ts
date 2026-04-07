@@ -1,4 +1,4 @@
-import { API_BASE, fetchWithAuth, getTenantId } from "../../lib/auth";
+import { API_BASE, fetchWithAuth } from "../../lib/auth";
 
 export const DEAL_STAGES = ["Lead", "Contacted", "Proposal", "Negotiation", "Won", "Lost"] as const;
 
