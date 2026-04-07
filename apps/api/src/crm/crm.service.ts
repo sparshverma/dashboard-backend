@@ -62,6 +62,20 @@ export class CrmService {
     return { items, total, page, pageSize };
   }
 
+  async getContact(tenantId: string, id: string) {
+    const contact = await this.prisma.crmContact.findFirst({
+      where: { id, tenantId },
+      include: {
+        company: true,
+        activities: { orderBy: { createdAt: "desc" } },
+        deals: { include: { company: true, contact: true }, orderBy: { createdAt: "desc" } },
+      },
+    });
+
+    if (!contact) throw new NotFoundException("Contact not found");
+    return contact;
+  }
+
   async createContact(tenantId: string, data: {
     firstName: string;
     lastName?: string;
@@ -135,6 +149,19 @@ export class CrmService {
       this.prisma.crmCompany.count({ where }),
     ]);
     return { items, total, page, pageSize };
+  }
+
+  async getCompany(tenantId: string, id: string) {
+    const company = await this.prisma.crmCompany.findFirst({
+      where: { id, tenantId },
+      include: {
+        contacts: { orderBy: { createdAt: "desc" } },
+        deals: { include: { contact: true, company: true }, orderBy: { createdAt: "desc" } },
+      },
+    });
+
+    if (!company) throw new NotFoundException("Company not found");
+    return company;
   }
 
   async createCompany(tenantId: string, data: {

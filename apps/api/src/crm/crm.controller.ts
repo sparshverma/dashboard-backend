@@ -235,6 +235,12 @@ export class CrmController {
     return this.crm.createContact(req.tenantId, dto);
   }
 
+  @Get("contacts/:id")
+  @Roles("owner", "admin", "member")
+  getContact(@Req() req: TenantRequest, @Param("id") id: string) {
+    return this.crm.getContact(req.tenantId, id);
+  }
+
   @Patch("contacts/:id")
   @Roles("owner", "admin")
   updateContact(@Req() req: TenantRequest, @Param("id") id: string, @Body() dto: UpdateContactDto) {
@@ -257,6 +263,12 @@ export class CrmController {
   @Roles("owner", "admin")
   createCompany(@Req() req: TenantRequest, @Body() dto: CreateCompanyDto) {
     return this.crm.createCompany(req.tenantId, dto);
+  }
+
+  @Get("companies/:id")
+  @Roles("owner", "admin", "member")
+  getCompany(@Req() req: TenantRequest, @Param("id") id: string) {
+    return this.crm.getCompany(req.tenantId, id);
   }
 
   @Patch("companies/:id")
