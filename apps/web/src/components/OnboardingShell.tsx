@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { ReactNode, useEffect, useState } from "react";
 
 const THEME_KEY = "zitboard-theme";
@@ -47,7 +48,7 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
 
       <header className="onboarding-topbar">
         <a href="https://www.zitboard.dev" className="onboarding-brand" aria-label="Go to ZitBoard home">
-          <img src="/logo_nobg.jpg" alt="ZitBoard logo" />
+          <Image src="/logo_nobg.jpg" alt="ZitBoard logo" width={44} height={44} priority />
           <span>ZitBoard</span>
         </a>
 

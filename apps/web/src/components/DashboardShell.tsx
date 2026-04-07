@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   BarChart3,
   BriefcaseBusiness,
@@ -136,7 +137,7 @@ export function DashboardShell() {
       {/* ── Sidebar ── */}
       <aside className="dashboard-sidebar">
         <a href="https://www.zitboard.dev" className="sidebar-logo" aria-label="Go to ZitBoard home">
-          <img src="/logo_nobg.webp" alt="ZitBoard Logo" />
+          <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={44} height={44} priority />
           <span>ZitBoard</span>
         </a>
 

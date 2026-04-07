@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArcElement,
   BarElement,
@@ -56,7 +56,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [activeTab, setActiveTab] = useState<"sales" | "hiring">(mode === "hiring" ? "hiring" : "sales");
   const visibleTab = mode === "both" ? activeTab : mode;
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -82,9 +82,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [dateFrom, dateTo, stageFilter, statusFilter]);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const salesStatusChart = useMemo(() => {
     if (!salesData?.byStatus) return null;

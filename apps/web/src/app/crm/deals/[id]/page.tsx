@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -42,11 +42,7 @@ export default function DealDetailPage() {
   const [newActivity, setNewActivity] = useState('');
   const [addingActivity, setAddingActivity] = useState(false);
 
-  useEffect(() => {
-    fetchDeal();
-  }, [id]);
-
-  const fetchDeal = async () => {
+  const fetchDeal = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`/api/crm/deals/${id}`, {
@@ -68,7 +64,11 @@ export default function DealDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, router]);
+
+  useEffect(() => {
+    void fetchDeal();
+  }, [fetchDeal]);
 
   const handleAddActivity = async (e: React.FormEvent) => {
     e.preventDefault();
