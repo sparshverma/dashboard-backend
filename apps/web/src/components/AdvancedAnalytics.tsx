@@ -40,7 +40,11 @@ type HiringAnalytics = {
 
 const COLORS = ["#03624c", "#87d9c7", "#b64d1a", "#f1b876", "#2f4858", "#8a9a5b", "#e07c24", "#4a90d9"];
 
-export function AdvancedAnalytics() {
+type AdvancedAnalyticsProps = {
+  mode?: "sales" | "hiring" | "both";
+};
+
+export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [salesData, setSalesData] = useState<SalesAnalytics | null>(null);
   const [hiringData, setHiringData] = useState<HiringAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +53,8 @@ export function AdvancedAnalytics() {
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
-  const [activeTab, setActiveTab] = useState<"sales" | "hiring">("sales");
+  const [activeTab, setActiveTab] = useState<"sales" | "hiring">(mode === "hiring" ? "hiring" : "sales");
+  const visibleTab = mode === "both" ? activeTab : mode;
 
   async function load() {
     setLoading(true);
@@ -160,7 +165,7 @@ export function AdvancedAnalytics() {
     return (
       <section aria-busy="true" aria-label="Loading analytics">
         <div className="loading-skeleton">
-          <div className="skeleton-block" style={{ height: "300px" }} />
+          <div className="skeleton-block analytics-loading-block" />
         </div>
       </section>
     );
@@ -220,28 +225,25 @@ export function AdvancedAnalytics() {
         <button onClick={() => void load()}>Apply Filters</button>
       </div>
 
-      {/* Tab Selector */}
-      <div role="tablist" aria-label="Analytics view" style={{ display: "flex", gap: "0.5rem", margin: "0.75rem 0" }}>
-        <button
-          role="tab"
-          aria-selected={activeTab === "sales"}
-          onClick={() => setActiveTab("sales")}
-          style={{ background: activeTab === "sales" ? "var(--accent)" : "var(--line)" }}
-        >
-          Sales Analytics
-        </button>
-        <button
-          role="tab"
-          aria-selected={activeTab === "hiring"}
-          onClick={() => setActiveTab("hiring")}
-          style={{ background: activeTab === "hiring" ? "var(--accent)" : "var(--line)" }}
-        >
-          Hiring Analytics
-        </button>
-      </div>
+      {mode === "both" && (
+        <div aria-label="Analytics view" className="analytics-tablist">
+          <button
+            onClick={() => setActiveTab("sales")}
+            className={`analytics-tab ${activeTab === "sales" ? "active" : ""}`}
+          >
+            Sales Analytics
+          </button>
+          <button
+            onClick={() => setActiveTab("hiring")}
+            className={`analytics-tab ${activeTab === "hiring" ? "active" : ""}`}
+          >
+            Hiring Analytics
+          </button>
+        </div>
+      )}
 
       {/* Sales Analytics */}
-      {activeTab === "sales" && salesData && (
+      {visibleTab === "sales" && salesData && (
         <>
           <div className="metrics-grid">
             <article className="card metric-card">
@@ -292,7 +294,7 @@ export function AdvancedAnalytics() {
           </div>
 
           {/* Drill-down table */}
-          <article className="card" style={{ marginTop: "1rem" }}>
+          <article className="card analytics-drilldown-card">
             <h3>Status Drill-Down</h3>
             <table className="invoice-table" role="table" aria-label="Sales status breakdown">
               <thead>
@@ -319,7 +321,7 @@ export function AdvancedAnalytics() {
       )}
 
       {/* Hiring Analytics */}
-      {activeTab === "hiring" && hiringData && (
+      {visibleTab === "hiring" && hiringData && (
         <>
           <div className="metrics-grid">
             <article className="card metric-card">
@@ -348,7 +350,7 @@ export function AdvancedAnalytics() {
           </div>
 
           {/* Drill-down table */}
-          <article className="card" style={{ marginTop: "1rem" }}>
+          <article className="card analytics-drilldown-card">
             <h3>Stage Drill-Down</h3>
             <table className="invoice-table" role="table" aria-label="Hiring stage breakdown">
               <thead>

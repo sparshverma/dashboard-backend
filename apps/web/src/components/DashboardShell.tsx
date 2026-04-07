@@ -2,6 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  BarChart3,
+  BriefcaseBusiness,
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  Handshake,
+  LayoutDashboard,
+  UserSearch,
+  UsersRound,
+} from "lucide-react";
 import { clearTokens, fetchWithAuth } from "../lib/auth";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { DashboardWidgetRegistry } from "./DashboardWidgetRegistry";
@@ -12,18 +23,25 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const BILLING_ROUTE = "/billing" as const;
 
-const tabs = [
-  { key: "overview", label: "Overview" },
-  { key: "analytics", label: "Analytics" },
-  { key: "plugins", label: "Plugins" },
-  { key: "organization", label: "Organization" },
+const crmLinks = [
+  { href: "/crm/deals" as const, label: "Deals", icon: Handshake },
+  { href: "/crm/contacts" as const, label: "Contacts", icon: UserSearch },
+  { href: "/crm/companies" as const, label: "Companies", icon: Building2 },
 ];
 
-const crmLinks = [
-  { href: "/crm/deals" as const, label: "Deals" },
-  { href: "/crm/contacts" as const, label: "Contacts" },
-  { href: "/crm/companies" as const, label: "Companies" },
-];
+const mainNav = [
+  { key: "home", label: "Desktop Home", icon: LayoutDashboard },
+  { key: "plugins", label: "Plugins", icon: BriefcaseBusiness },
+  { key: "organization", label: "Organization", icon: Building2 },
+] as const;
+
+const panelTitles: Record<string, string> = {
+  home: "Desktop Home",
+  "sales-analytics": "Sales Analytics",
+  "hiring-analytics": "Hiring Analytics",
+  plugins: "Plugins",
+  organization: "Organization",
+};
 
 export function DashboardShell() {
   /* ── Theme ── */
@@ -58,7 +76,14 @@ export function DashboardShell() {
   const [recommendations, setRecommendations] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "plugins" | "organization">("home");
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+
+  useEffect(() => {
+    if (activePanel === "sales-analytics" || activePanel === "hiring-analytics") {
+      setAnalyticsOpen(true);
+    }
+  }, [activePanel]);
 
   useEffect(() => {
     async function load() {
@@ -102,6 +127,9 @@ export function DashboardShell() {
     load();
   }, []);
 
+  const isAnalyticsActive = activePanel === "sales-analytics" || activePanel === "hiring-analytics";
+  const activeTitle = panelTitles[activePanel];
+
   /* ── Render ── */
   return (
     <div className="dashboard-root">
@@ -113,30 +141,71 @@ export function DashboardShell() {
         </a>
 
         <nav className="sidebar-nav" aria-label="Dashboard sections">
-          <div className="sidebar-nav-primary">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                className={`sidebar-link ${activeTab === tab.key ? "active" : ""}`}
-                onClick={() => setActiveTab(tab.key)}
-                aria-current={activeTab === tab.key ? "page" : undefined}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="sidebar-nav-group">
+            {mainNav.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`sidebar-link ${activePanel === item.key ? "active" : ""}`}
+                  onClick={() => setActivePanel(item.key)}
+                  aria-current={activePanel === item.key ? "page" : undefined}
+                >
+                  <span className="sidebar-link-icon"><Icon size={18} strokeWidth={2.1} /></span>
+                  <span className="sidebar-link-label">{item.label}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
+              onClick={() => setAnalyticsOpen((open) => !open)}
+              aria-controls="analytics-branch-menu"
+            >
+              <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
+              <span className="sidebar-link-label">Analytics</span>
+              <span className="sidebar-link-caret" aria-hidden="true">
+                {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRight size={16} strokeWidth={2.1} />}
+              </span>
+            </button>
+
+            {analyticsOpen && (
+              <div className="sidebar-submenu" id="analytics-branch-menu" role="group" aria-label="Analytics branches">
+                <button
+                  type="button"
+                  className={`sidebar-link sidebar-link--nested ${activePanel === "sales-analytics" ? "active" : ""}`}
+                  onClick={() => setActivePanel("sales-analytics")}
+                  aria-current={activePanel === "sales-analytics" ? "page" : undefined}
+                >
+                  <span className="sidebar-link-icon"><LayoutDashboard size={17} strokeWidth={2.1} /></span>
+                  <span className="sidebar-link-label">Sales analytics</span>
+                </button>
+                <button
+                  type="button"
+                  className={`sidebar-link sidebar-link--nested ${activePanel === "hiring-analytics" ? "active" : ""}`}
+                  onClick={() => setActivePanel("hiring-analytics")}
+                  aria-current={activePanel === "hiring-analytics" ? "page" : undefined}
+                >
+                  <span className="sidebar-link-icon"><UsersRound size={17} strokeWidth={2.1} /></span>
+                  <span className="sidebar-link-label">Hiring analytics</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="sidebar-section-divider">
-            <span className="sidebar-section-label">CRM Modules</span>
-            {crmLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="sidebar-link sidebar-link-secondary"
-              >
-                {link.label}
-              </Link>
-            ))}
+            <span className="sidebar-section-label">CRM</span>
+            {crmLinks.map((link) => {
+              const Icon = link.icon;
+              return (
+                <Link key={link.href} href={link.href} className="sidebar-link sidebar-link-secondary">
+                  <span className="sidebar-link-icon"><Icon size={17} strokeWidth={2.1} /></span>
+                  <span className="sidebar-link-label">{link.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </nav>
 
@@ -150,7 +219,7 @@ export function DashboardShell() {
       {/* ── Main ── */}
       <main className="dashboard-main" role="main">
         <header className="dashboard-header">
-          <h1>{tabs.find((t) => t.key === activeTab)?.label}</h1>
+          <h1>{activeTitle}</h1>
           <div className="header-actions">
             <Link href={BILLING_ROUTE}>
               <button className="user-profile-btn">Profile</button>
@@ -159,7 +228,7 @@ export function DashboardShell() {
         </header>
 
         <div id="main-content">
-          {activeTab === "overview" && (
+          {activePanel === "home" && (
             <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
               {loading ? (
                 <div className="loading-skeleton" aria-busy="true" aria-label="Loading dashboard data">
@@ -192,19 +261,25 @@ export function DashboardShell() {
             </div>
           )}
 
-          {activeTab === "analytics" && (
+          {activePanel === "sales-analytics" && (
             <div role="tabpanel" id="panel-analytics" aria-labelledby="tab-analytics">
-              <AdvancedAnalytics />
+              <AdvancedAnalytics mode="sales" />
             </div>
           )}
 
-          {activeTab === "plugins" && (
+          {activePanel === "hiring-analytics" && (
+            <div role="tabpanel" id="panel-hiring-analytics" aria-labelledby="tab-hiring-analytics">
+              <AdvancedAnalytics mode="hiring" />
+            </div>
+          )}
+
+          {activePanel === "plugins" && (
             <div role="tabpanel" id="panel-plugins" aria-labelledby="tab-plugins">
               <PluginSetup />
             </div>
           )}
 
-          {activeTab === "organization" && (
+          {activePanel === "organization" && (
             <div role="tabpanel" id="panel-organization" aria-labelledby="tab-organization">
               <OrganizationManager />
             </div>
