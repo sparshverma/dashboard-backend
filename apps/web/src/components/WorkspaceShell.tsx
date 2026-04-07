@@ -4,20 +4,23 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import type { LucideIcon } from "lucide-react";
 import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch } from "lucide-react";
 
-const NAV_ITEMS = [
+type WorkspaceNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  exact?: boolean;
+};
+
+const NAV_ITEMS: WorkspaceNavItem[] = [
   { href: "/", label: "Desktop Home", icon: LayoutDashboard, exact: true },
   { href: "/crm/deals", label: "Deals", icon: Handshake },
   { href: "/crm/contacts", label: "Contacts", icon: UserSearch },
   { href: "/crm/companies", label: "Companies", icon: Building2 },
   { href: "/billing", label: "Profile", icon: UserCircle2, exact: true },
-] as const satisfies ReadonlyArray<{
-  href: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  exact?: boolean;
-}>;
+];
 
 type WorkspaceShellProps = {
   children: ReactNode;
