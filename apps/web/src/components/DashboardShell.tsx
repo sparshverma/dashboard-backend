@@ -32,7 +32,7 @@ const crmLinks = [
 
 const mainNav = [
   { key: "home", label: "Desktop Home", icon: LayoutDashboard },
-  { key: "plugins", label: "Plugins", icon: BriefcaseBusiness },
+  { key: "plugins", label: "Plug-ins", icon: BriefcaseBusiness },
   { key: "organization", label: "Organization", icon: Building2 },
 ] as const;
 
