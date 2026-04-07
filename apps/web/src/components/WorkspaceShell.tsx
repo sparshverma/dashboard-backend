@@ -12,7 +12,12 @@ const NAV_ITEMS = [
   { href: "/crm/contacts", label: "Contacts", icon: UserSearch },
   { href: "/crm/companies", label: "Companies", icon: Building2 },
   { href: "/billing", label: "Profile", icon: UserCircle2, exact: true },
-] as const;
+] as const satisfies ReadonlyArray<{
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact?: boolean;
+}>;
 
 type WorkspaceShellProps = {
   children: ReactNode;
@@ -66,7 +71,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             <span className="sidebar-section-label">Workspace</span>
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = item.exact ? activeItem === item.href : pathname.startsWith(item.href);
+              const isActive = item.exact === true ? activeItem === item.href : pathname.startsWith(item.href);
 
               return (
                 <Link
