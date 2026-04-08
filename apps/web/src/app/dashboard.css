@@ -1,3 +1,11 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
 /* ── Root layout: sidebar + main ── */
 .dashboard-root {
   display: flex;
@@ -5,7 +13,7 @@
   width: 100%;
   padding: 1.1rem;
   gap: 1rem;
-  overflow: hidden;
+  overflow: visible;
   background:
     radial-gradient(circle at 8% 8%, rgba(20, 184, 166, 0.14), transparent 32%),
     radial-gradient(circle at 92% 92%, rgba(139, 92, 246, 0.12), transparent 34%),
@@ -17,7 +25,7 @@
   min-width: 0;
   display: flex;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .dashboard-route-shell > * {
@@ -33,7 +41,16 @@
   width: 100%;
   min-height: 0;
   height: 100%;
+  padding: 1.1rem;
   overflow-y: auto;
+  overflow-x: hidden;
+  -ms-overflow-style: none;
+}
+
+.billing-page::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 /* ── Sidebar ── */
@@ -61,6 +78,20 @@
   isolation: isolate;
   -webkit-backdrop-filter: blur(14px) saturate(145%);
   backdrop-filter: blur(14px) saturate(145%);
+}
+
+.dashboard-main,
+.billing-page,
+.crm-page {
+  -ms-overflow-style: none;
+}
+
+.dashboard-main::-webkit-scrollbar,
+.billing-page::-webkit-scrollbar,
+.crm-page::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .sidebar-nav {
@@ -428,7 +459,7 @@
 .onboarding-shell-root {
   position: relative;
   min-height: 100vh;
-  width: 100vw;
+  width: 100%;
   overflow: hidden;
   isolation: isolate;
 }
@@ -621,6 +652,8 @@
   min-width: 0;
   height: calc(100dvh - 2.2rem);
   overflow-y: auto;
+  overflow-x: hidden;
+  -ms-overflow-style: none;
   padding: 2rem;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.64));
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -631,6 +664,11 @@
   -webkit-backdrop-filter: blur(10px) saturate(130%);
   backdrop-filter: blur(10px) saturate(130%);
   transition: background 0.3s ease;
+}
+
+.dashboard-main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 [data-theme="dark"] .dashboard-main {
@@ -1915,24 +1953,40 @@ button {
 .account-role-pill--owner {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.35);
+  color: #064e3b;
+}
+
+[data-theme="dark"] .account-role-pill--owner {
   color: #d1fae5;
 }
 
 .account-role-pill--admin {
   background: rgba(59, 130, 246, 0.14);
   border-color: rgba(59, 130, 246, 0.35);
+  color: #1e3a8a;
+}
+
+[data-theme="dark"] .account-role-pill--admin {
   color: #dbeafe;
 }
 
 .account-role-pill--member {
   background: rgba(107, 114, 128, 0.14);
   border-color: rgba(107, 114, 128, 0.35);
+  color: #1f2937;
+}
+
+[data-theme="dark"] .account-role-pill--member {
   color: #e5e7eb;
 }
 
 .account-role-pill--pending {
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(245, 158, 11, 0.4);
+  color: #7c2d12;
+}
+
+[data-theme="dark"] .account-role-pill--pending {
   color: #fde68a;
 }
 
@@ -2614,16 +2668,24 @@ button {
   min-height: 0;
   height: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
+  -ms-overflow-style: none;
   background:
     radial-gradient(circle at 10% 8%, rgba(20, 184, 166, 0.12), transparent 28%),
     radial-gradient(circle at 90% 18%, rgba(139, 92, 246, 0.1), transparent 26%),
     var(--bg);
 }
 
+.crm-page::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 .crm-page__main {
   min-height: 0;
-  width: min(1380px, 100%);
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   overflow: visible;
 }
 
@@ -2816,9 +2878,15 @@ button {
 
 .crm-table-wrap {
   overflow: auto;
+  -ms-overflow-style: none;
   border-radius: 18px;
   border: 1px solid var(--line);
   background: var(--card-bg);
+}
+
+.crm-table-wrap::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .crm-table {
