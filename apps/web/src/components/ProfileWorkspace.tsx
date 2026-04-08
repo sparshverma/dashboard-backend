@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
-import { fetchWithAuth } from "../lib/auth";
+import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 
 type BillingStatus = {
@@ -30,6 +29,26 @@ type BillingEntitlements = {
   features: string[];
 };
 
+type AuthMeResponse = {
+  email?: string;
+  fullName?: string;
+  tenantId?: string;
+  role?: "owner" | "admin" | "member";
+};
+
+type OnboardingStep = {
+  stepKey: string;
+  payload: Record<string, unknown>;
+};
+
+type OnboardingStatusResponse = {
+  status: "not_started" | "in_progress" | "completed";
+  pluginScope: string | null;
+  currentStep: string | null;
+  completedAt: string | null;
+  steps: OnboardingStep[];
+};
+
 type ProfileDraft = {
   firstName: string;
   lastName: string;
@@ -39,12 +58,6 @@ type ProfileDraft = {
   phone: string;
   location: string;
   timezone: string;
-};
-
-type SecurityDraft = {
-  twoFactor: boolean;
-  loginAlerts: boolean;
-  passkeyLogin: boolean;
 };
 
 type NotificationDraft = {
@@ -106,12 +119,6 @@ const DEFAULT_PROFILE: ProfileDraft = {
   phone: "+91 98765 43210",
   location: "Mumbai, India",
   timezone: "Asia/Kolkata (IST, UTC+05:30)",
-};
-
-const DEFAULT_SECURITY: SecurityDraft = {
-  twoFactor: true,
-  loginAlerts: true,
-  passkeyLogin: false,
 };
 
 const DEFAULT_NOTIFICATIONS: NotificationDraft = {
@@ -188,9 +195,14 @@ const DEFAULT_USAGE: UsageItem[] = [
 
 const STORAGE_KEYS = {
   profile: "zitboard-profile-draft",
-  security: "zitboard-security-draft",
   notifications: "zitboard-notification-draft",
   avatar: "zitboard-profile-avatar",
+};
+
+const DEFAULT_WORKSPACE = {
+  organizationName: "Workspace",
+  timezone: DEFAULT_PROFILE.timezone,
+  dedupKey: "externalId",
 };
 
 function formatDate(value?: string | null) {
@@ -222,6 +234,49 @@ function getInitials(profile: ProfileDraft) {
   return `${first}${last}`.toUpperCase() || "SP";
 }
 
+function splitFullName(fullName?: string) {
+  const value = fullName?.trim() || "";
+  if (!value) {
+    return { firstName: DEFAULT_PROFILE.firstName, lastName: DEFAULT_PROFILE.lastName };
+  }
+
+  const parts = value.split(/\s+/);
+  return {
+    firstName: parts[0] || DEFAULT_PROFILE.firstName,
+    lastName: parts.slice(1).join(" ") || "",
+  };
+}
+
+function deriveHandle(email?: string, fullName?: string) {
+  const emailPrefix = email?.split("@")[0]?.trim();
+  if (emailPrefix) {
+    return `@${emailPrefix}`;
+  }
+
+  const namePrefix = fullName?.split(/\s+/)[0]?.trim();
+  return namePrefix ? `@${namePrefix.toLowerCase()}` : DEFAULT_PROFILE.displayName;
+}
+
+function extractWorkspaceDetails(status: OnboardingStatusResponse | null) {
+  const workspacePayload = status?.steps.find((step) => step.stepKey === "common-workspace")?.payload;
+  const crmPayload = status?.steps.find((step) => step.stepKey === "common-crm")?.payload;
+
+  return {
+    organizationName:
+      typeof workspacePayload?.organizationName === "string" && workspacePayload.organizationName.trim().length > 0
+        ? workspacePayload.organizationName.trim()
+        : DEFAULT_WORKSPACE.organizationName,
+    timezone:
+      typeof workspacePayload?.timezone === "string" && workspacePayload.timezone.trim().length > 0
+        ? workspacePayload.timezone.trim()
+        : DEFAULT_WORKSPACE.timezone,
+    dedupKey:
+      typeof crmPayload?.dedupKey === "string" && crmPayload.dedupKey.trim().length > 0
+        ? crmPayload.dedupKey.trim()
+        : DEFAULT_WORKSPACE.dedupKey,
+  };
+}
+
 function readStoredValue<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
 
@@ -241,34 +296,29 @@ function saveStoredValue<T>(key: string, value: T) {
 export function ProfileWorkspace() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [entitlements, setEntitlements] = useState<BillingEntitlements | null>(null);
+  const [workspace, setWorkspace] = useState(DEFAULT_WORKSPACE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileDraft>(DEFAULT_PROFILE);
-  const [security, setSecurity] = useState<SecurityDraft>(DEFAULT_SECURITY);
   const [notifications, setNotifications] = useState<NotificationDraft>(DEFAULT_NOTIFICATIONS);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>(DEFAULT_TEAM);
   const [sessions, setSessions] = useState<SessionItem[]>(DEFAULT_SESSIONS);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setProfile((current) => ({ ...current, ...readStoredValue<Partial<ProfileDraft>>(STORAGE_KEYS.profile, {}) }));
-    setSecurity((current) => ({ ...current, ...readStoredValue<Partial<SecurityDraft>>(STORAGE_KEYS.security, {}) }));
-    setNotifications((current) => ({ ...current, ...readStoredValue<Partial<NotificationDraft>>(STORAGE_KEYS.notifications, {}) }));
-    setAvatarPreview(readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
-  }, []);
-
-  async function load() {
+  async function loadInitial() {
     setLoading(true);
     setError(null);
 
     try {
-      const [statusRes, entitlementsRes] = await Promise.all([
+      const [statusRes, entitlementsRes, meRes, onboardingRes] = await Promise.all([
         fetchWithAuth(`${API_BASE}/billing/status`, {}, TENANT),
         fetchWithAuth(`${API_BASE}/billing/entitlements`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/auth/me`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT),
       ]);
 
       if (!statusRes.ok || !entitlementsRes.ok) {
@@ -277,6 +327,24 @@ export function ProfileWorkspace() {
 
       setStatus((await statusRes.json()) as BillingStatus);
       setEntitlements((await entitlementsRes.json()) as BillingEntitlements);
+
+      const me = meRes.ok ? (await meRes.json()) as AuthMeResponse : null;
+      const onboarding = onboardingRes.ok ? (await onboardingRes.json()) as OnboardingStatusResponse : null;
+      const workspaceDetails = extractWorkspaceDetails(onboarding);
+      const storedProfile = readStoredValue<Partial<ProfileDraft>>(STORAGE_KEYS.profile, {});
+      const storedNotifications = readStoredValue<Partial<NotificationDraft>>(STORAGE_KEYS.notifications, {});
+
+      setWorkspace(workspaceDetails);
+      setProfile({
+        ...DEFAULT_PROFILE,
+        ...storedProfile,
+        ...splitFullName(me?.fullName),
+        displayName: storedProfile.displayName || deriveHandle(me?.email, me?.fullName),
+        email: storedProfile.email || me?.email || DEFAULT_PROFILE.email,
+        timezone: storedProfile.timezone || workspaceDetails.timezone,
+      });
+      setNotifications({ ...DEFAULT_NOTIFICATIONS, ...storedNotifications });
+      setAvatarPreview(readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -285,7 +353,7 @@ export function ProfileWorkspace() {
   }
 
   useEffect(() => {
-    void load();
+    void loadInitial();
   }, []);
 
   const plan = useMemo(() => getPlanOption(status?.tier), [status?.tier]);
@@ -299,7 +367,7 @@ export function ProfileWorkspace() {
     setActionBusy(true);
     try {
       await fetchWithAuth(`${API_BASE}/billing/cancel`, { method: "POST" }, TENANT);
-      await load();
+      await loadBilling();
       setBannerMessage("Cancellation scheduled for the current billing cycle.");
     } catch (err) {
       setError((err as Error).message);
@@ -312,7 +380,7 @@ export function ProfileWorkspace() {
     setActionBusy(true);
     try {
       await fetchWithAuth(`${API_BASE}/billing/resume`, { method: "POST" }, TENANT);
-      await load();
+      await loadBilling();
       setBannerMessage("Subscription resumed.");
     } catch (err) {
       setError((err as Error).message);
@@ -336,6 +404,24 @@ export function ProfileWorkspace() {
     }
   }
 
+  async function loadBilling() {
+    try {
+      const [statusRes, entitlementsRes] = await Promise.all([
+        fetchWithAuth(`${API_BASE}/billing/status`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/billing/entitlements`, {}, TENANT),
+      ]);
+
+      if (!statusRes.ok || !entitlementsRes.ok) {
+        throw new Error("Unable to load billing details");
+      }
+
+      setStatus((await statusRes.json()) as BillingStatus);
+      setEntitlements((await entitlementsRes.json()) as BillingEntitlements);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   function handleAvatarClick() {
     avatarInputRef.current?.click();
   }
@@ -354,10 +440,6 @@ export function ProfileWorkspace() {
 
   function handleProfileField<K extends keyof ProfileDraft>(field: K, value: ProfileDraft[K]) {
     setProfile((current) => ({ ...current, [field]: value }));
-  }
-
-  function toggleSecurity<K extends keyof SecurityDraft>(field: K) {
-    setSecurity((current) => ({ ...current, [field]: !current[field] }));
   }
 
   function toggleNotification<K extends keyof NotificationDraft>(field: K) {
@@ -399,7 +481,7 @@ export function ProfileWorkspace() {
   function handleExportData() {
     const payload = {
       profile,
-      security,
+      workspace,
       notifications,
       teamMembers,
       sessions,
@@ -434,7 +516,6 @@ export function ProfileWorkspace() {
   function handleSave() {
     setSaveState("saving");
     saveStoredValue(STORAGE_KEYS.profile, profile);
-    saveStoredValue(STORAGE_KEYS.security, security);
     saveStoredValue(STORAGE_KEYS.notifications, notifications);
     saveStoredValue(STORAGE_KEYS.avatar, avatarPreview);
     window.setTimeout(() => setSaveState("saved"), 150);
@@ -467,7 +548,7 @@ export function ProfileWorkspace() {
         <section className="card error-card">
           <h2>Profile Error</h2>
           <p>{error}</p>
-          <button onClick={() => void load()}>Retry</button>
+          <button onClick={() => void loadInitial()}>Retry</button>
         </section>
       </div>
     );
@@ -478,8 +559,8 @@ export function ProfileWorkspace() {
       <header className="account-hero">
         <div>
           <p className="kicker">Profile &amp; Account</p>
-          <h1>Manage your identity, security, and preferences</h1>
-          <p>Keep your public profile, billing health, workspace security, and team settings in one place.</p>
+          <h1>Manage your identity and workspace preferences</h1>
+          <p>Keep your public profile, billing health, onboarding details, and team settings in one place.</p>
         </div>
         <div className="account-hero-actions">
           {bannerMessage && <span className="account-save-state">{bannerMessage}</span>}
@@ -529,6 +610,23 @@ export function ProfileWorkspace() {
                 <p>{profile.displayName} · {profile.email}</p>
               </div>
               <span className="account-role-pill">Owner</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="account-workspace-banner">
+          <div>
+            <span className="account-eyebrow">Workspace</span>
+            <h3>{workspace.organizationName}</h3>
+          </div>
+          <div className="account-workspace-meta">
+            <div>
+              <span>Timezone</span>
+              <strong>{workspace.timezone}</strong>
+            </div>
+            <div>
+              <span>CRM dedup key</span>
+              <strong>{workspace.dedupKey}</strong>
             </div>
           </div>
         </div>
@@ -617,64 +715,36 @@ export function ProfileWorkspace() {
           </div>
         </section>
 
-        <section className="card account-security-card">
+        <section className="card account-workspace-card">
           <div className="account-section-head">
             <div>
-              <p className="account-eyebrow">Security</p>
-              <h2>Authentication &amp; access</h2>
+              <p className="account-eyebrow">Onboarding</p>
+              <h2>Workspace details from setup</h2>
             </div>
           </div>
 
-          <div className="account-toggle-list">
-            <div className="account-toggle-row">
+          <div className="account-summary-list">
+            <div className="account-summary-row">
               <div>
-                <strong>Two-factor authentication</strong>
-                <p>Authenticator app enabled</p>
+                <strong>Organization</strong>
+                <p>{workspace.organizationName}</p>
               </div>
-              <button type="button" className={`account-switch ${security.twoFactor ? "is-on" : ""}`} onClick={() => toggleSecurity("twoFactor")} aria-label={`Two-factor authentication ${security.twoFactor ? "enabled" : "disabled"}`} title="Toggle two-factor authentication">
-                <span />
-              </button>
+              <span className="account-session-pill">Synced</span>
             </div>
-            <div className="account-toggle-row">
+            <div className="account-summary-row">
               <div>
-                <strong>Login alerts</strong>
-                <p>Email on new device sign-in</p>
+                <strong>Timezone</strong>
+                <p>{workspace.timezone}</p>
               </div>
-              <button type="button" className={`account-switch ${security.loginAlerts ? "is-on" : ""}`} onClick={() => toggleSecurity("loginAlerts")} aria-label={`Login alerts ${security.loginAlerts ? "enabled" : "disabled"}`} title="Toggle login alerts">
-                <span />
-              </button>
+              <span className="account-session-pill">From onboarding</span>
             </div>
-            <div className="account-toggle-row">
+            <div className="account-summary-row">
               <div>
-                <strong>Passkey login</strong>
-                <p>Face ID / fingerprint</p>
+                <strong>CRM dedup key</strong>
+                <p>{workspace.dedupKey}</p>
               </div>
-              <button type="button" className={`account-switch ${security.passkeyLogin ? "is-on" : ""}`} onClick={() => toggleSecurity("passkeyLogin")} aria-label={`Passkey login ${security.passkeyLogin ? "enabled" : "disabled"}`} title="Toggle passkey login">
-                <span />
-              </button>
+              <span className="account-session-pill">Linked</span>
             </div>
-          </div>
-
-          <div className="account-session-list">
-            <div className="account-session-head">
-              <h3>Active sessions</h3>
-            </div>
-            {sessions.map((session) => (
-              <div className="account-session-row" key={session.id}>
-                <div>
-                  <strong>{session.device}</strong>
-                  <p>{session.location}</p>
-                  <span>{session.browser} · {session.lastSeen}</span>
-                </div>
-                {session.current ? (
-                  <span className="account-session-pill is-current">current session</span>
-                ) : (
-                  <button className="account-secondary-button" type="button" onClick={() => handleRevokeSession(session.id)}>
-                    Revoke
-                  </button>
-                )}
-              </div>
-            ))}
           </div>
         </section>
       </div>
