@@ -36,6 +36,13 @@ const PLAN_ENTITLEMENTS: Record<PlanTier, FeatureKey[]> = {
   ],
 };
 
+const PLAN_LIMITS: Record<PlanTier, { inviteLimit: number; memberLimit: number }> = {
+  free: { inviteLimit: 5, memberLimit: 5 },
+  starter: { inviteLimit: 10, memberLimit: 10 },
+  pro: { inviteLimit: 25, memberLimit: 25 },
+  enterprise: { inviteLimit: 100, memberLimit: 100 },
+};
+
 @Injectable()
 export class BillingService {
   private readonly stripe: Stripe;
@@ -220,11 +227,13 @@ export class BillingService {
     const status = await this.getBillingStatus(tenantId);
     const tier = status.tier;
     const features = PLAN_ENTITLEMENTS[tier];
+    const limits = PLAN_LIMITS[tier];
 
     return {
       tier,
       active: status.active,
       features,
+      ...limits,
     };
   }
 

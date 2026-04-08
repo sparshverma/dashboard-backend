@@ -105,7 +105,6 @@ function GlassDropdown({
         type="button"
         className={`glass-dropdown-trigger ${open ? "open" : ""}`}
         onClick={() => setOpen((current) => !current)}
-        aria-expanded={open}
         aria-haspopup="listbox"
       >
         <span>{selected?.label || placeholder || "Select an option"}</span>
@@ -128,7 +127,6 @@ function GlassDropdown({
                   setOpen(false);
                 }}
                 role="option"
-                aria-selected={isSelected}
               >
                 <span className="glass-dropdown-option-title">{option.label}</span>
                 {option.description ? <span className="glass-dropdown-option-description">{option.description}</span> : null}
@@ -161,7 +159,6 @@ function PluginScopeChoice({
       type="button"
       className={`onboarding-scope-card ${selected ? "selected" : ""}`}
       onClick={() => onSelect(value)}
-      aria-pressed={selected}
     >
       <div className="onboarding-scope-card-heading">
         <span className="onboarding-scope-card-title">{title}</span>
@@ -235,6 +232,10 @@ export function OnboardingWizard() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
   const [organizationName, setOrganizationName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [location, setLocation] = useState("");
   const [timezone, setTimezone] = useState("");
   const [dedupKey, setDedupKey] = useState("externalId");
 
@@ -299,6 +300,10 @@ export function OnboardingWizard() {
         const workspacePayload = payloadByStep.get("common-workspace");
         if (workspacePayload) {
           setOrganizationName(String(workspacePayload.organizationName || ""));
+          setFirstName(String(workspacePayload.firstName || ""));
+          setLastName(String(workspacePayload.lastName || ""));
+          setDisplayName(String(workspacePayload.displayName || ""));
+          setLocation(String(workspacePayload.location || ""));
           setTimezone(String(workspacePayload.timezone || ""));
         }
 
@@ -353,6 +358,10 @@ export function OnboardingWizard() {
 
     if (step === "common-workspace") {
       if (!organizationName.trim()) return "Organization name is required.";
+      if (!firstName.trim()) return "First name is required.";
+      if (!lastName.trim()) return "Last name is required.";
+      if (!displayName.trim()) return "Display name is required.";
+      if (!location.trim()) return "Location is required.";
       if (!timezone.trim()) return "Timezone is required.";
     }
 
@@ -427,7 +436,14 @@ export function OnboardingWizard() {
     let payload: Record<string, unknown> = {};
 
     if (step === "common-workspace") {
-      payload = { organizationName: organizationName.trim(), timezone: timezone.trim() };
+      payload = {
+        organizationName: organizationName.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        displayName: displayName.trim(),
+        location: location.trim(),
+        timezone: timezone.trim(),
+      };
     } else if (step === "common-crm") {
       payload = { dedupKey: dedupKey.trim() };
     } else if (step === "sales-required") {
@@ -600,7 +616,7 @@ export function OnboardingWizard() {
             <div className="onboarding-step-panel">
               <div className="onboarding-step-heading">
                 <h2>Workspace details</h2>
-                <p>Tell us the workspace name and the timezone your team uses day to day.</p>
+                <p>Tell us the workspace name, identity details, and the timezone your team uses day to day.</p>
               </div>
 
               <div className="onboarding-step-grid">
@@ -608,6 +624,30 @@ export function OnboardingWizard() {
                   <span className="onboarding-field-label">Organization name</span>
                   <span className="onboarding-field-help">Use the main workspace or company name that your team recognizes.</span>
                   <input value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">First name</span>
+                  <span className="onboarding-field-help">This is the given name we will show in the profile page.</span>
+                  <input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Last name</span>
+                  <span className="onboarding-field-help">This will be stored with your profile identity.</span>
+                  <input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Display name</span>
+                  <span className="onboarding-field-help">This is the handle or name shown publicly inside ZitBoard.</span>
+                  <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Location</span>
+                  <span className="onboarding-field-help">Add the city or region you want shown on your profile.</span>
+                  <input value={location} onChange={(e) => setLocation(e.target.value)} />
                 </label>
 
                 <GlassDropdown

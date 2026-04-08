@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
+import * as XLSX from "xlsx";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
@@ -27,6 +28,8 @@ type BillingEntitlements = {
   tier: "free" | "starter" | "pro" | "enterprise";
   active: boolean;
   features: string[];
+  inviteLimit?: number;
+  memberLimit?: number;
 };
 
 type AuthMeResponse = {
@@ -36,9 +39,35 @@ type AuthMeResponse = {
   role?: "owner" | "admin" | "member";
 };
 
+type OrganizationMemberResponse = {
+  id: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+};
+
+type OrganizationResponse = {
+  id?: string;
+  tenantId: string;
+  name: string;
+  createdAt?: string;
+  members: OrganizationMemberResponse[];
+};
+
 type OnboardingStep = {
   stepKey: string;
   payload: Record<string, unknown>;
+};
+
+type WorkspaceDetails = {
+  organizationName: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  location: string;
+  timezone: string;
+  dedupKey: string;
 };
 
 type OnboardingStatusResponse = {
@@ -78,15 +107,6 @@ type TeamMember = {
   accent: string;
 };
 
-type SessionItem = {
-  id: string;
-  device: string;
-  browser: string;
-  location: string;
-  lastSeen: string;
-  current?: boolean;
-};
-
 type UsageItem = {
   label: string;
   value: string;
@@ -95,10 +115,10 @@ type UsageItem = {
 };
 
 const PLAN_OPTIONS = [
-  { tier: "free", label: "Free", price: "$0/mo", features: ["Basic dashboard access"] },
-  { tier: "starter", label: "Starter", price: "$29/mo", features: ["AI Recommendations"] },
-  { tier: "pro", label: "Pro", price: "$99/mo", features: ["AI Recommendations", "Advanced Analytics", "Plugin Config"] },
-  { tier: "enterprise", label: "Enterprise", price: "$299/mo", features: ["All features", "Member management", "CSV/PDF export"] },
+  { tier: "free", label: "Free", price: "$0/mo", features: ["Basic dashboard access"], inviteLimit: 5, memberLimit: 5 },
+  { tier: "starter", label: "Starter", price: "$29/mo", features: ["AI Recommendations"], inviteLimit: 10, memberLimit: 10 },
+  { tier: "pro", label: "Pro", price: "$99/mo", features: ["AI Recommendations", "Advanced Analytics", "Plugin Config"], inviteLimit: 25, memberLimit: 25 },
+  { tier: "enterprise", label: "Enterprise", price: "$299/mo", features: ["All features", "Member management", "CSV/PDF export"], inviteLimit: 100, memberLimit: 100 },
 ] as const;
 
 const TIMEZONES = [
@@ -121,6 +141,8 @@ const DEFAULT_PROFILE: ProfileDraft = {
   timezone: "Asia/Kolkata (IST, UTC+05:30)",
 };
 
+const ACCENT_PALETTE = ["teal", "blue", "violet", "amber", "emerald", "rose", "stone"] as const;
+
 const DEFAULT_NOTIFICATIONS: NotificationDraft = {
   dealUpdates: true,
   taskReminders: true,
@@ -129,78 +151,18 @@ const DEFAULT_NOTIFICATIONS: NotificationDraft = {
   productUpdates: false,
 };
 
-const DEFAULT_TEAM: TeamMember[] = [
-  {
-    id: "sparsh",
-    name: "Sparsh Paliwal",
-    email: "sparsh@zitboard.io",
-    role: "Owner",
-    status: "Current user",
-    initials: "SP",
-    accent: "teal",
-  },
-  {
-    id: "arjun",
-    name: "Arjun Kapoor",
-    email: "arjun@zitboard.io",
-    role: "Admin",
-    status: "Active",
-    initials: "AK",
-    accent: "blue",
-  },
-  {
-    id: "priya",
-    name: "Priya Reddy",
-    email: "priya@zitboard.io",
-    role: "Member",
-    status: "Active",
-    initials: "PR",
-    accent: "violet",
-  },
-  {
-    id: "rahul",
-    name: "Rahul Sharma",
-    email: "rahul@zitboard.io",
-    role: "Member",
-    status: "Invite pending",
-    initials: "RS",
-    accent: "stone",
-  },
-];
-
-const DEFAULT_SESSIONS: SessionItem[] = [
-  {
-    id: "current-desktop",
-    device: "MacBook Pro · Chrome",
-    browser: "Chrome 123",
-    location: "Mumbai · current session",
-    lastSeen: "Now",
-    current: true,
-  },
-  {
-    id: "iphone-session",
-    device: "iPhone 15 · Safari",
-    browser: "Safari 17",
-    location: "Mumbai · 2 hours ago",
-    lastSeen: "2 hours ago",
-  },
-];
-
-const DEFAULT_USAGE: UsageItem[] = [
-  { label: "Contacts", value: "2,340 / 5,000", percent: 47, accentClass: "accent" },
-  { label: "Storage", value: "7.2 GB / 10 GB", percent: 72, accentClass: "amber" },
-  { label: "API calls (this month)", value: "9,810 / 10,000", percent: 98, accentClass: "rose" },
-  { label: "Team seats", value: "6 / 10", percent: 60, accentClass: "emerald" },
-];
 
 const STORAGE_KEYS = {
-  profile: "zitboard-profile-draft",
   notifications: "zitboard-notification-draft",
   avatar: "zitboard-profile-avatar",
 };
 
-const DEFAULT_WORKSPACE = {
+const DEFAULT_WORKSPACE: WorkspaceDetails = {
   organizationName: "Workspace",
+  firstName: DEFAULT_PROFILE.firstName,
+  lastName: DEFAULT_PROFILE.lastName,
+  displayName: DEFAULT_PROFILE.displayName,
+  location: DEFAULT_PROFILE.location,
   timezone: DEFAULT_PROFILE.timezone,
   dedupKey: "externalId",
 };
@@ -232,6 +194,23 @@ function getInitials(profile: ProfileDraft) {
   const first = profile.firstName.trim().charAt(0);
   const last = profile.lastName.trim().charAt(0);
   return `${first}${last}`.toUpperCase() || "SP";
+}
+
+function getMemberInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase() || "??";
+}
+
+function formatRole(role: string): TeamMember["role"] {
+  const normalized = role.trim().toLowerCase();
+  if (normalized === "owner") return "Owner";
+  if (normalized === "admin") return "Admin";
+  return "Member";
 }
 
 function splitFullName(fullName?: string) {
@@ -270,11 +249,51 @@ function extractWorkspaceDetails(status: OnboardingStatusResponse | null) {
       typeof workspacePayload?.timezone === "string" && workspacePayload.timezone.trim().length > 0
         ? workspacePayload.timezone.trim()
         : DEFAULT_WORKSPACE.timezone,
+    firstName:
+      typeof workspacePayload?.firstName === "string" && workspacePayload.firstName.trim().length > 0
+        ? workspacePayload.firstName.trim()
+        : DEFAULT_WORKSPACE.firstName,
+    lastName:
+      typeof workspacePayload?.lastName === "string" && workspacePayload.lastName.trim().length > 0
+        ? workspacePayload.lastName.trim()
+        : DEFAULT_WORKSPACE.lastName,
+    displayName:
+      typeof workspacePayload?.displayName === "string" && workspacePayload.displayName.trim().length > 0
+        ? workspacePayload.displayName.trim()
+        : DEFAULT_WORKSPACE.displayName,
+    location:
+      typeof workspacePayload?.location === "string" && workspacePayload.location.trim().length > 0
+        ? workspacePayload.location.trim()
+        : DEFAULT_WORKSPACE.location,
     dedupKey:
       typeof crmPayload?.dedupKey === "string" && crmPayload.dedupKey.trim().length > 0
         ? crmPayload.dedupKey.trim()
         : DEFAULT_WORKSPACE.dedupKey,
   };
+}
+
+function toTeamMembers(organization: OrganizationResponse | null, currentEmail?: string): TeamMember[] {
+  return organization?.members?.map((member, index) => {
+    const role = formatRole(member.role);
+    return {
+      id: member.id,
+      name: member.fullName,
+      email: member.email,
+      role,
+      status: member.email === currentEmail ? "Current user" : "Active",
+      initials: getMemberInitials(member.fullName),
+      accent: ACCENT_PALETTE[index % ACCENT_PALETTE.length],
+    };
+  }) ?? [];
+}
+
+function buildUsageSummary(teamSize: number, inviteLimit: number): UsageItem[] {
+  return [
+    { label: "Contacts", value: "2,340 / 5,000", percent: 47, accentClass: "accent" },
+    { label: "Storage", value: "7.2 GB / 10 GB", percent: 72, accentClass: "amber" },
+    { label: "API calls (this month)", value: "9,810 / 10,000", percent: 98, accentClass: "rose" },
+    { label: "Team seats", value: `${teamSize} / ${inviteLimit}`, percent: Math.min(100, Math.round((teamSize / Math.max(inviteLimit, 1)) * 100)), accentClass: "emerald" },
+  ];
 }
 
 function readStoredValue<T>(key: string, fallback: T): T {
@@ -296,16 +315,18 @@ function saveStoredValue<T>(key: string, value: T) {
 export function ProfileWorkspace() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [entitlements, setEntitlements] = useState<BillingEntitlements | null>(null);
+  const [organization, setOrganization] = useState<OrganizationResponse | null>(null);
   const [workspace, setWorkspace] = useState(DEFAULT_WORKSPACE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileDraft>(DEFAULT_PROFILE);
   const [notifications, setNotifications] = useState<NotificationDraft>(DEFAULT_NOTIFICATIONS);
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(DEFAULT_TEAM);
-  const [sessions, setSessions] = useState<SessionItem[]>(DEFAULT_SESSIONS);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [currentRole, setCurrentRole] = useState<"owner" | "admin" | "member">("member");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -314,11 +335,12 @@ export function ProfileWorkspace() {
     setError(null);
 
     try {
-      const [statusRes, entitlementsRes, meRes, onboardingRes] = await Promise.all([
+      const [statusRes, entitlementsRes, meRes, onboardingRes, organizationRes] = await Promise.all([
         fetchWithAuth(`${API_BASE}/billing/status`, {}, TENANT),
         fetchWithAuth(`${API_BASE}/billing/entitlements`, {}, TENANT),
         fetchWithAuth(`${API_BASE}/auth/me`, {}, TENANT),
         fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/organization`, {}, TENANT),
       ]);
 
       if (!statusRes.ok || !entitlementsRes.ok) {
@@ -330,19 +352,27 @@ export function ProfileWorkspace() {
 
       const me = meRes.ok ? (await meRes.json()) as AuthMeResponse : null;
       const onboarding = onboardingRes.ok ? (await onboardingRes.json()) as OnboardingStatusResponse : null;
+      const org = organizationRes.ok ? (await organizationRes.json()) as OrganizationResponse : null;
       const workspaceDetails = extractWorkspaceDetails(onboarding);
-      const storedProfile = readStoredValue<Partial<ProfileDraft>>(STORAGE_KEYS.profile, {});
       const storedNotifications = readStoredValue<Partial<NotificationDraft>>(STORAGE_KEYS.notifications, {});
 
-      setWorkspace(workspaceDetails);
+      setOrganization(org);
+      setWorkspace({
+        ...workspaceDetails,
+        organizationName: org?.name?.trim() || workspaceDetails.organizationName,
+      });
+      setCurrentRole(me?.role || "member");
       setProfile({
         ...DEFAULT_PROFILE,
-        ...storedProfile,
         ...splitFullName(me?.fullName),
-        displayName: storedProfile.displayName || deriveHandle(me?.email, me?.fullName),
-        email: storedProfile.email || me?.email || DEFAULT_PROFILE.email,
-        timezone: storedProfile.timezone || workspaceDetails.timezone,
+        firstName: workspaceDetails.firstName || splitFullName(me?.fullName).firstName,
+        lastName: workspaceDetails.lastName || splitFullName(me?.fullName).lastName,
+        displayName: workspaceDetails.displayName || deriveHandle(me?.email, me?.fullName),
+        email: me?.email || DEFAULT_PROFILE.email,
+        location: workspaceDetails.location || DEFAULT_PROFILE.location,
+        timezone: workspaceDetails.timezone,
       });
+      setTeamMembers(toTeamMembers(org, me?.email));
       setNotifications({ ...DEFAULT_NOTIFICATIONS, ...storedNotifications });
       setAvatarPreview(readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
     } catch (err) {
@@ -359,6 +389,8 @@ export function ProfileWorkspace() {
   const plan = useMemo(() => getPlanOption(status?.tier), [status?.tier]);
   const renewalLabel = status?.currentPeriodEnd ? formatDate(status.currentPeriodEnd) : "May 8, 2026";
   const planLabel = status?.plan || `${plan.label} Plan`;
+  const inviteLimit = entitlements?.inviteLimit ?? plan.inviteLimit;
+  const usageSummary = useMemo(() => buildUsageSummary(teamMembers.length, inviteLimit), [inviteLimit, teamMembers.length]);
 
   const activeFeatures = entitlements?.features ?? [];
   const hasDunning = Boolean(status?.dunningStatus);
@@ -404,6 +436,20 @@ export function ProfileWorkspace() {
     }
   }
 
+  async function loadOrganization() {
+    const res = await fetchWithAuth(`${API_BASE}/organization`, {}, TENANT);
+    if (!res.ok) {
+      setOrganization(null);
+      setTeamMembers([]);
+      return;
+    }
+
+    const org = (await res.json()) as OrganizationResponse;
+    setOrganization(org);
+    setTeamMembers(toTeamMembers(org, profile.email));
+    setWorkspace((current) => ({ ...current, organizationName: org.name || current.organizationName }));
+  }
+
   async function loadBilling() {
     try {
       const [statusRes, entitlementsRes] = await Promise.all([
@@ -439,6 +485,9 @@ export function ProfileWorkspace() {
   }
 
   function handleProfileField<K extends keyof ProfileDraft>(field: K, value: ProfileDraft[K]) {
+    if (field === "timezone") {
+      setWorkspace((current) => ({ ...current, timezone: value as string }));
+    }
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
@@ -446,64 +495,78 @@ export function ProfileWorkspace() {
     setNotifications((current) => ({ ...current, [field]: !current[field] }));
   }
 
-  function handleInviteMember() {
-    const email = window.prompt("Enter the invitee email address");
+  async function handleInviteMember() {
+    const email = window.prompt("Enter the invitee email address")?.trim();
     if (!email) return;
 
-    const name = window.prompt("Enter the invitee name") || email.split("@")[0];
-    const initials = name
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0))
-      .join("")
-      .toUpperCase();
+    const fullName = window.prompt("Enter the invitee full name")?.trim() || email.split("@")[0];
 
-    setTeamMembers((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        name,
-        email,
-        role: "Member",
-        status: "Invite pending",
-        initials: initials || "??",
-        accent: "stone",
-      },
-    ]);
-    setBannerMessage("Invite staged locally. Connect the team endpoint next.");
+    setInviteBusy(true);
+    try {
+      const res = await fetchWithAuth(
+        `${API_BASE}/organization/members`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, fullName, role: "member" }),
+        },
+        TENANT,
+      );
+
+      if (!res.ok) {
+        throw new Error("Failed to invite member");
+      }
+
+      await loadOrganization();
+      setBannerMessage(`${fullName} invited to the workspace.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setInviteBusy(false);
+    }
   }
 
-  function handleRevokeSession(sessionId: string) {
-    setSessions((current) => current.filter((session) => session.id !== sessionId));
-    setBannerMessage("Session revoked locally.");
+  function downloadBlob(filename: string, blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
-  function handleExportData() {
+  async function handleExportData() {
     const payload = {
       profile,
       workspace,
       notifications,
       teamMembers,
-      sessions,
       billing: status,
       entitlements,
+      organization,
     };
 
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "zitboard-profile-export.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
-    setBannerMessage("Profile data exported locally.");
-  }
+    downloadBlob(
+      "zitboard-profile-export.json",
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+    );
 
-  function handleTransferOwnership() {
-    if (!window.confirm("Transfer workspace ownership? This flow is ready in the UI, but the backend endpoint still needs wiring.")) {
-      return;
-    }
-    setBannerMessage("Ownership transfer UI is ready for backend wiring.");
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([profile]), "Profile");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([workspace]), "Workspace");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(teamMembers), "Team");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([notifications]), "Notifications");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([{ ...(status ?? {}), ...(entitlements ?? {}) }]), "Billing");
+
+    const workbookBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    downloadBlob(
+      "zitboard-profile-export.xlsx",
+      new Blob([workbookBuffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    );
+
+    setBannerMessage("Profile data exported as JSON and Excel.");
   }
 
   function handleDeleteAccount() {
@@ -513,19 +576,55 @@ export function ProfileWorkspace() {
     setBannerMessage("Delete account UI is staged. Wire the destructive endpoint next.");
   }
 
-  function handleSave() {
+  async function handleSave() {
     setSaveState("saving");
-    saveStoredValue(STORAGE_KEYS.profile, profile);
     saveStoredValue(STORAGE_KEYS.notifications, notifications);
     saveStoredValue(STORAGE_KEYS.avatar, avatarPreview);
-    window.setTimeout(() => setSaveState("saved"), 150);
-    window.setTimeout(() => setSaveState("idle"), 2200);
-    setBannerMessage("Profile changes saved locally.");
+    try {
+      const res = await fetchWithAuth(
+        `${API_BASE}/onboarding/step`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            stepKey: "common-workspace",
+            payload: {
+              organizationName: workspace.organizationName,
+              firstName: profile.firstName.trim(),
+              lastName: profile.lastName.trim(),
+              displayName: profile.displayName.trim(),
+              location: profile.location.trim(),
+              timezone: profile.timezone.trim(),
+            },
+          }),
+        },
+        TENANT,
+      );
+
+      if (!res.ok) {
+        throw new Error("Failed to save profile details");
+      }
+
+      setWorkspace((current) => ({
+        ...current,
+        firstName: profile.firstName.trim(),
+        lastName: profile.lastName.trim(),
+        displayName: profile.displayName.trim(),
+        location: profile.location.trim(),
+        timezone: profile.timezone.trim(),
+      }));
+
+      setBannerMessage("Profile details saved to the database.");
+      setSaveState("saved");
+      window.setTimeout(() => setSaveState("idle"), 2200);
+    } catch (err) {
+      setError((err as Error).message);
+      setSaveState("idle");
+    }
   }
 
   const avatarLabel = `${profile.firstName} ${profile.lastName}`.trim();
   const initials = getInitials(profile);
-  const usageSummary = DEFAULT_USAGE;
 
   if (loading) {
     return (
@@ -609,7 +708,7 @@ export function ProfileWorkspace() {
                 <h3>{avatarLabel}</h3>
                 <p>{profile.displayName} · {profile.email}</p>
               </div>
-              <span className="account-role-pill">Owner</span>
+              <span className={`account-role-pill account-role-pill--${currentRole}`}>{currentRole.toUpperCase()}</span>
             </div>
           </div>
         </div>
@@ -697,6 +796,17 @@ export function ProfileWorkspace() {
             <span className="account-plan-badge">{plan.label.toUpperCase()}</span>
           </div>
 
+          <div className="account-plan-details">
+            <div>
+              <span>Invites included</span>
+              <strong>{inviteLimit}</strong>
+            </div>
+            <div>
+              <span>Plan features</span>
+              <strong>{plan.features.join(" · ")}</strong>
+            </div>
+          </div>
+
           <div className="account-usage-list">
             {usageSummary.map((usage) => (
               <div className="account-usage-item" key={usage.label}>
@@ -755,24 +865,28 @@ export function ProfileWorkspace() {
             <p className="account-eyebrow">Team</p>
             <h2>Members in your workspace</h2>
           </div>
-          <button className="account-secondary-button" type="button" onClick={handleInviteMember}>
+          <button className="account-secondary-button" type="button" onClick={() => void handleInviteMember()} disabled={inviteBusy}>
             + Invite member
           </button>
         </div>
 
-        <div className="account-team-list">
-          {teamMembers.map((member) => (
-            <div className="account-team-row" key={member.id}>
-              <div className={`account-member-avatar account-member-avatar--${member.accent}`}>{member.initials}</div>
-              <div className="account-team-copy">
-                <strong>{member.name}</strong>
-                <p>{member.email}</p>
-                <span>{member.status}</span>
+        {teamMembers.length === 0 ? (
+          <p className="empty-state">No team member added yet. Invite someone to get started.</p>
+        ) : (
+          <div className="account-team-list">
+            {teamMembers.map((member) => (
+              <div className="account-team-row" key={member.id}>
+                <div className={`account-member-avatar account-member-avatar--${member.accent}`}>{member.initials}</div>
+                <div className="account-team-copy">
+                  <strong>{member.name}</strong>
+                  <p>{member.email}</p>
+                  <span>{member.status}</span>
+                </div>
+                <span className={`account-role-pill account-role-pill--${member.role.toLowerCase()}`}>{member.role}</span>
               </div>
-              <span className={`account-role-pill account-role-pill--${member.role.toLowerCase()}`}>{member.role}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="card account-notification-card">
@@ -844,19 +958,10 @@ export function ProfileWorkspace() {
           <div className="account-danger-row">
             <div>
               <strong>Export all data</strong>
-              <p>Download a full export of your workspace data as JSON</p>
+              <p>Download a full export of your workspace data as JSON and Excel</p>
             </div>
-            <button className="account-secondary-button" type="button" onClick={handleExportData}>
+            <button className="account-secondary-button" type="button" onClick={() => void handleExportData()}>
               Export data
-            </button>
-          </div>
-          <div className="account-danger-row">
-            <div>
-              <strong>Transfer workspace ownership</strong>
-              <p>Pass owner role to another admin member</p>
-            </div>
-            <button className="account-secondary-button" type="button" onClick={handleTransferOwnership}>
-              Transfer
             </button>
           </div>
           <div className="account-danger-row">

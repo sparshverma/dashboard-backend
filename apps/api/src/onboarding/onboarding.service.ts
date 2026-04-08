@@ -262,6 +262,10 @@ export class OnboardingService {
       }
       case "common-workspace": {
         this.assertNonEmptyString(payload.organizationName, "organizationName");
+        this.assertNonEmptyString(payload.firstName, "firstName");
+        this.assertNonEmptyString(payload.lastName, "lastName");
+        this.assertNonEmptyString(payload.displayName, "displayName");
+        this.assertNonEmptyString(payload.location, "location");
         this.assertNonEmptyString(payload.timezone, "timezone");
         break;
       }
