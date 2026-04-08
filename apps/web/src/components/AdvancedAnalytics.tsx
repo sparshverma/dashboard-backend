@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArcElement,
   BarElement,
@@ -141,20 +141,22 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [customFrom, setCustomFrom] = useState(() => defaultCustomRange.from);
   const [customTo, setCustomTo] = useState(() => defaultCustomRange.to);
   const [activeTab, setActiveTab] = useState<"sales" | "hiring">(mode === "hiring" ? "hiring" : "sales");
+  const [refreshToken, setRefreshToken] = useState(0);
   const visibleTab = mode === "both" ? activeTab : mode;
 
-  function buildFilters(nextPreset: AnalyticsPreset = timePreset): AnalyticsFilters {
-    return {
+  const buildFilters = useCallback(
+    (nextPreset: AnalyticsPreset = timePreset): AnalyticsFilters => ({
       preset: nextPreset,
       statusFilter,
       stageFilter,
       sourceFilter,
       customFrom,
       customTo,
-    };
-  }
+    }),
+    [timePreset, statusFilter, stageFilter, sourceFilter, customFrom, customTo],
+  );
 
-  async function load(filters: AnalyticsFilters) {
+  const load = useCallback(async (filters: AnalyticsFilters) => {
     if (filters.preset === "custom") {
       const fromTime = new Date(filters.customFrom).getTime();
       const toTime = new Date(filters.customTo).getTime();
@@ -211,11 +213,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [mode]);
 
   useEffect(() => {
     void load(buildFilters());
-  }, []);
+  }, [load, buildFilters, refreshToken]);
 
   const handlePresetSelect = (preset: AnalyticsPreset) => {
     if (preset === "custom") {
@@ -227,12 +229,6 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     }
 
     setTimePreset(preset);
-    void load(buildFilters(preset));
-  };
-
-  const handleApplyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    void load(buildFilters());
   };
 
   const salesStatusChart = useMemo(() => {
@@ -325,7 +321,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       <section className="card error-card" role="alert">
         <h3>Analytics Error</h3>
         <p>{error}</p>
-        <button onClick={() => void load(buildFilters())}>Retry</button>
+        <button onClick={() => setRefreshToken((value) => value + 1)}>Retry</button>
       </section>
     );
   }
@@ -334,20 +330,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     <section aria-label="Advanced analytics">
       <h2>Advanced Analytics</h2>
 
-      <form className="card analytics-filter-panel" role="search" aria-label="Analytics filters" onSubmit={handleApplyFilters}>
-        <div className="analytics-filter-panel-header">
-          <div>
-            <p className="dashboard-widget-kicker">Time filters</p>
-            <h3>Choose a window, then refine it</h3>
-            <p className="analytics-filter-copy">
-              Presets apply immediately. Custom mode opens exact date and time inputs for a precise range.
-            </p>
-          </div>
-          <button type="submit" className="analytics-submit-button">
-            {timePreset === "custom" ? "Apply custom range" : "Apply filters"}
-          </button>
-        </div>
-
+      <div className="card analytics-filter-panel" role="search" aria-label="Analytics filters">
         <div className="analytics-preset-row" role="group" aria-label="Time period presets">
           {PRESET_OPTIONS.map((preset) => (
             <button
@@ -357,7 +340,6 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               onClick={() => handlePresetSelect(preset.value)}
             >
               <strong>{preset.label}</strong>
-              <span>{preset.description}</span>
             </button>
           ))}
         </div>
@@ -414,10 +396,9 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <span>To</span>
               <input type="datetime-local" value={customTo} onChange={(e) => setCustomTo(e.target.value)} aria-label="Custom to" />
             </label>
-            <p className="analytics-range-hint">Custom ranges use your local time and include the end timestamp.</p>
           </div>
         )}
-      </form>
+      </div>
 
       {mode === "both" && (
         <div aria-label="Analytics view" className="analytics-tablist">
