@@ -1697,6 +1697,534 @@ button {
 .billing-grid dt { font-weight: 700; }
 .billing-grid dd { margin: 0; }
 
+/* ── Account profile ── */
+.account-page {
+  gap: 1rem;
+  width: 100%;
+}
+
+.account-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.2rem 0.15rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-hero h1 {
+  margin: 0.1rem 0 0.25rem;
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+}
+
+.account-hero p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.account-hero-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.account-save-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.35rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.account-save-button,
+.account-secondary-button,
+.account-danger-button {
+  border-radius: 12px;
+  padding: 0.72rem 1rem;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-save-button {
+  min-height: 2.35rem;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--ink);
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08);
+}
+
+.account-save-button:hover,
+.account-secondary-button:hover,
+.account-danger-button:hover {
+  transform: translateY(-1px);
+}
+
+.account-secondary-button {
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--ink);
+}
+
+.account-danger-button {
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+}
+
+.account-alert {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.account-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.account-section-head h2 {
+  margin: 0.18rem 0 0;
+  font-size: 1.02rem;
+}
+
+.account-section-head--danger {
+  border-bottom: 1px solid rgba(239, 68, 68, 0.25);
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.95rem;
+}
+
+.account-eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.account-identity-card,
+.account-plan-card,
+.account-security-card,
+.account-team-card,
+.account-notification-card,
+.account-danger-card {
+  display: grid;
+  gap: 1rem;
+  background: var(--card-bg);
+  border-color: var(--line);
+  box-shadow:
+    0 20px 42px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.account-identity-summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.account-avatar-wrap {
+  flex-shrink: 0;
+}
+
+.account-avatar,
+.account-avatar-image {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 999px;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.2));
+  border: 2px solid rgba(16, 185, 129, 0.45);
+  color: #7dd3fc;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.account-avatar-image {
+  object-fit: cover;
+  border: 2px solid rgba(16, 185, 129, 0.45);
+}
+
+.account-identity-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-name-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.account-name-row h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.account-name-row p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+
+.account-role-pill,
+.account-plan-badge,
+.account-session-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.7rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.account-role-pill--owner {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #d1fae5;
+}
+
+.account-role-pill--admin {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #dbeafe;
+}
+
+.account-role-pill--member {
+  background: rgba(107, 114, 128, 0.14);
+  border-color: rgba(107, 114, 128, 0.35);
+  color: #e5e7eb;
+}
+
+.account-role-pill--pending {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.account-form-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.account-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.account-field span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.account-field input,
+.account-field select {
+  width: 100%;
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+  background: var(--card-bg);
+  color: var(--ink);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.9rem;
+}
+
+.account-two-column-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.account-plan-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.account-plan-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.account-plan-meta {
+  margin: 0.18rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.account-plan-badge {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #d1fae5;
+}
+
+.account-usage-list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.account-usage-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.account-usage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.account-usage-row span {
+  color: var(--muted);
+}
+
+.account-meter {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: var(--line);
+  border: 0;
+  overflow: hidden;
+}
+
+.account-meter::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.account-meter::-webkit-progress-value {
+  border-radius: 999px;
+}
+
+.account-meter::-moz-progress-bar {
+  border-radius: 999px;
+}
+
+.account-meter--accent::-webkit-progress-value,
+.account-meter--accent::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.account-meter--amber::-webkit-progress-value,
+.account-meter--amber::-moz-progress-bar {
+  background: #f59e0b;
+}
+
+.account-meter--rose::-webkit-progress-value,
+.account-meter--rose::-moz-progress-bar {
+  background: #ef4444;
+}
+
+.account-meter--emerald::-webkit-progress-value,
+.account-meter--emerald::-moz-progress-bar {
+  background: #10b981;
+}
+
+.account-plan-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.15rem;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.account-toggle-list,
+.account-session-list,
+.account-team-list,
+.account-danger-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.account-toggle-row,
+.account-session-row,
+.account-team-row,
+.account-danger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.account-toggle-row:first-child,
+.account-session-row:first-child,
+.account-team-row:first-child,
+.account-danger-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.account-toggle-row strong,
+.account-session-row strong,
+.account-team-copy strong,
+.account-danger-row strong {
+  display: block;
+  font-size: 0.96rem;
+}
+
+.account-toggle-row p,
+.account-session-row p,
+.account-team-copy p,
+.account-danger-row p {
+  margin: 0.18rem 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.account-session-row span,
+.account-team-copy span {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.account-session-pill.is-current {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.14);
+  color: #a7f3d0;
+}
+
+.account-switch {
+  position: relative;
+  width: 3rem;
+  height: 1.7rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.account-switch span {
+  position: absolute;
+  top: 50%;
+  left: 0.18rem;
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateY(-50%);
+  transition: transform 0.18s ease;
+}
+
+.account-switch.is-on {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: linear-gradient(135deg, var(--accent), #14b8a6);
+}
+
+.account-switch.is-on span {
+  transform: translate(1.28rem, -50%);
+}
+
+.account-team-row {
+  align-items: center;
+}
+
+.account-member-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.account-member-avatar--teal {
+  background: linear-gradient(135deg, #059669, #14b8a6);
+}
+
+.account-member-avatar--blue {
+  background: linear-gradient(135deg, #2563eb, #60a5fa);
+}
+
+.account-member-avatar--violet {
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+}
+
+.account-member-avatar--stone {
+  background: linear-gradient(135deg, #52525b, #71717a);
+}
+
+.account-team-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-danger-card {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.account-danger-row {
+  border-color: rgba(239, 68, 68, 0.18);
+}
+
+.account-danger-row .account-secondary-button {
+  flex-shrink: 0;
+}
+
+.account-identity-card,
+.account-plan-card,
+.account-security-card,
+.account-team-card,
+.account-notification-card,
+.account-danger-card {
+  padding: 1.15rem;
+}
+
+.account-banner {
+  margin: -0.25rem 0 0;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
 /* ── Responsive ── */
 @media (max-width: 700px) {
   .dashboard-root {
@@ -1752,6 +2280,169 @@ button {
 
   .hero h1 {
     font-size: 1.4rem;
+  }
+
+  .account-hero,
+  .account-hero-actions,
+  .account-section-head,
+  .account-plan-summary,
+  .account-plan-footer,
+  .account-toggle-row,
+  .account-session-row,
+  .account-team-row,
+  .account-danger-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-hero,
+  .account-identity-card,
+  .account-plan-card,
+  .account-security-card,
+  .account-team-card,
+  .account-notification-card,
+  .account-danger-card {
+    padding: 0.95rem;
+  }
+
+  .account-hero h1 {
+    font-size: 1.28rem;
+  }
+
+  .account-hero-actions,
+  .account-save-button,
+  .account-secondary-button,
+  .account-danger-button,
+  .account-save-state,
+  .account-section-head button {
+    width: 100%;
+  }
+
+  .account-save-state {
+    justify-content: center;
+  }
+
+  .account-hero-actions {
+    justify-content: flex-start;
+  }
+
+  .account-identity-summary,
+  .account-name-row,
+  .account-plan-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .account-avatar,
+  .account-avatar-image {
+    width: 4.2rem;
+    height: 4.2rem;
+  }
+
+  .account-form-grid,
+  .account-two-column-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-identity-summary {
+    align-items: flex-start;
+  }
+
+  .account-role-pill,
+  .account-plan-badge,
+  .account-session-pill {
+    width: fit-content;
+  }
+}
+
+@media (max-width: 980px) {
+  .account-page {
+    gap: 0.85rem;
+  }
+
+  .account-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-hero-actions {
+    justify-content: flex-start;
+  }
+
+  .account-two-column-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-identity-summary {
+    align-items: flex-start;
+  }
+
+  .account-plan-summary,
+  .account-section-head,
+  .account-toggle-row,
+  .account-session-row,
+  .account-team-row,
+  .account-danger-row {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .dashboard-root {
+    padding: 0.6rem;
+    gap: 0.6rem;
+  }
+
+  .dashboard-main {
+    padding: 0.95rem;
+  }
+
+  .account-page {
+    gap: 0.75rem;
+  }
+
+  .account-identity-card,
+  .account-plan-card,
+  .account-security-card,
+  .account-team-card,
+  .account-notification-card,
+  .account-danger-card {
+    padding: 0.85rem;
+  }
+
+  .account-toggle-row,
+  .account-session-row,
+  .account-team-row,
+  .account-danger-row {
+    gap: 0.75rem;
+  }
+
+  .account-switch {
+    width: 2.8rem;
+    height: 1.56rem;
+  }
+
+  .account-switch span {
+    width: 1.12rem;
+    height: 1.12rem;
+  }
+
+  .account-switch.is-on span {
+    transform: translate(1.12rem, -50%);
+  }
+}
+
+@media (min-width: 1320px) {
+  .account-page {
+    max-width: 1200px;
+  }
+
+  .account-two-column-grid {
+    gap: 1.1rem;
   }
 }
 
