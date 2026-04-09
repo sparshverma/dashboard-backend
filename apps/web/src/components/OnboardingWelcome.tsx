@@ -3,11 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { API_BASE, fetchWithAuth, getTenantId } from "../lib/auth";
-
-type MeResponse = {
-  fullName?: string;
-};
+import { ensureSessionProfile } from "../lib/auth";
 
 export function OnboardingWelcome() {
   const router = useRouter();
@@ -19,18 +15,10 @@ export function OnboardingWelcome() {
 
     async function loadName() {
       try {
-        const tenantId = getTenantId();
-        if (!tenantId) {
-          return;
-        }
-
-        const res = await fetchWithAuth(`${API_BASE}/auth/me`, {}, tenantId);
-        if (!res.ok) return;
-
-        const data = (await res.json()) as MeResponse;
+        const session = await ensureSessionProfile();
         if (cancelled) return;
-        if (data.fullName && data.fullName.trim().length > 0) {
-          setFullName(data.fullName.trim());
+        if (session?.fullName && session.fullName.trim().length > 0) {
+          setFullName(session.fullName.trim());
         }
       } finally {
         if (!cancelled) setLoading(false);

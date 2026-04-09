@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { API_BASE, fetchWithAuth, getTenantId } from "../lib/auth";
+import { API_BASE, ensureSessionProfile, fetchWithAuth } from "../lib/auth";
 
 type PluginScope = "sales" | "hiring" | "both";
 type StepKey =
@@ -262,7 +262,8 @@ export function OnboardingWizard() {
       setLoading(true);
       setError(null);
 
-      const tenantId = getTenantId();
+      const session = await ensureSessionProfile();
+      const tenantId = session?.tenantId;
       if (!tenantId) {
         setError("Unable to determine your tenant. Please sign in again.");
         setLoading(false);
@@ -499,7 +500,8 @@ export function OnboardingWizard() {
   async function onNext() {
     setError(null);
 
-    const tenantId = getTenantId();
+    const session = await ensureSessionProfile();
+    const tenantId = session?.tenantId;
     if (!tenantId) {
       setError("Unable to determine your tenant. Please sign in again.");
       return;

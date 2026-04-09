@@ -132,13 +132,17 @@ export class AuthController {
   }
 
   @Post("dev-login")
-  devLogin(@Body() dto: DevLoginDto) {
-    return this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
+  async devLogin(@Body() dto: DevLoginDto, @Res() res: Response) {
+    const issued = await this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
+    this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
+    return res.json(issued);
   }
 
   @Post("supabase-login")
-  supabaseLogin(@Body() dto: SupabaseLoginDto) {
-    return this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role);
+  async supabaseLogin(@Body() dto: SupabaseLoginDto, @Res() res: Response) {
+    const issued = await this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role);
+    this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
+    return res.json(issued);
   }
 
   @Post("refresh")
@@ -163,7 +167,7 @@ export class AuthController {
 
   @Get("me")
   me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
-    const token = (authorization || "").replace("Bearer ", "");
+    const token = (authorization || "").replace("Bearer ", "") || this.getCookieValue(req, "dashboard_access_token") || "";
     const payload = this.auth.validate(token, "access");
     req.tenantId = payload.tenantId;
     req.user = payload;

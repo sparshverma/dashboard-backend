@@ -13,7 +13,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
-import { clearTokens, fetchWithAuth } from "../lib/auth";
+import { clearSessionCache, fetchWithAuth } from "../lib/auth";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
@@ -187,7 +187,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       );
 
       if (responses.some(({ response }) => response.status === 401 || response.status === 403)) {
-        clearTokens();
+        clearSessionCache();
         window.location.replace("/");
         return;
       }

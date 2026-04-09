@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import { API_BASE, clearTokens, ensureAccessToken, getAccessToken, saveTokens } from "../lib/auth";
+import { API_BASE, clearSessionCache, ensureSessionProfile } from "../lib/auth";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
@@ -15,26 +15,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const [isMounted, setIsMounted] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
+  const [session, setSession] = useState<Awaited<ReturnType<typeof ensureSessionProfile>>>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
 
   useEffect(() => {
     async function bootstrapSession() {
       setIsMounted(true);
-      const storedToken = getAccessToken();
-
-      if (!storedToken) {
-        setToken(null);
-        setSessionChecked(true);
-        return;
-      }
-
-      const activeToken = await ensureAccessToken();
-      if (activeToken) {
-        setToken(activeToken);
+      const activeSession = await ensureSessionProfile();
+      if (activeSession) {
+        setSession(activeSession);
       } else {
-        clearTokens();
-        setToken(null);
+        clearSessionCache();
+        setSession(null);
       }
 
       setSessionChecked(true);
@@ -75,8 +67,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         throw new Error(details ? `Login failed (${res.status}): ${details}` : `Login failed with ${res.status}`);
       }
 
-      const data = (await res.json()) as { accessToken: string; refreshToken: string };
-      saveTokens(data.accessToken, data.refreshToken);
+      await res.json().catch(() => null);
+      clearSessionCache();
       window.location.reload();
     } catch (e) {
       if ((e as Error).name === "AbortError") {
@@ -90,7 +82,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (token) {
+  if (session) {
     return <>{children}</>;
   }
 

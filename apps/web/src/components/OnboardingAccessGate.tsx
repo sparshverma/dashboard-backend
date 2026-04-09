@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ensureAccessToken } from "../lib/auth";
+import { ensureSessionProfile } from "../lib/auth";
 
 export function OnboardingAccessGate({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -12,10 +12,10 @@ export function OnboardingAccessGate({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function checkAccess() {
-      const token = await ensureAccessToken();
+      const session = await ensureSessionProfile();
       if (cancelled) return;
 
-      if (!token) {
+      if (!session) {
         router.replace("/");
         return;
       }

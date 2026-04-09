@@ -14,7 +14,7 @@ import {
   UserSearch,
   UsersRound,
 } from "lucide-react";
-import { clearTokens, fetchWithAuth } from "../lib/auth";
+import { clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { DashboardWidgetRegistry } from "./DashboardWidgetRegistry";
 import { PluginSetup } from "./PluginSetup";
@@ -97,7 +97,7 @@ export function DashboardShell() {
         ]);
 
         if ([salesRes, forecastRes, hiringRes, recsRes].some((response) => response.status === 401 || response.status === 403)) {
-          clearTokens();
+          clearSessionCache();
           window.location.replace("/");
           return;
         }

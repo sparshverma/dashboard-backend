@@ -1,21 +1,15 @@
-import { API_BASE, fetchWithAuth } from "../../lib/auth";
+import { API_BASE, fetchWithAuth, getTenantId } from "../../lib/auth";
 
 export const DEAL_STAGES = ["Lead", "Contacted", "Proposal", "Negotiation", "Won", "Lost"] as const;
 
 export const CRM_CURRENCY_OPTIONS = ["usd", "eur", "gbp"] as const;
 
-export function getTenantId() {
-  if (typeof window === "undefined") {
-    return "";
-  }
-
-  return localStorage.getItem("tenantId") || "";
-}
-
 export function buildCrmHeaders(init?: HeadersInit) {
+  const tenantId = getTenantId();
+
   return {
     ...(init || {}),
-    "x-tenant-id": getTenantId(),
+    ...(tenantId ? { "x-tenant-id": tenantId } : {}),
   } as HeadersInit;
 }
 
@@ -24,7 +18,7 @@ export async function crmFetch(url: string, init: RequestInit = {}) {
     ? url
     : `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
 
-  return fetchWithAuth(normalizedUrl, init, getTenantId() || "demo-tenant");
+  return fetchWithAuth(normalizedUrl, init, getTenantId() || "");
 }
 
 export async function crmFetchJson<T>(url: string, init: RequestInit = {}) {

@@ -258,8 +258,7 @@ export class AuthService {
     });
 
     const redirectUrl = new URL(`${this.dashboardUrl}/auth/callback`);
-    redirectUrl.searchParams.set("accessToken", issued.accessToken);
-    redirectUrl.searchParams.set("refreshToken", issued.refreshToken);
+    redirectUrl.searchParams.set("apiBase", this.backendApiUrl);
     redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
 
     return {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { API_BASE, saveTokens } from "../../../lib/auth";
+import { API_BASE } from "../../../lib/auth";
 
 const CALLBACK_TIMEOUT_MS = 12000;
 
@@ -21,48 +21,67 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     async function completeSignIn() {
       const params = new URLSearchParams(window.location.search);
-      const accessToken = params.get("accessToken");
-      const refreshToken = params.get("refreshToken");
       const returnTo = params.get("returnTo") || "/";
-
-      if (accessToken && refreshToken) {
-        saveTokens(accessToken, refreshToken);
-        window.location.replace(returnTo);
-        return;
-      }
-
-      const supabaseAccessToken = params.get("supabaseAccessToken");
       const apiBaseOverride = params.get("apiBase");
       const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
-      const tenantId = params.get("tenantId") || "app";
-      const role = (params.get("role") || "admin") as "owner" | "admin" | "member";
 
-      if (!supabaseAccessToken) {
-        window.location.replace("/");
-        return;
+      if (window.name) {
+        try {
+          const payload = JSON.parse(window.name) as {
+            supabaseAccessToken?: string;
+            tenantId?: string;
+            role?: "owner" | "admin" | "member";
+            returnTo?: string;
+            apiBase?: string;
+          };
+
+          if (payload.supabaseAccessToken) {
+            const response = await fetchWithTimeout(
+              `${normalizeApiBase(payload.apiBase || authApiBase)}/auth/supabase-login`,
+              {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  accessToken: payload.supabaseAccessToken,
+                  tenantId: payload.tenantId || "app",
+                  role: payload.role || "admin",
+                }),
+              },
+              CALLBACK_TIMEOUT_MS,
+            );
+
+            if (!response.ok) {
+              throw new Error(`Supabase bridge failed with ${response.status}`);
+            }
+
+            await response.json().catch(() => null);
+            window.name = "";
+            window.location.replace(payload.returnTo || returnTo);
+            return;
+          }
+        } catch {
+          window.name = "";
+        }
       }
 
       try {
         const response = await fetchWithTimeout(
-          `${authApiBase}/auth/supabase-login`,
+          `${authApiBase}/auth/refresh`,
           {
             method: "POST",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              accessToken: supabaseAccessToken,
-              tenantId,
-              role,
-            }),
+            body: JSON.stringify({}),
           },
           CALLBACK_TIMEOUT_MS,
         );
 
         if (!response.ok) {
-          throw new Error(`Supabase bridge failed with ${response.status}`);
+          throw new Error(`Refresh failed with ${response.status}`);
         }
 
-        const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
-        saveTokens(tokens.accessToken, tokens.refreshToken);
+        await response.json().catch(() => null);
         window.location.replace(returnTo);
       } catch {
         window.location.replace("/");
