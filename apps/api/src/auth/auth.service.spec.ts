@@ -1,4 +1,5 @@
 import { UnauthorizedException } from "@nestjs/common";
+import axios from "axios";
 import { AuthService } from "./auth.service";
 
 describe("AuthService", () => {
@@ -29,6 +30,47 @@ describe("AuthService", () => {
   it("rejects wrong token type", async () => {
     const login = await service.devLogin("member@example.com", "Member", "tenant-c", "member");
     expect(() => service.validate(login.refreshToken, "access")).toThrow(UnauthorizedException);
+  });
+
+  it("bridges a Supabase token even when Supabase env vars are missing", async () => {
+    const prevSupabaseUrl = process.env.SUPABASE_URL;
+    const prevSupabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    const prevNextPublicSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevNextPublicSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_ANON_KEY;
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
+      data: {
+        email: "qa@example.com",
+        user_metadata: { full_name: "QA Test" },
+      },
+    } as never);
+
+    try {
+      const isolatedService = new AuthService(auditMock as never);
+      const result = await isolatedService.loginWithSupabaseToken("supabase-access-token", "tenant-supabase", "admin");
+
+      expect(result.accessToken).toBeTruthy();
+      expect(result.refreshToken).toBeTruthy();
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: "tenant-supabase",
+          actorEmail: "qa@example.com",
+          action: "auth.supabase.bridge",
+          outcome: "success",
+        }),
+      );
+    } finally {
+      axiosSpy.mockRestore();
+      process.env.SUPABASE_URL = prevSupabaseUrl;
+      process.env.SUPABASE_ANON_KEY = prevSupabaseAnonKey;
+      process.env.NEXT_PUBLIC_SUPABASE_URL = prevNextPublicSupabaseUrl;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevNextPublicSupabaseAnonKey;
+    }
   });
 
   it("builds Microsoft OAuth start url when configured", () => {
