@@ -13,11 +13,10 @@ import {
   Tooltip,
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
-import { clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 
 type SalesAnalytics = {

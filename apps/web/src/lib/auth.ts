@@ -13,7 +13,20 @@ function normalizeApiBase(rawBase: string): string {
   return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
 }
 
-export const API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000");
+function resolveBrowserApiBase(): string {
+  if (typeof window !== "undefined") {
+    const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    const isFileProtocol = window.location.protocol === "file:";
+
+    if (!isLocalHost && !isFileProtocol) {
+      return normalizeApiBase("/api");
+    }
+  }
+
+  return normalizeApiBase(process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000");
+}
+
+export const API_BASE = resolveBrowserApiBase();
 
 let cachedSessionProfile: SessionProfile | null = null;
 let sessionProfilePromise: Promise<SessionProfile | null> | null = null;

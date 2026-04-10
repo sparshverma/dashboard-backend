@@ -56,7 +56,7 @@ export class AuthService {
   private oauthClient() {
     const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
     const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
-    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/google/callback`;
+    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.dashboardUrl}/api/auth/oauth/google/callback`;
 
     if (!clientId || !clientSecret) {
       throw new UnauthorizedException("Google OAuth is not configured");
@@ -100,7 +100,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_GOOGLE_CLIENT_ID,
         clientSecret: process.env.OAUTH_GOOGLE_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/google/callback`,
+        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.dashboardUrl}/api/auth/oauth/google/callback`,
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
         tokenUrl: "https://oauth2.googleapis.com/token",
         userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",

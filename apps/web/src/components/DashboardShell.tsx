@@ -19,8 +19,7 @@ import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { DashboardWidgetRegistry } from "./DashboardWidgetRegistry";
 import { PluginSetup } from "./PluginSetup";
 import { OrganizationManager } from "./OrganizationManager";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000";
+import { API_BASE } from "../lib/auth";
 const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const BILLING_ROUTE = "/billing" as const;
 
