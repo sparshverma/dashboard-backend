@@ -29,6 +29,11 @@ type OAuthCallbackResult = {
   tokenType: "Bearer";
 };
 
+type SupabaseBridgeConfig = {
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+};
+
 const DEFAULT_SUPABASE_URL = "https://mwoixpkmqfqintiecsui.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13b2l4cGttcWZxaW50aWVjc3VpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5Mjk4NDEsImV4cCI6MjA4OTUwNTg0MX0.SXYefSORzFwFRf2_Qi1MU39Uxi_jlgdeVBH1Ht9b_4";
 
@@ -270,16 +275,19 @@ export class AuthService {
     };
   }
 
-  private async getSupabaseUser(accessToken: string): Promise<OAuthUserProfile> {
-    if (!this.supabaseUrl || !this.supabaseKey) {
+  private async getSupabaseUser(accessToken: string, bridgeConfig?: SupabaseBridgeConfig): Promise<OAuthUserProfile> {
+    const supabaseUrl = bridgeConfig?.supabaseUrl?.trim() || this.supabaseUrl;
+    const supabaseKey = bridgeConfig?.supabaseAnonKey?.trim() || this.supabaseKey;
+
+    if (!supabaseUrl || !supabaseKey) {
       throw new UnauthorizedException("Supabase bridge is not configured");
     }
 
-    const cleanBase = this.supabaseUrl.replace(/\/+$/, "");
+    const cleanBase = supabaseUrl.replace(/\/+$/, "");
     const response = await axios.get(`${cleanBase}/auth/v1/user`, {
       headers: {
         authorization: `Bearer ${accessToken}`,
-        apikey: this.supabaseKey,
+        apikey: supabaseKey,
       },
     });
 
@@ -346,8 +354,8 @@ export class AuthService {
     return this.issueOAuthLogin("google", code, state);
   }
 
-  async loginWithSupabaseToken(accessToken: string, tenantId: string, role: UserRole) {
-    const profile = await this.getSupabaseUser(accessToken);
+  async loginWithSupabaseToken(accessToken: string, tenantId: string, role: UserRole, bridgeConfig?: SupabaseBridgeConfig) {
+    const profile = await this.getSupabaseUser(accessToken, bridgeConfig);
     const issued = this.issueTokens(profile.email, profile.fullName, tenantId, role);
 
     await this.audit.log({
@@ -359,7 +367,11 @@ export class AuthService {
       details: "Supabase token bridged to dashboard session",
     });
 
-    return issued;
+    return {
+      ...issued,
+      email: profile.email,
+      fullName: profile.fullName,
+    };
   }
 
   async devLogin(email: string, fullName: string, tenantId: string, role: UserRole) {

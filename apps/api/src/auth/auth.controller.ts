@@ -34,6 +34,14 @@ class SupabaseLoginDto {
 
   @IsIn(["owner", "admin", "member"])
   role!: "owner" | "admin" | "member";
+
+  @IsOptional()
+  @IsString()
+  supabaseUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  supabaseAnonKey?: string;
 }
 
 @Controller("auth")
@@ -41,26 +49,112 @@ class SupabaseLoginDto {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  private serializeCookie(
+    name: string,
+    value: string,
+    options: {
+      maxAgeSeconds?: number;
+      sameSite: "lax" | "none";
+      secure: boolean;
+      domain?: string;
+      path?: string;
+      httpOnly?: boolean;
+      expires?: Date;
+    },
+  ) {
+    const parts = [`${name}=${encodeURIComponent(value)}`];
+
+    if (typeof options.maxAgeSeconds === "number") {
+      parts.push(`Max-Age=${Math.max(0, Math.floor(options.maxAgeSeconds))}`);
+    }
+
+    if (options.expires) {
+      parts.push(`Expires=${options.expires.toUTCString()}`);
+    }
+
+    parts.push(`Path=${options.path || "/"}`);
+
+    if (options.domain) {
+      parts.push(`Domain=${options.domain}`);
+    }
+
+    if (options.httpOnly !== false) {
+      parts.push("HttpOnly");
+    }
+
+    if (options.secure) {
+      parts.push("Secure");
+    }
+
+    parts.push(`SameSite=${options.sameSite === "none" ? "None" : "Lax"}`);
+
+    return parts.join("; ");
+  }
+
+  private setHeaderCookies(res: Response, cookies: string[]) {
+    const existing = res.getHeader("Set-Cookie");
+    const nextCookies = Array.isArray(existing)
+      ? [...existing.map((value) => String(value)), ...cookies]
+      : existing
+        ? [String(existing), ...cookies]
+        : cookies;
+
+    res.setHeader("Set-Cookie", nextCookies);
+  }
+
   private setSessionCookies(res: Response, accessToken: string, refreshToken: string) {
     const isProd = process.env.NODE_ENV === "production";
     const sameSite = isProd ? "none" : "lax";
     const cookieDomain = isProd ? ".zitboard.dev" : undefined;
-    res.cookie("dashboard_access_token", accessToken, {
-      httpOnly: true,
-      sameSite,
-      secure: isProd,
-      domain: cookieDomain,
-      path: "/",
-      maxAge: 15 * 60 * 1000,
-    });
-    res.cookie("dashboard_refresh_token", refreshToken, {
-      httpOnly: true,
-      sameSite,
-      secure: isProd,
-      domain: cookieDomain,
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    this.setHeaderCookies(res, [
+      this.serializeCookie("dashboard_access_token", accessToken, {
+        httpOnly: true,
+        sameSite,
+        secure: isProd,
+        domain: cookieDomain,
+        path: "/",
+        maxAgeSeconds: 15 * 60,
+      }),
+      this.serializeCookie("dashboard_refresh_token", refreshToken, {
+        httpOnly: true,
+        sameSite,
+        secure: isProd,
+        domain: cookieDomain,
+        path: "/",
+        maxAgeSeconds: 7 * 24 * 60 * 60,
+      }),
+    ]);
+
+    res.setHeader("Cache-Control", "no-store");
+  }
+
+  private clearSessionCookies(res: Response) {
+    const isProd = process.env.NODE_ENV === "production";
+    const sameSite = isProd ? "none" : "lax";
+    const cookieDomain = isProd ? ".zitboard.dev" : undefined;
+
+    this.setHeaderCookies(res, [
+      this.serializeCookie("dashboard_access_token", "", {
+        httpOnly: true,
+        sameSite,
+        secure: isProd,
+        domain: cookieDomain,
+        path: "/",
+        maxAgeSeconds: 0,
+        expires: new Date(0),
+      }),
+      this.serializeCookie("dashboard_refresh_token", "", {
+        httpOnly: true,
+        sameSite,
+        secure: isProd,
+        domain: cookieDomain,
+        path: "/",
+        maxAgeSeconds: 0,
+        expires: new Date(0),
+      }),
+    ]);
+
+    res.setHeader("Cache-Control", "no-store");
   }
 
   private getCookieValue(req: Request, key: string) {
@@ -146,15 +240,18 @@ export class AuthController {
   async devLogin(@Body() dto: DevLoginDto, @Res() res: Response) {
     const issued = await this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
-    return res.json(issued);
+    return res.status(201).json(issued);
   }
 
   @Post("supabase-login")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async supabaseLogin(@Body() dto: SupabaseLoginDto, @Res() res: Response) {
-    const issued = await this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role);
+    const issued = await this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role, {
+      supabaseUrl: dto.supabaseUrl,
+      supabaseAnonKey: dto.supabaseAnonKey,
+    });
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
-    return res.json(issued);
+    return res.status(201).json(issued);
   }
 
   @Post("refresh")
@@ -167,18 +264,14 @@ export class AuthController {
 
     const refreshed = await this.auth.refresh(refreshToken);
     this.setSessionCookies(res, refreshed.accessToken, refreshed.refreshToken);
-    return res.json(refreshed);
+    return res.status(200).json(refreshed);
   }
 
   @Post("logout")
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   logout(@Res() res: Response) {
-    const isProd = process.env.NODE_ENV === "production";
-    const sameSite = isProd ? "none" : "lax";
-    const cookieDomain = isProd ? ".zitboard.dev" : undefined;
-    res.clearCookie("dashboard_access_token", { httpOnly: true, sameSite, secure: isProd, domain: cookieDomain, path: "/" });
-    res.clearCookie("dashboard_refresh_token", { httpOnly: true, sameSite, secure: isProd, domain: cookieDomain, path: "/" });
-    return res.json({ ok: true });
+    this.clearSessionCookies(res);
+    return res.status(200).json({ ok: true });
   }
 
   @Get("me")

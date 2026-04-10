@@ -73,6 +73,36 @@ describe("AuthService", () => {
     }
   });
 
+  it("bridges a Supabase token with caller-supplied bridge config", async () => {
+    const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
+      data: {
+        email: "bridge@example.com",
+        user_metadata: { full_name: "Bridge User" },
+      },
+    } as never);
+
+    try {
+      const result = await service.loginWithSupabaseToken("supabase-access-token", "tenant-bridge", "admin", {
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "public-anon-key",
+      });
+
+      expect(axiosSpy).toHaveBeenCalledWith(
+        "https://example.supabase.co/auth/v1/user",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            authorization: "Bearer supabase-access-token",
+            apikey: "public-anon-key",
+          }),
+        }),
+      );
+      expect(result.email).toBe("bridge@example.com");
+      expect(result.fullName).toBe("Bridge User");
+    } finally {
+      axiosSpy.mockRestore();
+    }
+  });
+
   it("builds Microsoft OAuth start url when configured", () => {
     const prevClientId = process.env.OAUTH_MICROSOFT_CLIENT_ID;
     const prevClientSecret = process.env.OAUTH_MICROSOFT_CLIENT_SECRET;

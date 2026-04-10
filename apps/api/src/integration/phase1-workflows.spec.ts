@@ -137,6 +137,25 @@ describe("Phase 1 workflows (integration)", () => {
     expect(me.body.role).toBe("owner");
   });
 
+  it("sets session cookies on dev-login", async () => {
+    const res = await request(app.getHttpServer())
+      .post("/auth/dev-login")
+      .send({
+        email: "cookie-test@example.com",
+        fullName: "Cookie Tester",
+        tenantId: "tenant-cookie",
+        role: "admin",
+      })
+      .expect(201);
+
+    expect(res.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("dashboard_access_token="),
+        expect.stringContaining("dashboard_refresh_token="),
+      ]),
+    );
+  });
+
   it("blocks cross-tenant task modification attempts (tenant isolation negative test)", async () => {
     const tokenA = await login("tenant-a", "admin");
     const tokenB = await login("tenant-b", "admin");
