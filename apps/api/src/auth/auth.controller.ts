@@ -41,16 +41,17 @@ export class AuthController {
 
   private setSessionCookies(res: Response, accessToken: string, refreshToken: string) {
     const isProd = process.env.NODE_ENV === "production";
+    const sameSite = isProd ? "none" : "lax";
     res.cookie("dashboard_access_token", accessToken, {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite,
       secure: isProd,
       path: "/",
       maxAge: 15 * 60 * 1000,
     });
     res.cookie("dashboard_refresh_token", refreshToken, {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite,
       secure: isProd,
       path: "/",
       maxAge: 7 * 24 * 60 * 60 * 1000,
@@ -160,8 +161,9 @@ export class AuthController {
   @Post("logout")
   logout(@Res() res: Response) {
     const isProd = process.env.NODE_ENV === "production";
-    res.clearCookie("dashboard_access_token", { httpOnly: true, sameSite: "lax", secure: isProd, path: "/" });
-    res.clearCookie("dashboard_refresh_token", { httpOnly: true, sameSite: "lax", secure: isProd, path: "/" });
+    const sameSite = isProd ? "none" : "lax";
+    res.clearCookie("dashboard_access_token", { httpOnly: true, sameSite, secure: isProd, path: "/" });
+    res.clearCookie("dashboard_refresh_token", { httpOnly: true, sameSite, secure: isProd, path: "/" });
     return res.json({ ok: true });
   }
 
