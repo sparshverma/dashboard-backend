@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { IsEmail, IsIn, IsOptional, IsString } from "class-validator";
 import { AuthService } from "./auth.service";
 import { TenantRequest } from "../common/tenant-context";
@@ -36,6 +37,7 @@ class SupabaseLoginDto {
 }
 
 @Controller("auth")
+@Throttle({ default: { limit: 60, ttl: 60_000 } })
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
@@ -80,6 +82,7 @@ export class AuthController {
   }
 
   @Get("oauth/:provider/start")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   oauthStartByProvider(
     @Param("provider") provider: string,
     @Query("tenantId") tenantId = "demo-tenant",
@@ -95,6 +98,7 @@ export class AuthController {
   }
 
   @Get("oauth/:provider/callback")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async oauthCallbackByProvider(
     @Param("provider") provider: string,
     @Query("code") code: string | undefined,
@@ -111,6 +115,7 @@ export class AuthController {
   }
 
   @Get("oauth/google/start")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   oauthStart(
     @Query("tenantId") tenantId = "demo-tenant",
     @Query("role") role: "owner" | "admin" | "member" = "admin",
@@ -125,6 +130,7 @@ export class AuthController {
   }
 
   @Get("oauth/google/callback")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async oauthCallback(@Query("code") code: string | undefined, @Query("state") state: string | undefined, @Res() res: Response) {
     if (!code || !state) {
       throw new UnauthorizedException("Missing OAuth callback parameters");
@@ -136,6 +142,7 @@ export class AuthController {
   }
 
   @Post("dev-login")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async devLogin(@Body() dto: DevLoginDto, @Res() res: Response) {
     const issued = await this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
@@ -143,6 +150,7 @@ export class AuthController {
   }
 
   @Post("supabase-login")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async supabaseLogin(@Body() dto: SupabaseLoginDto, @Res() res: Response) {
     const issued = await this.auth.loginWithSupabaseToken(dto.accessToken, dto.tenantId, dto.role);
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
@@ -150,6 +158,7 @@ export class AuthController {
   }
 
   @Post("refresh")
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async refresh(@Req() req: Request, @Res() res: Response, @Body() dto: RefreshDto) {
     const refreshToken = dto.refreshToken || this.getCookieValue(req, "dashboard_refresh_token");
     if (!refreshToken) {
@@ -162,6 +171,7 @@ export class AuthController {
   }
 
   @Post("logout")
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   logout(@Res() res: Response) {
     const isProd = process.env.NODE_ENV === "production";
     const sameSite = isProd ? "none" : "lax";

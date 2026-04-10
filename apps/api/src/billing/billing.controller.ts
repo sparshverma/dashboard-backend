@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { SkipThrottle } from "@nestjs/throttler";
 import { IsEmail, IsString } from "class-validator";
 import { TenantRequest } from "../common/tenant-context";
 import { BillingService } from "./billing.service";
@@ -92,6 +93,7 @@ export class BillingController {
 
   @Post("webhook")
   @HttpCode(200)
+  @SkipThrottle()
   webhook(
     @Req() req: TenantRequest,
     @Headers("stripe-signature") signature: string,
