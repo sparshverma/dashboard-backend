@@ -1,15 +1,18 @@
 import type { Response } from "express";
 import { AuthController } from "./auth.controller";
+import type { AuthService } from "./auth.service";
 
 describe("AuthController", () => {
+  type AuthServiceMock = Pick<AuthService, "devLogin" | "loginWithSupabaseToken" | "refresh" | "validate">;
+
   const authMock = {
     devLogin: jest.fn(),
     loginWithSupabaseToken: jest.fn(),
     refresh: jest.fn(),
     validate: jest.fn(),
-  } as never;
+  } as unknown as jest.Mocked<AuthServiceMock>;
 
-  const controller = new AuthController(authMock);
+  const controller = new AuthController(authMock as unknown as AuthService);
 
   function createResponseMock() {
     const headers = new Map<string, string | string[]>();
