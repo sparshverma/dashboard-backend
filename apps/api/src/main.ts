@@ -36,6 +36,7 @@ async function bootstrap() {
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "x-tenant-id", "x-role"],
+    exposedHeaders: ["Set-Cookie"],
   });
 
   app.useGlobalPipes(

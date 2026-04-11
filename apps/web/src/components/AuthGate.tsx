@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { API_BASE, clearSessionCache, ensureSessionProfile } from "../lib/auth";
 
-const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
+const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "app";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -82,6 +82,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  const isProduction = process.env.NODE_ENV === "production"
+    && process.env.NEXT_PUBLIC_ALLOW_DEV_LOGIN !== "true";
+
   if (session) {
     return <>{children}</>;
   }
@@ -120,30 +123,34 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </a>
         </div>
 
-        <div className="auth-divider">Developer Access</div>
-        <label>
-          Tenant ID
-          <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} />
-        </label>
-        <label>
-          Email
-          <input value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Full name
-          <input value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        </label>
-        <label>
-          Role
-          <select value={role} onChange={(e) => setRole(e.target.value as "owner" | "admin" | "member")}>
-            <option value="owner">owner</option>
-            <option value="admin">admin</option>
-            <option value="member">member</option>
-          </select>
-        </label>
+        {!isProduction && (
+          <>
+            <div className="auth-divider">Developer Access</div>
+            <label>
+              Tenant ID
+              <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} />
+            </label>
+            <label>
+              Email
+              <input value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label>
+              Full name
+              <input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            </label>
+            <label>
+              Role
+              <select value={role} onChange={(e) => setRole(e.target.value as "owner" | "admin" | "member")}>
+                <option value="owner">owner</option>
+                <option value="admin">admin</option>
+                <option value="member">member</option>
+              </select>
+            </label>
 
-        <button disabled={busy} onClick={devLogin}>{busy ? "Signing in..." : "Dev login"}</button>
-        {error ? <p className="auth-error">{error}</p> : null}
+            <button disabled={busy} onClick={devLogin}>{busy ? "Signing in..." : "Dev login"}</button>
+            {error ? <p className="auth-error">{error}</p> : null}
+          </>
+        )}
       </section>
     </main>
   );

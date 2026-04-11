@@ -35,7 +35,7 @@ type SupabaseBridgeConfig = {
 };
 
 const DEFAULT_SUPABASE_URL = "https://mwoixpkmqfqintiecsui.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13b2l4cGttcWZxaW50aWVjc3VpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5Mjk4NDEsImV4cCI6MjA4OTUwNTg0MX0.SXYefSORzFwFRf2_Qi1MU39Uxi_jlgdeVBH1Ht9b_4";
+const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13b2l4cGttcWZxaW50aWVjc3VpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5Mjk4NDEsImV4cCI6MjA4OTUwNTg0MX0.SXYefSORzFwFR1f2_Qi1MU39Uxi_jlgdeVBH1Ht9b_4";
 
 @Injectable()
 export class AuthService {
@@ -280,6 +280,13 @@ export class AuthService {
     const supabaseKey = bridgeConfig?.supabaseAnonKey?.trim() || this.supabaseKey;
 
     if (!supabaseUrl || !supabaseKey) {
+      console.error("[AuthService] Supabase bridge not configured:", {
+        hasUrl: !!supabaseUrl,
+        hasKey: !!supabaseKey,
+        envUrl: !!process.env.SUPABASE_URL,
+        envKey: !!process.env.SUPABASE_KEY,
+        envAnonKey: !!process.env.SUPABASE_ANON_KEY,
+      });
       throw new UnauthorizedException("Supabase bridge is not configured");
     }
 
