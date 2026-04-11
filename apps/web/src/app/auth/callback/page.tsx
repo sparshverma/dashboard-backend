@@ -48,14 +48,11 @@ export default function AuthCallbackPage() {
             tenantId?: string;
             role?: "owner" | "admin" | "member";
             returnTo?: string;
-            apiBase?: string;
-            supabaseUrl?: string;
-            supabaseAnonKey?: string;
           };
 
           if (payload.supabaseAccessToken) {
             const response = await fetchWithTimeout(
-              `${normalizeApiBase(payload.apiBase || authApiBase)}/auth/supabase-login`,
+              `${authApiBase}/auth/supabase-login`,
               {
                 method: "POST",
                 credentials: "include",
@@ -64,8 +61,6 @@ export default function AuthCallbackPage() {
                   accessToken: payload.supabaseAccessToken,
                   tenantId: payload.tenantId || "app",
                   role: payload.role || "admin",
-                  supabaseUrl: payload.supabaseUrl,
-                  supabaseAnonKey: payload.supabaseAnonKey,
                 }),
               },
               CALLBACK_TIMEOUT_MS,
