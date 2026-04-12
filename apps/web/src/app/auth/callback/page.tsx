@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { API_BASE } from "../../../lib/auth";
+import { useEffect, useState } from "react";
+import { API_BASE, ensureSessionProfile, rememberIssuedSession } from "../../../lib/auth";
 
 const CALLBACK_TIMEOUT_MS = 12000;
 const SIGNUP_TENANT_MAP_STORAGE_KEY = "zitboard_signup_tenant_map";
@@ -34,6 +34,8 @@ function rememberTenantForEmail(email: string, tenantId: string) {
 }
 
 export default function AuthCallbackPage() {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   useEffect(() => {
     async function completeSignIn() {
       const params = new URLSearchParams(window.location.search);
@@ -41,8 +43,8 @@ export default function AuthCallbackPage() {
       const apiBaseOverride = params.get("apiBase");
       const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
 
-      if (window.name) {
-        try {
+      try {
+        if (window.name) {
           const payload = JSON.parse(window.name) as {
             supabaseAccessToken?: string;
             tenantId?: string;
@@ -70,20 +72,40 @@ export default function AuthCallbackPage() {
               throw new Error(`Supabase bridge failed with ${response.status}`);
             }
 
-            const responseBody = (await response.json().catch(() => null)) as { email?: string } | null;
+            const responseBody = (await response.json().catch(() => null)) as {
+              accessToken?: string;
+              refreshToken?: string;
+              tokenType?: string;
+              email?: string;
+              fullName?: string;
+              tenantId?: string;
+              role?: string;
+            } | null;
+
+            rememberIssuedSession(responseBody);
+
             if (responseBody?.email && payload.tenantId) {
               rememberTenantForEmail(responseBody.email, payload.tenantId);
             }
-            window.name = "";
-            window.location.replace(payload.returnTo || returnTo);
-            return;
-          }
-        } catch {
-          window.name = "";
-        }
-      }
 
-      try {
+            window.name = "";
+
+            const verifiedSession = await ensureSessionProfile(true);
+            if (verifiedSession) {
+              window.location.replace(payload.returnTo || returnTo);
+              return;
+            }
+
+            throw new Error("Session verification failed after Supabase bridge login");
+          }
+        }
+
+        const verifiedSession = await ensureSessionProfile(true);
+        if (verifiedSession) {
+          window.location.replace(returnTo);
+          return;
+        }
+
         const response = await fetchWithTimeout(
           `${authApiBase}/auth/refresh`,
           {
@@ -99,15 +121,38 @@ export default function AuthCallbackPage() {
           throw new Error(`Refresh failed with ${response.status}`);
         }
 
-        await response.json().catch(() => null);
-        window.location.replace(returnTo);
-      } catch {
-        window.location.replace("/");
+        const refreshedTokens = (await response.json().catch(() => null)) as {
+          accessToken?: string;
+          refreshToken?: string;
+          tokenType?: string;
+        } | null;
+        rememberIssuedSession(refreshedTokens);
+
+        const refreshedSession = await ensureSessionProfile(true);
+        if (refreshedSession) {
+          window.location.replace(returnTo);
+          return;
+        }
+
+        throw new Error("Session verification failed after refresh");
+      } catch (error) {
+        window.name = "";
+        setErrorMessage(error instanceof Error ? error.message : "Sign-in could not be completed.");
       }
     }
 
     void completeSignIn();
   }, []);
+
+  if (errorMessage) {
+    return (
+      <section className="card auth-callback-error" aria-live="assertive">
+        <h1>We could not finish signing you in</h1>
+        <p>{errorMessage}</p>
+        <p>Please try signing in again. If this keeps happening, contact support with the time of failure.</p>
+      </section>
+    );
+  }
 
   return <p className="auth-callback-status">Completing sign-in...</p>;
 }

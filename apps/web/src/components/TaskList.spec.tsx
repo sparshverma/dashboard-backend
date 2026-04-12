@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskList } from "./TaskList";
 
 vi.mock("../lib/auth", () => ({
+  API_BASE: "/api",
   fetchWithAuth: vi.fn(),
 }));
 

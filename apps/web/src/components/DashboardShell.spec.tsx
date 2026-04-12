@@ -26,6 +26,8 @@ vi.mock("react-chartjs-2", () => ({
 }));
 
 vi.mock("../lib/auth", () => ({
+  API_BASE: "/api",
+  clearSessionCache: vi.fn(),
   fetchWithAuth: vi.fn(),
 }));
 

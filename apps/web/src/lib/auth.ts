@@ -8,6 +8,18 @@ export type SessionProfile = {
   sub?: string;
 };
 
+export type IssuedSession = {
+  accessToken?: string;
+  refreshToken?: string;
+  tokenType?: string;
+  email?: string;
+  fullName?: string;
+  tenantId?: string;
+  role?: string;
+};
+
+const SESSION_STORAGE_KEY = "dashboard_issued_session";
+
 function normalizeApiBase(rawBase: string): string {
   const trimmed = rawBase.replace(/\/+$/, "");
   return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
@@ -31,23 +43,90 @@ export const API_BASE = resolveBrowserApiBase();
 let cachedSessionProfile: SessionProfile | null = null;
 let sessionProfilePromise: Promise<SessionProfile | null> | null = null;
 
+function canUseSessionStorage() {
+  return typeof window !== "undefined" && typeof window.sessionStorage !== "undefined";
+}
+
+function readIssuedSession(): IssuedSession | null {
+  if (!canUseSessionStorage()) {
+    return null;
+  }
+
+  try {
+    const rawValue = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!rawValue) {
+      return null;
+    }
+
+    return JSON.parse(rawValue) as IssuedSession;
+  } catch {
+    return null;
+  }
+}
+
+function buildAuthHeaders(headers?: HeadersInit) {
+  const nextHeaders = new Headers(headers);
+  const issuedSession = readIssuedSession();
+
+  if (issuedSession?.accessToken && !nextHeaders.has("Authorization")) {
+    nextHeaders.set("Authorization", `Bearer ${issuedSession.accessToken}`);
+  }
+
+  return nextHeaders;
+}
+
+function buildTenantAwareHeaders(defaultTenant: string, headers?: HeadersInit) {
+  const nextHeaders = buildAuthHeaders(headers);
+  if (defaultTenant && !nextHeaders.has("x-tenant-id")) {
+    nextHeaders.set("x-tenant-id", defaultTenant);
+  }
+  return nextHeaders;
+}
+
 function setCachedSessionProfile(profile: SessionProfile | null) {
   cachedSessionProfile = profile;
   return profile;
 }
 
+export function rememberIssuedSession(session: IssuedSession | null | undefined) {
+  if (!canUseSessionStorage()) {
+    return;
+  }
+
+  if (!session?.accessToken && !session?.refreshToken) {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    return;
+  }
+
+  window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+}
+
 export function clearSessionCache() {
   cachedSessionProfile = null;
   sessionProfilePromise = null;
+  if (canUseSessionStorage()) {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  }
 }
 
 async function refreshSessionCookies(): Promise<boolean> {
+  const issuedSession = readIssuedSession();
   const response = await fetch(`${API_BASE}/auth/refresh`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
+    headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(issuedSession?.refreshToken ? { refreshToken: issuedSession.refreshToken } : {}),
   });
+
+  if (response.ok) {
+    const refreshedSession = (await response.json().catch(() => null)) as IssuedSession | null;
+    if (refreshedSession?.accessToken || refreshedSession?.refreshToken) {
+      rememberIssuedSession({
+        ...issuedSession,
+        ...refreshedSession,
+      });
+    }
+  }
 
   return response.ok;
 }
@@ -55,6 +134,7 @@ async function refreshSessionCookies(): Promise<boolean> {
 async function fetchSessionProfile(): Promise<SessionProfile | null> {
   const response = await fetch(`${API_BASE}/auth/me`, {
     credentials: "include",
+    headers: buildAuthHeaders(),
   });
 
   if (response.ok) {
@@ -67,6 +147,7 @@ async function fetchSessionProfile(): Promise<SessionProfile | null> {
     if (refreshed) {
       const refreshedResponse = await fetch(`${API_BASE}/auth/me`, {
         credentials: "include",
+        headers: buildAuthHeaders(),
       });
 
       if (refreshedResponse.ok) {
@@ -101,15 +182,21 @@ export function getTenantId(): string | null {
 }
 
 export function authHeaders(defaultTenant: string) {
-  return {
+  const headers: Record<string, string> = {
     "x-tenant-id": defaultTenant,
   };
+  const issuedSession = readIssuedSession();
+  if (issuedSession?.accessToken) {
+    headers.Authorization = `Bearer ${issuedSession.accessToken}`;
+  }
+  return headers;
 }
 
 export async function fetchWithAuth(input: string, init: RequestInit, defaultTenant: string): Promise<Response> {
   const firstRes = await fetch(input, {
     ...init,
     credentials: "include",
+    headers: buildTenantAwareHeaders(defaultTenant, init.headers),
   });
 
   if (firstRes.status !== 401 && firstRes.status !== 403) {
@@ -125,5 +212,6 @@ export async function fetchWithAuth(input: string, init: RequestInit, defaultTen
   return fetch(input, {
     ...init,
     credentials: "include",
+    headers: buildTenantAwareHeaders(defaultTenant, init.headers),
   });
 }
