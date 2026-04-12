@@ -151,9 +151,59 @@ describe("Phase 1 workflows (integration)", () => {
     expect(res.headers["set-cookie"]).toEqual(
       expect.arrayContaining([
         expect.stringContaining("dashboard_access_token="),
+        expect.stringContaining("access_token="),
+        expect.stringContaining("dashboard_refresh_token="),
+        expect.stringContaining("refresh_token="),
+      ]),
+    );
+  });
+
+  it("accepts cookie-backed auth for /auth/me after login and refresh", async () => {
+    const loginRes = await request(app.getHttpServer())
+      .post("/auth/dev-login")
+      .send({
+        email: "cookie-roundtrip@example.com",
+        fullName: "Cookie Roundtrip",
+        tenantId: "tenant-cookie-roundtrip",
+        role: "admin",
+      })
+      .expect(201);
+
+    const initialCookies = loginRes.headers["set-cookie"];
+    expect(initialCookies).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("dashboard_access_token="),
         expect.stringContaining("dashboard_refresh_token="),
       ]),
     );
+
+    const meBeforeRefresh = await request(app.getHttpServer())
+      .get("/auth/me")
+      .set("Cookie", initialCookies)
+      .expect(200);
+
+    expect(meBeforeRefresh.body.tenantId).toBe("tenant-cookie-roundtrip");
+
+    const refreshRes = await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("Cookie", initialCookies)
+      .send({})
+      .expect(200);
+
+    const refreshedCookies = refreshRes.headers["set-cookie"];
+    expect(refreshedCookies).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("dashboard_access_token="),
+        expect.stringContaining("dashboard_refresh_token="),
+      ]),
+    );
+
+    const meAfterRefresh = await request(app.getHttpServer())
+      .get("/auth/me")
+      .set("Cookie", refreshedCookies)
+      .expect(200);
+
+    expect(meAfterRefresh.body.tenantId).toBe("tenant-cookie-roundtrip");
   });
 
   it("blocks cross-tenant task modification attempts (tenant isolation negative test)", async () => {

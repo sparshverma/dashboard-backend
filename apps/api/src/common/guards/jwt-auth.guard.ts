@@ -2,33 +2,15 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Unauthor
 import * as jwt from "jsonwebtoken";
 import type { AuthUser } from "../tenant-context";
 import { TenantRequest } from "../tenant-context";
+import { resolveAccessToken } from "../../auth/auth-session";
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
 
-  private getCookieValue(req: TenantRequest, key: string) {
-    const cookieHeader = req.headers.cookie;
-    if (!cookieHeader) {
-      return undefined;
-    }
-
-    const pair = cookieHeader
-      .split(";")
-      .map((item) => item.trim())
-      .find((item) => item.startsWith(`${key}=`));
-
-    if (!pair) {
-      return undefined;
-    }
-
-    return decodeURIComponent(pair.slice(key.length + 1));
-  }
-
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<TenantRequest>();
-    const authorization = req.header("authorization") || "";
-    const token = (authorization.replace("Bearer ", "").trim() || this.getCookieValue(req, "dashboard_access_token") || "").trim();
+    const token = resolveAccessToken(req);
 
     if (!token) {
       throw new UnauthorizedException("Missing bearer token or auth cookie");

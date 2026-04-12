@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import { AuthController } from "./auth.controller";
 import type { AuthService } from "./auth.service";
+import type { TenantRequest } from "../common/tenant-context";
 
 describe("AuthController", () => {
   type AuthServiceMock = Pick<AuthService, "devLogin" | "loginWithSupabaseToken" | "refresh" | "validate">;
@@ -56,7 +57,9 @@ describe("AuthController", () => {
     expect(headers.get("Set-Cookie")).toEqual(
       expect.arrayContaining([
         expect.stringContaining("dashboard_access_token=access-token"),
+        expect.stringContaining("access_token=access-token"),
         expect.stringContaining("dashboard_refresh_token=refresh-token"),
+        expect.stringContaining("refresh_token=refresh-token"),
       ]),
     );
     expect(response.status).toHaveBeenCalledWith(201);
@@ -95,9 +98,54 @@ describe("AuthController", () => {
     expect(headers.get("Set-Cookie")).toEqual(
       expect.arrayContaining([
         expect.stringContaining("dashboard_access_token=access-token"),
+        expect.stringContaining("access_token=access-token"),
         expect.stringContaining("dashboard_refresh_token=refresh-token"),
+        expect.stringContaining("refresh_token=refresh-token"),
       ]),
     );
     expect(response.status).toHaveBeenCalledWith(201);
+  });
+
+  it("accepts legacy refresh cookie names during refresh", async () => {
+    const { response } = createResponseMock();
+    const request = {
+      headers: {
+        cookie: "refresh_token=legacy-refresh-token",
+      },
+    } as TenantRequest;
+
+    (authMock.refresh as jest.Mock).mockResolvedValue({
+      accessToken: "new-access-token",
+      refreshToken: "new-refresh-token",
+      tokenType: "Bearer",
+    });
+
+    await controller.refresh(request as never, response, {});
+
+    expect(authMock.refresh).toHaveBeenCalledWith("legacy-refresh-token");
+    expect(response.status).toHaveBeenCalledWith(200);
+  });
+
+  it("accepts legacy access cookie names for /auth/me", () => {
+    const request = {
+      headers: {
+        cookie: "access_token=legacy-access-token",
+      },
+      header: jest.fn(() => undefined),
+    } as unknown as TenantRequest;
+
+    (authMock.validate as jest.Mock).mockReturnValue({
+      sub: "legacy@example.com",
+      email: "legacy@example.com",
+      fullName: "Legacy User",
+      tenantId: "tenant-legacy",
+      role: "admin",
+      tokenType: "access",
+    });
+
+    const payload = controller.me(request);
+
+    expect(authMock.validate).toHaveBeenCalledWith("legacy-access-token", "access");
+    expect(payload.tenantId).toBe("tenant-legacy");
   });
 });

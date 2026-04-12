@@ -4,6 +4,7 @@ import { IsEmail, IsIn, IsOptional, IsString } from "class-validator";
 import { AuthService } from "./auth.service";
 import { TenantRequest } from "../common/tenant-context";
 import { Request, Response } from "express";
+import { ACCESS_COOKIE_NAMES, REFRESH_COOKIE_NAMES, resolveAccessToken, resolveRefreshToken } from "./auth-session";
 
 class DevLoginDto {
   @IsEmail()
@@ -106,24 +107,30 @@ export class AuthController {
     const isProd = process.env.NODE_ENV === "production";
     const sameSite = isProd ? "none" : "lax";
     const cookieDomain = isProd ? ".zitboard.dev" : undefined;
-    this.setHeaderCookies(res, [
-      this.serializeCookie("dashboard_access_token", accessToken, {
-        httpOnly: true,
-        sameSite,
-        secure: isProd,
-        domain: cookieDomain,
-        path: "/",
-        maxAgeSeconds: 15 * 60,
-      }),
-      this.serializeCookie("dashboard_refresh_token", refreshToken, {
-        httpOnly: true,
-        sameSite,
-        secure: isProd,
-        domain: cookieDomain,
-        path: "/",
-        maxAgeSeconds: 7 * 24 * 60 * 60,
-      }),
-    ]);
+    const cookieHeaders = [
+      ...ACCESS_COOKIE_NAMES.map((cookieName) =>
+        this.serializeCookie(cookieName, accessToken, {
+          httpOnly: true,
+          sameSite,
+          secure: isProd,
+          domain: cookieDomain,
+          path: "/",
+          maxAgeSeconds: 15 * 60,
+        }),
+      ),
+      ...REFRESH_COOKIE_NAMES.map((cookieName) =>
+        this.serializeCookie(cookieName, refreshToken, {
+          httpOnly: true,
+          sameSite,
+          secure: isProd,
+          domain: cookieDomain,
+          path: "/",
+          maxAgeSeconds: 7 * 24 * 60 * 60,
+        }),
+      ),
+    ];
+
+    this.setHeaderCookies(res, cookieHeaders);
 
     res.setHeader("Cache-Control", "no-store");
   }
@@ -133,46 +140,34 @@ export class AuthController {
     const sameSite = isProd ? "none" : "lax";
     const cookieDomain = isProd ? ".zitboard.dev" : undefined;
 
-    this.setHeaderCookies(res, [
-      this.serializeCookie("dashboard_access_token", "", {
-        httpOnly: true,
-        sameSite,
-        secure: isProd,
-        domain: cookieDomain,
-        path: "/",
-        maxAgeSeconds: 0,
-        expires: new Date(0),
-      }),
-      this.serializeCookie("dashboard_refresh_token", "", {
-        httpOnly: true,
-        sameSite,
-        secure: isProd,
-        domain: cookieDomain,
-        path: "/",
-        maxAgeSeconds: 0,
-        expires: new Date(0),
-      }),
-    ]);
+    const expiredCookies = [
+      ...ACCESS_COOKIE_NAMES.map((cookieName) =>
+        this.serializeCookie(cookieName, "", {
+          httpOnly: true,
+          sameSite,
+          secure: isProd,
+          domain: cookieDomain,
+          path: "/",
+          maxAgeSeconds: 0,
+          expires: new Date(0),
+        }),
+      ),
+      ...REFRESH_COOKIE_NAMES.map((cookieName) =>
+        this.serializeCookie(cookieName, "", {
+          httpOnly: true,
+          sameSite,
+          secure: isProd,
+          domain: cookieDomain,
+          path: "/",
+          maxAgeSeconds: 0,
+          expires: new Date(0),
+        }),
+      ),
+    ];
+
+    this.setHeaderCookies(res, expiredCookies);
 
     res.setHeader("Cache-Control", "no-store");
-  }
-
-  private getCookieValue(req: Request, key: string) {
-    const cookieHeader = req.headers.cookie;
-    if (!cookieHeader) {
-      return undefined;
-    }
-
-    const pair = cookieHeader
-      .split(";")
-      .map((item) => item.trim())
-      .find((item) => item.startsWith(`${key}=`));
-
-    if (!pair) {
-      return undefined;
-    }
-
-    return decodeURIComponent(pair.slice(key.length + 1));
   }
 
   @Get("oauth/:provider/start")
@@ -257,7 +252,7 @@ export class AuthController {
   @Post("refresh")
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async refresh(@Req() req: Request, @Res() res: Response, @Body() dto: RefreshDto) {
-    const refreshToken = dto.refreshToken || this.getCookieValue(req, "dashboard_refresh_token");
+    const refreshToken = resolveRefreshToken(req, dto.refreshToken);
     if (!refreshToken) {
       throw new UnauthorizedException("Missing refresh token");
     }
@@ -276,7 +271,7 @@ export class AuthController {
 
   @Get("me")
   me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
-    const token = (authorization || "").replace("Bearer ", "") || this.getCookieValue(req, "dashboard_access_token") || "";
+    const token = resolveAccessToken(req, authorization);
     const payload = this.auth.validate(token, "access");
     req.tenantId = payload.tenantId;
     req.user = payload;
