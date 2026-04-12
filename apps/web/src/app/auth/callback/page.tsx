@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { API_BASE, ensureSessionProfile, rememberIssuedSession } from "../../../lib/auth";
 
 const CALLBACK_TIMEOUT_MS = 12000;

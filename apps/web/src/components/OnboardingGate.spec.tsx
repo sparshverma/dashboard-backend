@@ -66,6 +66,30 @@ describe("OnboardingGate", () => {
       expect(replaceMock).toHaveBeenCalledWith("/onboarding");
     });
     expect(screen.getByText("Redirecting to onboarding...")).toBeInTheDocument();
+    expect(fetchWithAuth).toHaveBeenCalledWith("/api/onboarding/status", {}, "tenant-demo");
+  });
+
+  it("redirects to onboarding when setup is already in progress", async () => {
+    const { ensureSessionProfile, fetchWithAuth } = await import("../lib/auth");
+    (ensureSessionProfile as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      tenantId: "tenant-demo",
+      email: "owner@example.com",
+    });
+    (fetchWithAuth as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "in_progress" }),
+    });
+
+    render(
+      <OnboardingGate>
+        <div>Dashboard child</div>
+      </OnboardingGate>,
+    );
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/onboarding");
+    });
+    expect(fetchWithAuth).toHaveBeenCalledWith("/api/onboarding/status", {}, "tenant-demo");
   });
 
   it("redirects to onboarding when the session has no tenant", async () => {
