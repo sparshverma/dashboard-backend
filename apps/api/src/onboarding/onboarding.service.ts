@@ -280,9 +280,12 @@ export class OnboardingService {
         }
 
         this.assertNonEmptyString(payload.source, "source");
-        this.assertNonEmptyString(payload.externalId, "externalId");
 
         const source = String(payload.source || "");
+        if (source === "crm" || source === "webhook") {
+          this.assertNonEmptyString(payload.externalId, "externalId");
+        }
+
         if (!SALES_SOURCES.has(source)) {
           throw new BadRequestException("source must be crm, csv, csv-excel, webhook, or google-sheets");
         }

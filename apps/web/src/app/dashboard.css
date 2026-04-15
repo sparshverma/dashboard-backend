@@ -467,7 +467,7 @@ body {
 }
 
 .onboarding-fluid-bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: hidden;
   z-index: 0;
@@ -495,7 +495,7 @@ body {
 }
 
 .onboarding-background-scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
@@ -1368,8 +1368,15 @@ body {
   gap: 0.75rem;
   cursor: pointer;
   text-align: left;
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  backdrop-filter: blur(24px) saturate(200%);
+}
+
+[data-theme="dark"] .glass-dropdown-trigger {
+  background: rgba(30, 41, 59, 0.4);
+  border-color: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  backdrop-filter: blur(32px) saturate(200%);
 }
 
 .glass-dropdown-trigger.open {
@@ -1401,8 +1408,16 @@ body {
   border-radius: 0 0 18px 18px;
   background: color-mix(in srgb, var(--card-bg) 68%, transparent);
   box-shadow: 0 20px 55px rgba(15, 23, 42, 0.14);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  backdrop-filter: blur(24px) saturate(200%);
+}
+
+[data-theme="dark"] .glass-dropdown-menu {
+  background: rgba(30, 41, 59, 0.4);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  backdrop-filter: blur(32px) saturate(200%);
 }
 
 .glass-dropdown-menu.upwards {
