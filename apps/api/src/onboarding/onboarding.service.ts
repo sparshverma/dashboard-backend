@@ -312,7 +312,11 @@ export class OnboardingService {
         }
 
         this.assertNonEmptyString(payload.source, "source");
-        this.assertNonEmptyString(payload.externalId, "externalId");
+        const source = String(payload.source || "");
+
+        if (source === "google-form" || source === "workday" || source === "greenhouse") {
+          this.assertNonEmptyString(payload.externalId, "externalId");
+        }
 
         const stage = String(payload.stage || "");
         if (!HIRING_STAGES.has(stage)) {
@@ -322,10 +326,12 @@ export class OnboardingService {
         const syncMode = String(payload.syncMode || "");
         if (syncMode === "upload") {
           this.assertNonEmptyString(payload.uploadFileName, "uploadFileName");
+        } else if (syncMode === "csv-link") {
+          this.assertNonEmptyString(payload.csvLink, "csvLink");
         } else if (syncMode === "google-sheets") {
           this.assertNonEmptyString(payload.googleSheetsLink, "googleSheetsLink");
-        } else {
-          throw new BadRequestException("syncMode must be upload or google-sheets");
+        } else if (syncMode !== "webhook") {
+          throw new BadRequestException("syncMode must be upload, csv-link, google-sheets, or webhook");
         }
         break;
       }
