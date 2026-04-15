@@ -466,7 +466,7 @@ export function OnboardingWizard() {
     } else if (step === "sales-required") {
       payload = {
         source: salesSource.trim(),
-        externalId: (salesSource === "crm" || salesSource === "webhook") ? salesExternalId.trim() : "",
+        externalId: (salesSource === "crm" || salesSource === "webhook") ? salesExternalId.trim() : `import_${Date.now()}`,
         companyName: organizationName.trim(),
         valueEstimate: VALUE_ESTIMATE_MAP[salesValueEstimate] ?? VALUE_ESTIMATE_MAP.mid,
         status: salesStatus,
@@ -478,7 +478,7 @@ export function OnboardingWizard() {
     } else if (step === "hiring-required") {
       payload = {
         source: hiringSource.trim(),
-        externalId: hiringExternalId.trim(),
+        externalId: hiringExternalId.trim() || `import_${Date.now()}`,
         stage: hiringStage,
         syncMode: hiringSyncMode,
         uploadFileName: hiringUploadFile?.name || "",
