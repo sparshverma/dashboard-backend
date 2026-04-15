@@ -79,6 +79,7 @@ function GlassDropdown({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [upwards, setUpwards] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,6 +93,20 @@ function GlassDropdown({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, []);
 
+  useEffect(() => {
+    if (open && rootRef.current) {
+      const rect = rootRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      
+      if (spaceBelow < 320 && spaceAbove > 320) {
+        setUpwards(true);
+      } else {
+        setUpwards(false);
+      }
+    }
+  }, [open]);
+
   const selected = options.find((option) => option.value === value);
 
   return (
@@ -103,7 +118,7 @@ function GlassDropdown({
 
       <button
         type="button"
-        className={`glass-dropdown-trigger ${open ? "open" : ""}`}
+        className={`glass-dropdown-trigger ${open ? (upwards ? "open-upwards" : "open") : ""}`}
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
       >
@@ -114,7 +129,7 @@ function GlassDropdown({
       </button>
 
       {open ? (
-        <div className="glass-dropdown-menu" role="listbox" aria-label={label}>
+        <div className={`glass-dropdown-menu ${upwards ? "upwards" : ""}`} role="listbox" aria-label={label}>
           {options.map((option) => {
             const isSelected = option.value === value;
             return (
