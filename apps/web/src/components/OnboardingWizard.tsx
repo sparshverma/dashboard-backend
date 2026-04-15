@@ -404,18 +404,21 @@ export function OnboardingWizard() {
     }
 
     if (step === "hiring-required") {
-      if (!hiringSource.trim() || !hiringExternalId.trim()) {
-        return "Hiring source and externalId are required.";
+      if (!hiringSource.trim()) {
+        return "Hiring source is required.";
+      }
+      if (hiringSource !== "csv-excel" && hiringSource !== "google-sheets" && !hiringExternalId.trim()) {
+        return "Hiring External ID is required for this source.";
       }
       if (!["applied", "screening", "interview", "offer", "hired", "rejected"].includes(hiringStage)) {
         return "Hiring stage is invalid.";
       }
-      if (hiringSyncMode === "upload") {
+      if (hiringSource === "csv-excel") {
         if (!hiringUploadFile) {
           return "Upload a CSV or Excel file to continue.";
         }
       }
-      if (hiringSyncMode === "google-sheets" && !hiringGoogleSheetsLink.trim()) {
+      if (hiringSource === "google-sheets" && !hiringGoogleSheetsLink.trim()) {
         return "Paste your Google Sheets link to continue.";
       }
     }
@@ -478,13 +481,13 @@ export function OnboardingWizard() {
     } else if (step === "hiring-required") {
       payload = {
         source: hiringSource.trim(),
-        externalId: hiringExternalId.trim() || `import_${Date.now()}`,
+        externalId: (hiringSource === "csv-excel" || hiringSource === "google-sheets") ? `import_${Date.now()}` : hiringExternalId.trim(),
         stage: hiringStage,
-        syncMode: hiringSyncMode,
-        uploadFileName: hiringUploadFile?.name || "",
-        uploadFileType: hiringUploadFile?.type || "",
-        uploadFileSize: hiringUploadFile?.size || 0,
-        googleSheetsLink: hiringGoogleSheetsLink.trim(),
+        syncMode: hiringSource === "csv-excel" ? "upload" : hiringSource === "google-sheets" ? "google-sheets" : "webhook",
+        uploadFileName: hiringSource === "csv-excel" && hiringUploadFile ? hiringUploadFile.name : "",
+        uploadFileType: hiringSource === "csv-excel" && hiringUploadFile ? hiringUploadFile.type : "",
+        uploadFileSize: hiringSource === "csv-excel" && hiringUploadFile ? hiringUploadFile.size : 0,
+        googleSheetsLink: hiringSource === "google-sheets" ? hiringGoogleSheetsLink.trim() : "",
       };
     } else if (step === "review") {
       payload = {
@@ -801,47 +804,37 @@ export function OnboardingWizard() {
               </div>
 
               <div className="onboarding-step-grid">
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">Hiring source</span>
-                  <span className="onboarding-field-help">Where the applicant records will come from.</span>
-                  <input value={hiringSource} onChange={(e) => setHiringSource(e.target.value)} />
-                </label>
-
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">External ID</span>
-                  <span className="onboarding-field-help">The identifier from that hiring source.</span>
-                  <input value={hiringExternalId} onChange={(e) => setHiringExternalId(e.target.value)} />
-                </label>
-
                 <GlassDropdown
-                  label="Import mode"
-                  helperText="Choose whether you will upload a file or connect Google Sheets."
-                  value={hiringSyncMode}
+                  label="Hiring source"
+                  helperText="Choose where the applicant records will come from."
+                  value={hiringSource}
                   options={[
-                    {
-                      value: "upload",
-                      label: "Upload file",
-                      description: "Use a CSV, XLS, or XLSX file that you already have.",
-                    },
-                    {
-                      value: "google-sheets",
-                      label: "Google Sheets",
-                      description: "Use a shareable Google Sheets link instead of uploading a file.",
-                    },
+                    { value: "google-form", label: "Google Form", description: "Import applicants from Google Forms via webhook." },
+                    { value: "workday", label: "Workday", description: "Sync applicants from Workday." },
+                    { value: "greenhouse", label: "Greenhouse", description: "Connect with Greenhouse ATS." },
+                    { value: "google-sheets", label: "Google Sheets", description: "Read applicants from a live Google Sheet." },
+                    { value: "csv-excel", label: "CSV or Excel file", description: "Upload an existing exported applicant list." }
                   ]}
-                  placeholder="Choose an import mode"
+                  placeholder="Choose a source"
                   onChange={(value) => {
-                    setHiringSyncMode(value);
-                    if (value === "upload") {
-                      setHiringGoogleSheetsLink("");
-                    }
-                    if (value === "google-sheets") {
-                      setHiringUploadFile(null);
+                    setHiringSource(value);
+                    if (value === "google-sheets" || value === "csv-excel") {
+                      setHiringSyncMode(value === "google-sheets" ? "google-sheets" : "upload");
+                    } else {
+                      setHiringSyncMode("webhook"); // Or default
                     }
                   }}
                 />
 
-                {hiringSyncMode === "upload" && (
+                {(hiringSource !== "google-sheets" && hiringSource !== "csv-excel") && (
+                  <label className="onboarding-field">
+                    <span className="onboarding-field-label">External ID</span>
+                    <span className="onboarding-field-help">The identifier from that hiring source.</span>
+                    <input value={hiringExternalId} onChange={(e) => setHiringExternalId(e.target.value)} />
+                  </label>
+                )}
+
+                {hiringSource === "csv-excel" && (
                   <label className="onboarding-field onboarding-upload-field">
                     <span className="onboarding-field-label">Upload CSV or Excel file</span>
                     <span className="onboarding-field-help">We accept CSV, XLS, and XLSX files only.</span>
@@ -852,7 +845,7 @@ export function OnboardingWizard() {
                   </label>
                 )}
 
-                {hiringSyncMode === "google-sheets" && (
+                {hiringSource === "google-sheets" && (
                   <label className="onboarding-field">
                     <span className="onboarding-field-label">Google Sheets link</span>
                     <span className="onboarding-field-help">Paste the shareable link to the sheet you want us to read.</span>
