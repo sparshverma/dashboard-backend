@@ -35,8 +35,7 @@ export function OnboardingWelcome() {
   return (
     <section className="onboarding-page-stack" aria-label="Onboarding welcome">
       <article className="card onboarding-welcome-card">
-        <p className="onboarding-chip">New Workspace Setup</p>
-        <h1>{loading ? "Greetings..." : `Greetings, ${fullName}`}</h1>
+        <h1>{loading ? "Greetings..." : <>Greetings, <i>{fullName}</i></>}</h1>
         <p>
           We will configure your workspace with only the required information so your selected plugins work from day one.
         </p>

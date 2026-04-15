@@ -232,8 +232,7 @@ export function OnboardingWizard() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
   const [organizationName, setOrganizationName] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+
   const [displayName, setDisplayName] = useState("");
   const [location, setLocation] = useState("");
   const [timezone, setTimezone] = useState("");
@@ -301,8 +300,7 @@ export function OnboardingWizard() {
         const workspacePayload = payloadByStep.get("common-workspace");
         if (workspacePayload) {
           setOrganizationName(String(workspacePayload.organizationName || ""));
-          setFirstName(String(workspacePayload.firstName || ""));
-          setLastName(String(workspacePayload.lastName || ""));
+
           setDisplayName(String(workspacePayload.displayName || ""));
           setLocation(String(workspacePayload.location || ""));
           setTimezone(String(workspacePayload.timezone || ""));
@@ -359,8 +357,6 @@ export function OnboardingWizard() {
 
     if (step === "common-workspace") {
       if (!organizationName.trim()) return "Organization name is required.";
-      if (!firstName.trim()) return "First name is required.";
-      if (!lastName.trim()) return "Last name is required.";
       if (!displayName.trim()) return "Display name is required.";
       if (!location.trim()) return "Location is required.";
       if (!timezone.trim()) return "Timezone is required.";
@@ -439,8 +435,6 @@ export function OnboardingWizard() {
     if (step === "common-workspace") {
       payload = {
         organizationName: organizationName.trim(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
         displayName: displayName.trim(),
         location: location.trim(),
         timezone: timezone.trim(),
@@ -563,7 +557,7 @@ export function OnboardingWizard() {
   return (
     <section className="onboarding-shell onboarding-wizard-shell" aria-label="Onboarding wizard">
       <header className="onboarding-header">
-        <h1>Setup your workspace</h1>
+        <h1>Setup your <i>workspace</i></h1>
         <p>
           Choose plugin scope first, then complete only the required fields needed for CRM and plugin ingestion.
         </p>
@@ -626,18 +620,6 @@ export function OnboardingWizard() {
                   <span className="onboarding-field-label">Organization name</span>
                   <span className="onboarding-field-help">Use the main workspace or company name that your team recognizes.</span>
                   <input value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} />
-                </label>
-
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">First name</span>
-                  <span className="onboarding-field-help">This is the given name we will show in the profile page.</span>
-                  <input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                </label>
-
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">Last name</span>
-                  <span className="onboarding-field-help">This will be stored with your profile identity.</span>
-                  <input value={lastName} onChange={(e) => setLastName(e.target.value)} />
                 </label>
 
                 <label className="onboarding-field">
