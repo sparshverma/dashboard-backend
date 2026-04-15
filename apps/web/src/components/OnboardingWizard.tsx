@@ -142,6 +142,7 @@ function GlassDropdown({
                   setOpen(false);
                 }}
                 role="option"
+                aria-selected={isSelected}
               >
                 <span className="glass-dropdown-option-title">{option.label}</span>
                 {option.description ? <span className="glass-dropdown-option-description">{option.description}</span> : null}
@@ -344,7 +345,8 @@ export function OnboardingWizard() {
           setHiringStage(String(hiringPayload.stage || "applied"));
           setHiringSyncMode(normalizeHiringSyncMode(hiringPayload.syncMode));
           setHiringGoogleSheetsLink(String(hiringPayload.googleSheetsLink || ""));
-            setHiringCsvLink(String(hiringPayload.csvLink || ""));
+          setHiringCsvLink(String(hiringPayload.csvLink || ""));
+        }
       } catch (e) {
         setError((e as Error).message);
       } finally {
