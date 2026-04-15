@@ -258,6 +258,7 @@ export function OnboardingWizard() {
   const [salesGoogleSheetsLink, setSalesGoogleSheetsLink] = useState("");
   const [salesValueEstimate, setSalesValueEstimate] = useState("mid");
   const [salesStatus, setSalesStatus] = useState("new");
+  const [salesUploadFile, setSalesUploadFile] = useState<File | null>(null);
 
   const [hiringSource, setHiringSource] = useState("google-form");
   const [hiringExternalId, setHiringExternalId] = useState("");
@@ -382,8 +383,14 @@ export function OnboardingWizard() {
     }
 
     if (step === "sales-required") {
-      if (!salesSource.trim() || !salesExternalId.trim()) {
-        return "Sales source and externalId are required.";
+      if (!salesSource.trim()) {
+        return "Sales source is required.";
+      }
+      if ((salesSource === "crm" || salesSource === "webhook") && !salesExternalId.trim()) {
+        return "Sales source external ID is required.";
+      }
+      if (salesSource === "csv-excel" && !salesUploadFile) {
+        return "Upload a CSV or Excel file to continue.";
       }
       if (salesSource === "google-sheets" && !salesGoogleSheetsLink.trim()) {
         return "Paste your Google Sheets link to continue.";
@@ -459,11 +466,14 @@ export function OnboardingWizard() {
     } else if (step === "sales-required") {
       payload = {
         source: salesSource.trim(),
-        externalId: salesExternalId.trim(),
+        externalId: (salesSource === "crm" || salesSource === "webhook") ? salesExternalId.trim() : "",
         companyName: organizationName.trim(),
         valueEstimate: VALUE_ESTIMATE_MAP[salesValueEstimate] ?? VALUE_ESTIMATE_MAP.mid,
         status: salesStatus,
         googleSheetsLink: salesSource === "google-sheets" ? salesGoogleSheetsLink.trim() : "",
+        uploadFileName: (salesSource === "csv-excel" && salesUploadFile) ? salesUploadFile.name : "",
+        uploadFileType: (salesSource === "csv-excel" && salesUploadFile) ? salesUploadFile.type : "",
+        uploadFileSize: (salesSource === "csv-excel" && salesUploadFile) ? salesUploadFile.size : 0,
       };
     } else if (step === "hiring-required") {
       payload = {
@@ -557,6 +567,11 @@ export function OnboardingWizard() {
   function onHiringUploadChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] || null;
     setHiringUploadFile(file);
+  }
+
+  function onSalesUploadChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] || null;
+    setSalesUploadFile(file);
   }
 
   if (loading) {
@@ -709,14 +724,30 @@ export function OnboardingWizard() {
                     if (value !== "google-sheets") {
                       setSalesGoogleSheetsLink("");
                     }
+                    if (value !== "csv-excel") {
+                      setSalesUploadFile(null);
+                    }
                   }}
                 />
 
-                <label className="onboarding-field">
-                  <span className="onboarding-field-label">Source record ID</span>
-                  <span className="onboarding-field-help">The stable identifier for each individual sale or lead from that source.</span>
-                  <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
-                </label>
+                {(salesSource === "crm" || salesSource === "webhook") && (
+                  <label className="onboarding-field">
+                    <span className="onboarding-field-label">Source record ID</span>
+                    <span className="onboarding-field-help">The stable identifier for each individual sale or lead from that source.</span>
+                    <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
+                  </label>
+                )}
+
+                {salesSource === "csv-excel" && (
+                  <label className="onboarding-field onboarding-upload-field">
+                    <span className="onboarding-field-label">Upload CSV or Excel file</span>
+                    <span className="onboarding-field-help">We accept CSV, XLS, and XLSX files only.</span>
+                    <input type="file" accept=".csv,.xls,.xlsx" onChange={onSalesUploadChange} />
+                    {salesUploadFile ? (
+                      <span className="onboarding-upload-name">Selected: {salesUploadFile.name}</span>
+                    ) : null}
+                  </label>
+                )}
 
                 {salesSource === "google-sheets" && (
                   <label className="onboarding-field">

@@ -458,7 +458,7 @@ body {
 /* ── Onboarding Shell ── */
 .onboarding-shell-root {
   position: relative;
-  min-height: 100vh;
+  height: 100vh;
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
