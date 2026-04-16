@@ -32,7 +32,7 @@ describe("AuthService", () => {
     expect(() => service.validate(login.refreshToken, "access")).toThrow(UnauthorizedException);
   });
 
-  it("bridges a Supabase token even when Supabase env vars are missing", async () => {
+  it("requires Supabase bridge configuration when env vars are missing", async () => {
     const prevSupabaseUrl = process.env.SUPABASE_URL;
     const prevSupabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     const prevNextPublicSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -43,29 +43,14 @@ describe("AuthService", () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
-      data: {
-        email: "qa@example.com",
-        user_metadata: { full_name: "QA Test" },
-      },
-    } as never);
-
     try {
       const isolatedService = new AuthService(auditMock as never);
-      const result = await isolatedService.loginWithSupabaseToken("supabase-access-token", "tenant-supabase", "admin");
-
-      expect(result.accessToken).toBeTruthy();
-      expect(result.refreshToken).toBeTruthy();
-      expect(auditMock.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: "tenant-supabase",
-          actorEmail: "qa@example.com",
-          action: "auth.supabase.bridge",
-          outcome: "success",
-        }),
+      await expect(
+        isolatedService.loginWithSupabaseToken("supabase-access-token", "tenant-supabase", "admin"),
+      ).rejects.toThrow(
+        new UnauthorizedException("Supabase bridge is not configured"),
       );
     } finally {
-      axiosSpy.mockRestore();
       process.env.SUPABASE_URL = prevSupabaseUrl;
       process.env.SUPABASE_ANON_KEY = prevSupabaseAnonKey;
       process.env.NEXT_PUBLIC_SUPABASE_URL = prevNextPublicSupabaseUrl;

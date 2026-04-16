@@ -6,10 +6,10 @@ let mainContent = fs.readFileSync(mainFile, 'utf8');
 
 const mainParamsToAdd = `
 @secure()
-param twitterClientId string = 'bk1oX0tMT1ZOUlNTTktoc0JiTC06MTpjaQ'
+param twitterClientId string
 
 @secure()
-param twitterClientSecret string = 'xHI7-EwY16c8olpCl9srH5J3K_u9in6hCOY2_QNjLdxdop7kIp'
+param twitterClientSecret string
 `;
 
 // Insert the new params after microsoftClientSecret

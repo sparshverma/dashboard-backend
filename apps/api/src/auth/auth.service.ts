@@ -34,9 +34,6 @@ type SupabaseBridgeConfig = {
   supabaseAnonKey?: string;
 };
 
-const DEFAULT_SUPABASE_URL = "https://mwoixpkmqfqintiecsui.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13b2l4cGttcWZxaW50aWVjc3VpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5Mjk4NDEsImV4cCI6MjA4OTUwNTg0MX0.SXYefSORzFwFR1f2_Qi1MU39Uxi_jlgdeVBH1Ht9b_4";
-
 @Injectable()
 export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
@@ -45,12 +42,12 @@ export class AuthService {
   private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
   private readonly backendApiUrl =
     process.env.BACKEND_API_URL || `${(process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io").replace(/\/+$/, "")}/api`;
-  private readonly supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  private readonly supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   private readonly supabaseKey =
     process.env.SUPABASE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
+    "";
 
   constructor(private readonly audit: AuditService) {}
 
