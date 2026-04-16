@@ -237,6 +237,22 @@ const TIMEZONE_OPTIONS = Array.from(new Set(["UTC", ...TIMEZONE_SOURCE])).map((z
   label: zone,
 }));
 
+function splitFullName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return { firstName: "", lastName: "" };
+  }
+
+  if (parts.length === 1) {
+    return { firstName: parts[0], lastName: "" };
+  }
+
+  return {
+    firstName: parts[0],
+    lastName: parts.slice(1).join(" "),
+  };
+}
+
 export function OnboardingWizard() {
   const router = useRouter();
 
@@ -248,6 +264,8 @@ export function OnboardingWizard() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
   const [organizationName, setOrganizationName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
   const [displayName, setDisplayName] = useState("");
   const [location, setLocation] = useState("");
@@ -318,10 +336,16 @@ export function OnboardingWizard() {
         const workspacePayload = payloadByStep.get("common-workspace");
         if (workspacePayload) {
           setOrganizationName(String(workspacePayload.organizationName || ""));
+          setFirstName(String(workspacePayload.firstName || ""));
+          setLastName(String(workspacePayload.lastName || ""));
 
           setDisplayName(String(workspacePayload.displayName || ""));
           setLocation(String(workspacePayload.location || ""));
           setTimezone(String(workspacePayload.timezone || ""));
+        } else if (session?.fullName) {
+          const parsedName = splitFullName(session.fullName);
+          setFirstName(parsedName.firstName);
+          setLastName(parsedName.lastName);
         }
 
         const crmPayload = payloadByStep.get("common-crm");
@@ -370,6 +394,8 @@ export function OnboardingWizard() {
 
     if (step === "common-workspace") {
       if (!organizationName.trim()) return "Organization name is required.";
+      if (!firstName.trim()) return "First name is required.";
+      if (!lastName.trim()) return "Last name is required.";
       if (!displayName.trim()) return "Display name is required.";
       if (!location.trim()) return "Location is required.";
       if (!timezone.trim()) return "Timezone is required.";
@@ -453,6 +479,8 @@ export function OnboardingWizard() {
     if (step === "common-workspace") {
       payload = {
         organizationName: organizationName.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         displayName: displayName.trim(),
         location: location.trim(),
         timezone: timezone.trim(),
@@ -653,6 +681,18 @@ export function OnboardingWizard() {
                   <span className="onboarding-field-label">Display name</span>
                   <span className="onboarding-field-help">This is the handle or name shown publicly inside ZitBoard.</span>
                   <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">First name</span>
+                  <span className="onboarding-field-help">Used for workspace owner identity and activity attribution.</span>
+                  <input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                </label>
+
+                <label className="onboarding-field">
+                  <span className="onboarding-field-label">Last name</span>
+                  <span className="onboarding-field-help">Used together with first name in user and workspace records.</span>
+                  <input value={lastName} onChange={(e) => setLastName(e.target.value)} />
                 </label>
 
                 <label className="onboarding-field">

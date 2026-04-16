@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SalesSyncService } from "./sales-sync.service";
 import { SalesMetricsService } from "./sales-metrics.service";
 import { SalesForecastService } from "./sales-forecast.service";
+import { syncHiringApplicantsFromConfiguredCsvLink } from "./hiring-csv-link";
 
 @Injectable()
 export class AnalyticsService {
@@ -21,6 +22,8 @@ export class AnalyticsService {
    * Acts as a materialized view — call on ingestion completion or on a schedule.
    */
   async refreshSalesAggregates(tenantId: string) {
+    await this.salesSync.refreshConfiguredSalesSource(tenantId);
+
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
       select: { status: true, source: true, valueEstimate: true, createdAt: true },
@@ -54,6 +57,8 @@ export class AnalyticsService {
    * Refresh hiring aggregate table from raw data.
    */
   async refreshHiringAggregates(tenantId: string) {
+    await syncHiringApplicantsFromConfiguredCsvLink(this.prisma, tenantId);
+
     const applicants = await this.prisma.applicant.findMany({
       where: { tenantId },
       select: { stage: true, source: true, createdAt: true },
