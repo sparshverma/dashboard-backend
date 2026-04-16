@@ -136,7 +136,7 @@ export class OnboardingService {
           },
         });
 
-    this.validateStep(stepKey, payload, (session.pluginScope || payload.pluginScope || "") as string);
+    await this.validateStep(stepKey, payload, (session.pluginScope || payload.pluginScope || "") as string);
 
     const mergedAnswers = this.mergeAnswers(session.answers, stepKey, payload);
 
@@ -247,7 +247,7 @@ export class OnboardingService {
     };
   }
 
-  private validateStep(stepKey: string, payload: Record<string, unknown>, pluginScopeRaw: string) {
+  private async validateStep(stepKey: string, payload: Record<string, unknown>, pluginScopeRaw: string) {
     if (!this.isObject(payload)) {
       throw new BadRequestException("Step payload must be an object");
     }
@@ -328,6 +328,21 @@ export class OnboardingService {
           this.assertNonEmptyString(payload.uploadFileName, "uploadFileName");
         } else if (syncMode === "csv-link") {
           this.assertNonEmptyString(payload.csvLink, "csvLink");
+          try {
+            const res = await fetch(String(payload.csvLink));
+            if (!res.ok) {
+              throw new BadRequestException("Failed to fetch CSV from the provided link. Ensure it is a direct raw download link.");
+            }
+            const csvText = await res.text();
+            // Validate it's actually CSV-like (contains text)
+            if (!csvText || csvText.trim() === "") {
+               throw new BadRequestException("The provided CSV link returned empty data.");
+            }
+            payload.csvDataPreview = csvText.substring(0, 1000);
+            payload.csvRowEstimate = csvText.split("\n").length;
+          } catch (e) {
+            throw new BadRequestException("Error reading CSV link: " + (e as Error).message);
+          }
         } else if (syncMode === "google-sheets") {
           this.assertNonEmptyString(payload.googleSheetsLink, "googleSheetsLink");
         } else if (syncMode !== "webhook") {
