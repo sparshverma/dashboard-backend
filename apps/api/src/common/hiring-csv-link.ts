@@ -26,7 +26,7 @@ export type HiringApplicantRecord = {
 };
 
 const HIRING_STAGES = new Set<HiringStage>(["applied", "screening", "interview", "offer", "hired", "rejected"]);
-const MAX_IMPORTED_ROWS = 500;
+const MAX_IMPORTED_ROWS = 100;
 
 export async function syncHiringApplicantsFromConfiguredCsvLink(prisma: PrismaService, tenantId: string): Promise<number> {
   const configuredSource = await getConfiguredHiringCsvLink(prisma, tenantId);
@@ -91,11 +91,21 @@ export async function loadHiringApplicantsFromCsvLink(
 }
 
 export async function persistHiringApplicants(prisma: PrismaService, tenantId: string, applicants: HiringApplicantRecord[]) {
-  for (const applicant of applicants) {
-    await prisma.applicant.upsert({
-      where: { tenantId_externalId: { tenantId, externalId: applicant.externalId } },
-      create: { tenantId, ...applicant },
-      update: { ...applicant },
+  if (applicants.length === 0) {
+    return;
+  }
+
+  const rows = applicants.map((applicant) => ({
+    tenantId,
+    ...applicant,
+  }));
+
+  const chunkSize = 100;
+  for (let index = 0; index < rows.length; index += chunkSize) {
+    const chunk = rows.slice(index, index + chunkSize);
+    await prisma.applicant.createMany({
+      data: chunk,
+      skipDuplicates: true,
     });
   }
 }
