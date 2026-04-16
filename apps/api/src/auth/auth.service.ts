@@ -291,12 +291,25 @@ export class AuthService {
     }
 
     const cleanBase = supabaseUrl.replace(/\/+$/, "");
-    const response = await axios.get(`${cleanBase}/auth/v1/user`, {
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        apikey: supabaseKey,
-      },
-    });
+    let response;
+
+    try {
+      response = await axios.get(`${cleanBase}/auth/v1/user`, {
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          apikey: supabaseKey,
+        },
+      });
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+        if (status === 401 || status === 403) {
+          throw new UnauthorizedException("Supabase access token is invalid or expired");
+        }
+      }
+
+      throw error;
+    }
 
     const email = response.data?.email as string | undefined;
     const fullName = (response.data?.user_metadata?.full_name || response.data?.email || "Unknown User") as string;

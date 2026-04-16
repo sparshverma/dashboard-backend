@@ -103,6 +103,21 @@ describe("AuthService", () => {
     }
   });
 
+  it("returns UnauthorizedException for invalid Supabase access tokens", async () => {
+    const axiosSpy = jest.spyOn(axios, "get").mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 401 },
+    });
+
+    try {
+      await expect(service.loginWithSupabaseToken("invalid-supabase-token", "tenant-bridge", "admin")).rejects.toThrow(
+        new UnauthorizedException("Supabase access token is invalid or expired"),
+      );
+    } finally {
+      axiosSpy.mockRestore();
+    }
+  });
+
   it("builds Microsoft OAuth start url when configured", () => {
     const prevClientId = process.env.OAUTH_MICROSOFT_CLIENT_ID;
     const prevClientSecret = process.env.OAUTH_MICROSOFT_CLIENT_SECRET;
