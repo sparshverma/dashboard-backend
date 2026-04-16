@@ -210,7 +210,7 @@ function valueEstimateTier(value: unknown): string {
 
 function normalizeHiringSyncMode(value: unknown): string {
   const text = String(value || "").toLowerCase();
-  if (text === "google-sheets" || text === "upload") {
+  if (text === "google-sheets" || text === "upload" || text === "csv-link" || text === "webhook") {
     return text;
   }
   return "upload";
