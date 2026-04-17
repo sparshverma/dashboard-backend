@@ -50,7 +50,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     if (pathname.startsWith("/crm/deals")) return "/crm/deals";
     if (pathname.startsWith("/crm/contacts")) return "/crm/contacts";
     if (pathname.startsWith("/crm/companies")) return "/crm/companies";
-    if (pathname.startsWith("/billing")) return "/billing";
+    if (pathname.startsWith("/billing") || pathname.startsWith("/pricing") || pathname.startsWith("/checkout")) return "/billing";
     return "/";
   }, [pathname]);
 

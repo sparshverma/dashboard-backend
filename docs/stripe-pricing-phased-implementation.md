@@ -1,0 +1,74 @@
+# Stripe Pricing Phased Implementation
+
+## Objective
+Implement a pricing selection flow for Starter, Pro, and Enterprise plans that redirects users directly to Stripe Checkout using tier-based API contracts.
+
+## Canonical Pricing
+- Starter: $19 USD / month
+- Pro: $39 USD / month
+- Enterprise: $99 USD / month
+
+## Phase 1 - Planning and Contract Definition (Completed)
+- Defined a tier-first checkout contract for `POST /api/billing/checkout`.
+- Aligned UI flow to select plan by tier (`starter`, `pro`, `enterprise`) instead of raw Stripe price IDs.
+- Preserved Stripe price IDs as environment configuration.
+
+## Phase 2 - Stripe Product and Price Provisioning (Completed)
+Created products:
+- Starter: `prod_ULwy4WKh9Du4cz`
+- Pro: `prod_ULwyuL7uv6hI6X`
+- Enterprise: `prod_ULwyMPJippcxzc`
+
+Created recurring monthly prices:
+- Starter ($19): `price_1TNF4s3YvwunwwFN2o2tgbwp`
+- Pro ($39): `price_1TNF4s3YvwunwwFNn5qgmdZ9`
+- Enterprise ($99): `price_1TNF4s3YvwunwwFNdfDgw8tX`
+
+## Phase 3 - Backend Checkout Execution (Completed)
+- Updated billing checkout DTO to accept `tier` with validation.
+- Added tier to price-ID resolution in `BillingService` using:
+  - `STRIPE_PRICE_STARTER`
+  - `STRIPE_PRICE_PRO`
+  - `STRIPE_PRICE_ENTERPRISE`
+- Added explicit email validation and checkout metadata.
+- Updated checkout success/cancel URLs to:
+  - `/checkout/success?session_id={CHECKOUT_SESSION_ID}`
+  - `/checkout/cancel`
+
+## Phase 4 - Frontend Pricing and Return Routes (Completed)
+- Added new route: `/pricing` with plan cards and direct checkout action.
+- Added checkout return routes:
+  - `/checkout/success`
+  - `/checkout/cancel`
+- Updated profile workspace upgrade CTA to open pricing page.
+- Corrected visible plan pricing in profile UI to `$19`, `$39`, `$99`.
+
+## Phase 5 - Validation and Deployment Readiness (In Progress)
+Completed:
+- Monorepo build succeeded (`pnpm run build`).
+- Billing + workflow tests passed (`billing.service.spec.ts`, `phase1-workflows.spec.ts`).
+
+Pending:
+- Run full API and web test suites for pre-deploy confidence.
+- Set live deployment secrets for all environments using the new Stripe price IDs.
+- Validate live webhook processing from Stripe dashboard events.
+
+## Phase 6 - Vercel Production Hardening (Completed)
+- Added safe runtime checkout return-origin support for Vercel preview and production domains:
+  - Checkout API now accepts optional `returnOrigin`.
+  - Backend validates return origin against trusted patterns before using it in Stripe success/cancel URLs.
+- Added compatibility redirects so older checkout links still resolve:
+  - `/billing/success` -> `/checkout/success`
+  - `/billing/cancel` -> `/checkout/cancel`
+- Hardened Next.js production configuration for Vercel:
+  - `reactStrictMode: true`
+  - `poweredByHeader: false`
+  - baseline security headers via `next.config.mjs`
+- Optimized web performance for production by lazy-loading the `xlsx` dependency on export action.
+
+## Required Environment Variables
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_STARTER=price_1TNF4s3YvwunwwFN2o2tgbwp`
+- `STRIPE_PRICE_PRO=price_1TNF4s3YvwunwwFNn5qgmdZ9`
+- `STRIPE_PRICE_ENTERPRISE=price_1TNF4s3YvwunwwFNdfDgw8tX`

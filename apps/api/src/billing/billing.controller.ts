@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
-import { IsEmail, IsString } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, IsUrl } from "class-validator";
 import { TenantRequest } from "../common/tenant-context";
 import { BillingService } from "./billing.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
@@ -8,11 +8,16 @@ import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/roles.decorator";
 
 class CheckoutDto {
-  @IsString()
-  priceId!: string;
+  @IsIn(["starter", "pro", "enterprise"])
+  tier!: "starter" | "pro" | "enterprise";
 
+  @IsOptional()
   @IsEmail()
-  customerEmail!: string;
+  customerEmail?: string;
+
+  @IsOptional()
+  @IsUrl({ require_protocol: true, require_tld: false })
+  returnOrigin?: string;
 }
 
 class ChangePlanDto {
@@ -60,7 +65,8 @@ export class BillingController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("owner", "admin")
   checkout(@Req() req: TenantRequest, @Body() dto: CheckoutDto) {
-    return this.billing.createCheckoutSession(req.tenantId, dto.priceId, dto.customerEmail);
+    const customerEmail = dto.customerEmail ?? req.user?.email;
+    return this.billing.createCheckoutSession(req.tenantId, dto.tier, customerEmail, dto.returnOrigin);
   }
 
   @Post("portal")

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import Stripe from "stripe";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -22,6 +22,20 @@ type FeatureKey =
   | "organization.members.manage";
 
 type PlanTier = "free" | "starter" | "pro" | "enterprise";
+type CheckoutTier = Exclude<PlanTier, "free">;
+
+const CHECKOUT_PRICE_ENV_BY_TIER: Record<CheckoutTier, "STRIPE_PRICE_STARTER" | "STRIPE_PRICE_PRO" | "STRIPE_PRICE_ENTERPRISE"> = {
+  starter: "STRIPE_PRICE_STARTER",
+  pro: "STRIPE_PRICE_PRO",
+  enterprise: "STRIPE_PRICE_ENTERPRISE",
+};
+
+const TRUSTED_CHECKOUT_ORIGIN_PATTERNS = [
+  /^https:\/\/([a-z0-9-]+\.)*zitboard\.dev$/i,
+  /^https:\/\/([a-z0-9-]+\.)*zitboard\.com$/i,
+  /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+] as const;
 
 const PLAN_ENTITLEMENTS: Record<PlanTier, FeatureKey[]> = {
   free: [],
@@ -55,15 +69,52 @@ export class BillingService {
     this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", { apiVersion: "2026-03-25.dahlia" });
   }
 
-  createCheckoutSession(tenantId: string, priceId: string, customerEmail: string) {
+  private resolveCheckoutPriceId(tier: CheckoutTier): string {
+    const envKey = CHECKOUT_PRICE_ENV_BY_TIER[tier];
+    const priceId = process.env[envKey];
+
+    if (!priceId) {
+      this.logger.error(`Missing ${envKey} for checkout tier '${tier}'`);
+      throw new InternalServerErrorException("Billing checkout is not configured for this plan yet");
+    }
+
+    return priceId;
+  }
+
+  private resolveCheckoutReturnOrigin(origin?: string): string {
+    const candidate = origin?.trim();
+    if (candidate) {
+      const isTrusted = TRUSTED_CHECKOUT_ORIGIN_PATTERNS.some((pattern) => pattern.test(candidate));
+      if (isTrusted) {
+        return candidate;
+      }
+      this.logger.warn(`Rejected untrusted checkout return origin '${candidate}'`);
+    }
+
+    return process.env.FRONTEND_URL || "https://zitboard.vercel.app";
+  }
+
+  createCheckoutSession(tenantId: string, tier: CheckoutTier, customerEmail?: string, returnOrigin?: string) {
+    const normalizedEmail = customerEmail?.trim();
+    if (!normalizedEmail) {
+      throw new BadRequestException("A customer email is required to create checkout");
+    }
+
+    const frontendUrl = this.resolveCheckoutReturnOrigin(returnOrigin);
+    const priceId = this.resolveCheckoutPriceId(tier);
+
     return this.stripe.checkout.sessions.create({
       mode: "subscription",
+      client_reference_id: tenantId,
       line_items: [{ price: priceId, quantity: 1 }],
-      customer_email: customerEmail,
-      subscription_data: { trial_period_days: 14 },
-      success_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/success`,
-      cancel_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing/cancel`,
-      metadata: { tenantId },
+      customer_email: normalizedEmail,
+      subscription_data: {
+        trial_period_days: 14,
+        metadata: { tenantId, tier },
+      },
+      success_url: `${frontendUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${frontendUrl}/checkout/cancel`,
+      metadata: { tenantId, tier, priceId },
     });
   }
 

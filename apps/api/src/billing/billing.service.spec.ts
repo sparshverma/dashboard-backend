@@ -50,6 +50,9 @@ describe("BillingService", () => {
 
   beforeEach(() => {
     process.env.STRIPE_SECRET_KEY = "sk_test_123";
+    process.env.STRIPE_PRICE_STARTER = "price_starter";
+    process.env.STRIPE_PRICE_PRO = "price_pro";
+    process.env.STRIPE_PRICE_ENTERPRISE = "price_enterprise";
     service = new BillingService(prismaMock as never, auditMock as never);
     (service as unknown as Record<string, unknown>).stripe = stripeMock;
 
@@ -63,11 +66,20 @@ describe("BillingService", () => {
     jest.clearAllMocks();
     delete process.env.STRIPE_WEBHOOK_SECRET;
     delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_PRICE_STARTER;
+    delete process.env.STRIPE_PRICE_PRO;
+    delete process.env.STRIPE_PRICE_ENTERPRISE;
   });
 
   it("creates checkout session", async () => {
-    const result = await service.createCheckoutSession("tenant-a", "price_pro", "owner@example.com");
-    expect(stripeMock.checkout.sessions.create).toHaveBeenCalled();
+    const result = await service.createCheckoutSession("tenant-a", "pro", "owner@example.com");
+    expect(stripeMock.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: [{ price: "price_pro", quantity: 1 }],
+        customer_email: "owner@example.com",
+        client_reference_id: "tenant-a",
+      }),
+    );
     expect(result.id).toBe("cs_123");
   });
 

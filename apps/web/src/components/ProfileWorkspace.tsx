@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import * as XLSX from "xlsx";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
 type BillingStatus = {
@@ -109,9 +109,9 @@ type TeamMember = {
 
 const PLAN_OPTIONS = [
   { tier: "free", label: "Free", price: "$0/mo", features: ["Basic dashboard access"], inviteLimit: 5, memberLimit: 5 },
-  { tier: "starter", label: "Starter", price: "$29/mo", features: ["AI Recommendations"], inviteLimit: 10, memberLimit: 10 },
-  { tier: "pro", label: "Pro", price: "$99/mo", features: ["AI Recommendations", "Advanced Analytics", "Plugin Config"], inviteLimit: 25, memberLimit: 25 },
-  { tier: "enterprise", label: "Enterprise", price: "$299/mo", features: ["All features", "Member management", "CSV/PDF export"], inviteLimit: 100, memberLimit: 100 },
+  { tier: "starter", label: "Starter", price: "$19/mo", features: ["AI Recommendations"], inviteLimit: 10, memberLimit: 10 },
+  { tier: "pro", label: "Pro", price: "$39/mo", features: ["AI Recommendations", "Advanced Analytics", "Plugin Config"], inviteLimit: 25, memberLimit: 25 },
+  { tier: "enterprise", label: "Enterprise", price: "$99/mo", features: ["All features", "Member management", "CSV/PDF export"], inviteLimit: 100, memberLimit: 100 },
 ] as const;
 
 const TIMEZONES = [
@@ -538,6 +538,8 @@ export function ProfileWorkspace() {
   }
 
   async function handleExportData() {
+    const XLSX = await import("xlsx");
+
     const payload = {
       profile,
       workspace,
@@ -782,9 +784,9 @@ export function ProfileWorkspace() {
               <p className="account-eyebrow">Plan &amp; usage</p>
               <h2>Current billing cycle</h2>
             </div>
-            <button className="account-secondary-button" type="button" onClick={handlePortal} disabled={actionBusy}>
+            <Link className="account-secondary-button" href="/pricing">
               Upgrade
-            </button>
+            </Link>
           </div>
 
           <div className="account-plan-summary">
@@ -815,7 +817,7 @@ export function ProfileWorkspace() {
           </div>
 
           <div className="account-plan-footer">
-            <p>0 features enabled on your current plan.</p>
+            <p>{activeFeatures.length} features enabled on your current plan.</p>
             <span>{status?.lastInvoiceStatus ? `Last invoice: ${status.lastInvoiceStatus}` : "Invoices are available in billing history."}</span>
           </div>
         </section>

@@ -47,7 +47,7 @@ The synced Kubernetes secret name is:
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_STARTER`
-- `STRIPE_PRICE_GROWTH`
+- `STRIPE_PRICE_PRO`
 - `STRIPE_PRICE_ENTERPRISE`
 
 ### Google Sheets Plugin

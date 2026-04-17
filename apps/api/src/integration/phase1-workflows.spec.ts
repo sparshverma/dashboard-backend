@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { ThrottlerGuard } from "@nestjs/throttler";
 import * as request from "supertest";
 import { AppModule } from "../app.module";
 import { PrismaService } from "../prisma/prisma.service";
@@ -17,6 +18,7 @@ type TaskRecord = {
 
 describe("Phase 1 workflows (integration)", () => {
   let app: INestApplication;
+  const tokenCache = new Map<string, string>();
 
   const tasks: TaskRecord[] = [];
   const salesByTenant: Record<string, Array<{ valueEstimate: number; status: string }>> = {
@@ -69,6 +71,10 @@ describe("Phase 1 workflows (integration)", () => {
       findMany: jest.fn(({ where }: { where: { tenantId: string } }) => Promise.resolve(applicantsByTenant[where.tenantId] || [])),
       upsert: jest.fn(),
     },
+    onboardingSession: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     subscription: {
       upsert: jest.fn(),
     },
@@ -101,6 +107,8 @@ describe("Phase 1 workflows (integration)", () => {
       .useValue(billingMock)
       .overrideProvider(AiService)
       .useValue(aiMock)
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -112,6 +120,12 @@ describe("Phase 1 workflows (integration)", () => {
   });
 
   async function login(tenantId: string, role: "owner" | "admin" | "member" = "admin") {
+    const cacheKey = `${tenantId}:${role}`;
+    const cachedToken = tokenCache.get(cacheKey);
+    if (cachedToken) {
+      return cachedToken;
+    }
+
     const res = await request(app.getHttpServer())
       .post("/auth/dev-login")
       .send({
@@ -122,7 +136,9 @@ describe("Phase 1 workflows (integration)", () => {
       })
       .expect(201);
 
-    return res.body.accessToken as string;
+    const token = res.body.accessToken as string;
+    tokenCache.set(cacheKey, token);
+    return token;
   }
 
   it("supports signup/login workflow and /auth/me", async () => {
@@ -250,7 +266,7 @@ describe("Phase 1 workflows (integration)", () => {
       .post("/billing/checkout")
       .set("authorization", `Bearer ${token}`)
       .set("x-tenant-id", "tenant-a")
-      .send({ priceId: "price_pro", customerEmail: "owner@example.com" })
+      .send({ tier: "pro", customerEmail: "owner@example.com" })
       .expect(201);
     expect(billingMock.createCheckoutSession).toHaveBeenCalled();
 
