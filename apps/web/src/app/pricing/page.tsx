@@ -146,6 +146,7 @@ export default function PricingPage() {
   const [customerEmail, setCustomerEmail] = useState<string>("");
   const [busyTier, setBusyTier] = useState<PaidTier | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
   const trialDays = planCatalog?.trialDays ?? DEFAULT_TRIAL_DAYS;
   const trustPoints = buildTrustPoints(trialDays);
   const faqItems = buildFaqItems(trialDays);
@@ -154,6 +155,7 @@ export default function PricingPage() {
   useEffect(() => {
     async function loadContext() {
       setError(null);
+      setIsCatalogLoading(true);
       try {
         const [statusRes, meRes, plansRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/billing/status`, {}),
@@ -174,10 +176,18 @@ export default function PricingPage() {
           const plansBody = (await plansRes.json()) as PlanCatalogResponse;
           setPlanCatalog(plansBody);
         } else {
+          trackPricingEvent("pricing_catalog_load_failed", {
+            status_code: plansRes.status,
+          });
           setError("Unable to load pricing plans right now. Refresh and try again.");
         }
       } catch (loadError) {
+        trackPricingEvent("pricing_catalog_load_failed", {
+          status_code: null,
+        });
         setError((loadError as Error).message);
+      } finally {
+        setIsCatalogLoading(false);
       }
     }
 
@@ -282,7 +292,7 @@ export default function PricingPage() {
         </header>
 
         {error ? (
-          <section className="card error-card pricing-error-card" role="alert">
+          <section className="card error-card pricing-error-card" role="alert" aria-live="assertive">
             <h3>Checkout error</h3>
             <p>{error}</p>
             <p className="pricing-error-help">If this keeps happening, ask your admin to confirm billing configuration.</p>
@@ -290,9 +300,14 @@ export default function PricingPage() {
         ) : null}
 
         <section className="pricing-grid" aria-label="Pricing plans">
-          {plans.length ? plans.map((plan) => {
+          {isCatalogLoading ? (
+            <article className="card pricing-note-card" role="status" aria-live="polite">
+              <p>Loading the latest plan and trial details...</p>
+            </article>
+          ) : plans.length ? plans.map((plan) => {
             const isCurrentPlan = status?.active && status.tier === plan.tier;
             const isBusy = busyTier === plan.tier;
+            const unavailableMessageId = `${plan.tier}-checkout-unavailable-help`;
 
             return (
               <article
@@ -307,7 +322,7 @@ export default function PricingPage() {
 
                 <p className="pricing-card-summary">{plan.summary}</p>
                 <p className="pricing-card-audience">Best for {plan.bestFor}</p>
-                <p className="pricing-card-audience">Up to {plan.limits.inviteLimit} invites and {plan.limits.memberLimit} members</p>
+                <p className="pricing-card-capacity">Up to {plan.limits.inviteLimit} invites and {plan.limits.memberLimit} members</p>
 
                 <p className="pricing-price-row">
                   <span className="plan-price">{plan.monthlyPriceLabel}</span>
@@ -334,6 +349,7 @@ export default function PricingPage() {
                   type="button"
                   onClick={() => void handleCheckout(plan.tier)}
                   disabled={isCurrentPlan || busyTier !== null || !plan.checkoutConfigured}
+                  aria-describedby={!plan.checkoutConfigured ? unavailableMessageId : undefined}
                 >
                   {isCurrentPlan
                     ? "Current plan"
@@ -343,11 +359,17 @@ export default function PricingPage() {
                         ? "Redirecting to checkout..."
                         : `Start ${trialDays}-day trial`}
                 </button>
+
+                {!plan.checkoutConfigured ? (
+                  <p id={unavailableMessageId} className="pricing-plan-unavailable-note">
+                    Checkout setup is in progress for this plan.
+                  </p>
+                ) : null}
               </article>
             );
           }) : (
-            <article className="card pricing-note-card" role="status">
-              <p>Pricing plans are loading. Refresh if this message does not clear.</p>
+            <article className="card pricing-note-card" role="status" aria-live="polite">
+              <p>Pricing plans are currently unavailable. Refresh and try again.</p>
             </article>
           )}
         </section>

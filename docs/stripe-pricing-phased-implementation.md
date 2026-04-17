@@ -78,9 +78,14 @@ Completed:
 - Added backend source-of-truth endpoint `GET /api/billing/plans` for pricing metadata (price, features, limits, trial days, checkout configuration).
 - Refactored web pricing UI to consume backend plan metadata instead of local hardcoded plan data.
 - Added pricing analytics events via `window.dataLayer` for plan selection, checkout start, checkout redirect, and checkout failure reason classification.
+- Started final UX QA pass with accessibility and mobile polish after metadata integration.
+- Improved pricing loading-state accessibility (`aria-busy`, `role=status`, and explicit loading/unavailable messages).
+- Added unavailable-plan helper copy linked to disabled checkout actions for better screen-reader clarity.
+- Added mobile/touch polish for pricing cards (44px CTA touch target, single-column small-screen layout, hover neutralization on touch devices).
+- Added keyboard focus-visible treatment for pricing FAQ summaries.
 
 Pending:
-- Run final UX QA pass for accessibility and mobile visual polish after metadata API integration.
+- Complete authenticated visual QA pass in browser for `/pricing` (desktop + mobile) after signing in with a tenant account.
 
 ## Required Environment Variables
 - `STRIPE_SECRET_KEY`
