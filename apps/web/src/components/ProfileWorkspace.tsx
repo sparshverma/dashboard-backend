@@ -792,31 +792,18 @@ export function ProfileWorkspace() {
             <span className="account-plan-badge">{plan.label.toUpperCase()}</span>
           </div>
 
-          <div className="account-plan-details">
-            <div>
-              <span>Invites included</span>
-              <strong>{inviteLimit}</strong>
-            </div>
-            <div>
-              <span>Plan features</span>
-              <strong>{plan.features.join(" · ")}</strong>
-            </div>
-          </div>
-
           <div className="account-usage-list">
-            {usageSummary.map((usage) => (
-              <div className="account-usage-item" key={usage.label}>
-                <div className="account-usage-row">
-                  <span>{usage.label}</span>
-                  <strong>{usage.value}</strong>
-                </div>
-                <progress className={`account-meter account-meter--${usage.accentClass}`} value={usage.percent} max={100} aria-label={`${usage.label} usage`} />
+            <div className="account-usage-item">
+              <div className="account-usage-row">
+                <span>Time left in billing cycle</span>
+                <strong>{status?.currentPeriodEnd ? `${Math.max(0, Math.floor((status.currentPeriodEnd * 1000 - Date.now()) / (1000 * 60 * 60 * 24)))} days` : "N/A"}</strong>
               </div>
-            ))}
+              <progress className="account-meter account-meter--slate" value={status?.currentPeriodEnd && status?.currentPeriodStart ? Math.max(0, Math.min(100, Math.floor(((status.currentPeriodEnd * 1000 - Date.now()) / (status.currentPeriodEnd * 1000 - status.currentPeriodStart * 1000)) * 100))) : 0} max={100} aria-label="Time left" />
+            </div>
           </div>
 
           <div className="account-plan-footer">
-            <p>{activeFeatures.length} features enabled on your current plan.</p>
+            <p>0 features enabled on your current plan.</p>
             <span>{status?.lastInvoiceStatus ? `Last invoice: ${status.lastInvoiceStatus}` : "Invoices are available in billing history."}</span>
           </div>
         </section>
