@@ -67,6 +67,20 @@ Pending:
   - baseline security headers via `next.config.mjs`
 - Optimized web performance for production by lazy-loading the `xlsx` dependency on export action.
 
+## Phase 7 - Pricing Page Modernization (In Progress)
+Completed:
+- Fixed plan feature marker rendering bug on `/pricing` (escaped marker replaced by icon rendering).
+- Updated trial messaging across pricing experience to 7-day language to match checkout behavior.
+- Redesigned pricing hero and plan cards with stronger hierarchy, audience labels, and clearer CTA copy.
+- Added billing trust indicators (secure billing, cancel-anytime, trial clarity).
+- Added a pricing FAQ section to reduce buyer friction.
+- Improved checkout error messaging with friendlier guidance for temporary configuration issues.
+
+Pending:
+- Move plan metadata (price, features, limits, trial days) to a backend source-of-truth endpoint and consume it in web pricing UI.
+- Add analytics events for plan selection and checkout failure reasons.
+- Run final UX QA pass for accessibility and mobile visual polish after metadata API integration.
+
 ## Required Environment Variables
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`

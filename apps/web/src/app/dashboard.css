@@ -2647,6 +2647,10 @@ button {
 .pricing-page {
   align-content: start;
   gap: 1rem;
+  background:
+    radial-gradient(circle at 14% 0%, rgba(20, 184, 166, 0.09), transparent 32%),
+    radial-gradient(circle at 92% 18%, rgba(139, 92, 246, 0.08), transparent 28%),
+    var(--bg);
 }
 
 .pricing-header {
@@ -2662,6 +2666,45 @@ button {
 
 .pricing-header p {
   margin: 0.2rem 0 0;
+}
+
+.pricing-hero-card {
+  border: 1px solid rgba(20, 184, 166, 0.22);
+  background:
+    linear-gradient(132deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9));
+}
+
+[data-theme="dark"] .pricing-hero-card {
+  background: linear-gradient(132deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.9));
+}
+
+.pricing-hero-copy {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 68ch;
+}
+
+.pricing-header-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+}
+
+.pricing-trial-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 184, 166, 0.45);
+  background: rgba(20, 184, 166, 0.12);
+  color: rgba(15, 23, 42, 0.9);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0.28rem 0.72rem;
+}
+
+[data-theme="dark"] .pricing-trial-pill {
+  color: rgba(236, 253, 245, 0.95);
 }
 
 .pricing-header-meta {
@@ -2686,6 +2729,13 @@ button {
   display: grid;
   gap: 0.85rem;
   text-align: left;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.pricing-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.1);
 }
 
 .pricing-card-head {
@@ -2703,6 +2753,17 @@ button {
 .pricing-card-summary {
   margin: 0;
   color: rgba(15, 23, 42, 0.7);
+}
+
+.pricing-card-audience {
+  margin: -0.2rem 0 0;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.68);
+}
+
+[data-theme="dark"] .pricing-card-audience {
+  color: rgba(186, 230, 253, 0.85);
 }
 
 [data-theme="dark"] .pricing-card-summary {
@@ -2725,6 +2786,16 @@ button {
   color: rgba(248, 250, 252, 0.68);
 }
 
+.pricing-trial-note {
+  margin: -0.25rem 0 0;
+  font-size: 0.82rem;
+  color: rgba(15, 23, 42, 0.62);
+}
+
+[data-theme="dark"] .pricing-trial-note {
+  color: rgba(153, 246, 228, 0.82);
+}
+
 .pricing-feature-list {
   list-style: none;
   padding: 0;
@@ -2743,10 +2814,100 @@ button {
 .pricing-check {
   color: var(--accent);
   font-weight: 700;
+  width: 1rem;
+  height: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.14);
+}
+
+.pricing-check svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: currentColor;
 }
 
 .pricing-card-action {
   margin-top: auto;
+}
+
+.pricing-trust-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.pricing-trust-card {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="dark"] .pricing-trust-card {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.pricing-trust-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.pricing-faq-card {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pricing-faq-head {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.pricing-faq-head h2 {
+  margin: 0;
+}
+
+.pricing-faq-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.pricing-faq-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  padding: 0.5rem 0.75rem;
+}
+
+[data-theme="dark"] .pricing-faq-item {
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.pricing-faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.pricing-faq-item p {
+  margin: 0.48rem 0 0;
+  color: rgba(15, 23, 42, 0.74);
+  font-size: 0.9rem;
+}
+
+[data-theme="dark"] .pricing-faq-item p {
+  color: rgba(248, 250, 252, 0.76);
+}
+
+.pricing-error-card {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.pricing-error-help {
+  margin-top: 0.2rem;
+  font-size: 0.86rem;
+  color: rgba(127, 29, 29, 0.78);
 }
 
 .pricing-note-card p {
@@ -2779,6 +2940,10 @@ button {
   .pricing-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .pricing-header-side {
+    justify-items: start;
   }
 
   .pricing-header-meta {

@@ -21,9 +21,17 @@ type PlanOption = {
   label: string;
   monthlyPrice: string;
   summary: string;
+  bestFor: string;
   features: string[];
   badge?: string;
 };
+
+type FaqItem = {
+  question: string;
+  answer: string;
+};
+
+const TRIAL_DAYS = 7;
 
 const PLAN_OPTIONS: PlanOption[] = [
   {
@@ -31,6 +39,7 @@ const PLAN_OPTIONS: PlanOption[] = [
     label: "Starter",
     monthlyPrice: "$19",
     summary: "For solo operators getting started with AI workflows.",
+    bestFor: "solo operators and early-stage teams",
     features: ["AI recommendations", "10 invites", "10 team members"],
   },
   {
@@ -38,6 +47,7 @@ const PLAN_OPTIONS: PlanOption[] = [
     label: "Pro",
     monthlyPrice: "$39",
     summary: "For growing teams that need deeper analytics and plugin control.",
+    bestFor: "cross-functional teams scaling operations",
     features: ["Everything in Starter", "Advanced analytics", "Plugin configuration"],
     badge: "Most popular",
   },
@@ -46,9 +56,45 @@ const PLAN_OPTIONS: PlanOption[] = [
     label: "Enterprise",
     monthlyPrice: "$99",
     summary: "For larger organizations with advanced operations and exports.",
+    bestFor: "organizations with advanced governance needs",
     features: ["Everything in Pro", "Analytics export", "Organization member management"],
   },
 ];
+
+const TRUST_POINTS = [
+  "Secure billing through Stripe",
+  "Cancel anytime from billing portal",
+  `Every paid plan includes a ${TRIAL_DAYS}-day trial`,
+] as const;
+
+const FAQ_ITEMS: FaqItem[] = [
+  {
+    question: "When does my trial start?",
+    answer: "Your trial starts the moment you complete Stripe checkout. You get full access to all features in your selected plan for 7 days.",
+  },
+  {
+    question: "Can I cancel before trial ends?",
+    answer: "Yes. You can cancel at any time from the Billing area. If you cancel during the trial, no paid renewal is charged.",
+  },
+  {
+    question: "Can I change plans later?",
+    answer: "Yes. You can switch plans from your billing settings as your team grows.",
+  },
+];
+
+function toFriendlyCheckoutError(message: string): string {
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes("not configured")) {
+    return "Pricing is being updated right now. Please try again shortly.";
+  }
+
+  if (normalized.includes("customer email")) {
+    return "We could not detect your billing email. Refresh the page and try again.";
+  }
+
+  return message;
+}
 
 export default function PricingPage() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -122,7 +168,7 @@ export default function PricingPage() {
 
       window.location.assign(checkout.url);
     } catch (checkoutError) {
-      setError((checkoutError as Error).message);
+      setError(toFriendlyCheckoutError((checkoutError as Error).message));
       setBusyTier(null);
     }
   }
@@ -130,22 +176,26 @@ export default function PricingPage() {
   return (
     <AuthGate>
       <div className="billing-page pricing-page" role="main">
-        <header className="card pricing-header">
-          <div>
+        <header className="card pricing-header pricing-hero-card">
+          <div className="pricing-hero-copy">
             <p className="kicker">Pricing</p>
-            <h1>Pick your plan</h1>
-            <p>Choose Starter, Pro, or Enterprise and continue directly to Stripe checkout.</p>
+            <h1>Pick the right plan for your team</h1>
+            <p>Start with a {TRIAL_DAYS}-day trial on any paid plan and upgrade your workflow with secure Stripe checkout.</p>
           </div>
-          <div className="pricing-header-meta">
-            <span>Billing cadence</span>
-            <strong>Monthly subscription</strong>
+          <div className="pricing-header-side">
+            <span className="pricing-trial-pill">{TRIAL_DAYS}-day free trial</span>
+            <div className="pricing-header-meta" aria-label="Billing cadence">
+              <span>Billing cadence</span>
+              <strong>Monthly subscription</strong>
+            </div>
           </div>
         </header>
 
         {error ? (
-          <section className="card error-card" role="alert">
+          <section className="card error-card pricing-error-card" role="alert">
             <h3>Checkout error</h3>
             <p>{error}</p>
+            <p className="pricing-error-help">If this keeps happening, ask your admin to confirm billing configuration.</p>
           </section>
         ) : null}
 
@@ -166,16 +216,23 @@ export default function PricingPage() {
                 </div>
 
                 <p className="pricing-card-summary">{plan.summary}</p>
+                <p className="pricing-card-audience">Best for {plan.bestFor}</p>
 
                 <p className="pricing-price-row">
                   <span className="plan-price">{plan.monthlyPrice}</span>
                   <span className="pricing-per">/month</span>
                 </p>
 
+                <p className="pricing-trial-note">Includes a {TRIAL_DAYS}-day free trial</p>
+
                 <ul className="pricing-feature-list">
                   {plan.features.map((feature) => (
                     <li key={feature}>
-                      <span className="pricing-check">\u2713</span>
+                      <span className="pricing-check" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" focusable="false" aria-hidden="true">
+                          <path d="M6.4 11.2 3.6 8.4l-1 1 3.8 3.8L13.4 6.2l-1-1-6 6z" />
+                        </svg>
+                      </span>
                       <span>{feature}</span>
                     </li>
                   ))}
@@ -187,17 +244,38 @@ export default function PricingPage() {
                   onClick={() => void handleCheckout(plan.tier)}
                   disabled={isCurrentPlan || busyTier !== null}
                 >
-                  {isCurrentPlan ? "Current plan" : isBusy ? "Redirecting..." : `Choose ${plan.label}`}
+                  {isCurrentPlan ? "Current plan" : isBusy ? "Redirecting to checkout..." : `Start ${TRIAL_DAYS}-day trial`}
                 </button>
               </article>
             );
           })}
         </section>
 
+        <section className="pricing-trust-grid" aria-label="Billing trust indicators">
+          {TRUST_POINTS.map((point) => (
+            <article key={point} className="card pricing-trust-card">
+              <p>{point}</p>
+            </article>
+          ))}
+        </section>
+
+        <section className="card pricing-faq-card" aria-label="Pricing FAQ">
+          <div className="pricing-faq-head">
+            <p className="kicker">Need clarity?</p>
+            <h2>Pricing FAQ</h2>
+          </div>
+          <div className="pricing-faq-list">
+            {FAQ_ITEMS.map((item) => (
+              <details key={item.question} className="pricing-faq-item">
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
         <section className="card pricing-note-card">
-          <p>
-            Your selected plan starts immediately in Stripe Checkout. You can manage payment methods or cancel from your billing portal anytime.
-          </p>
+          <p>Your selected plan starts immediately in Stripe Checkout. Payment methods and cancellations are always managed from your billing portal.</p>
         </section>
       </div>
     </AuthGate>
