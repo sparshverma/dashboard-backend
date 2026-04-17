@@ -84,6 +84,39 @@ describe("BillingService", () => {
     expect(result.id).toBe("cs_123");
   });
 
+  it("returns backend plan catalog metadata", () => {
+    const catalog = service.getPlanCatalog();
+
+    expect(catalog).toEqual(
+      expect.objectContaining({
+        trialDays: 7,
+        currency: "USD",
+        cadence: "month",
+      }),
+    );
+    expect(catalog.plans).toHaveLength(3);
+    expect(catalog.plans).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tier: "pro",
+          monthlyPriceLabel: "$39",
+          trialDays: 7,
+          checkoutConfigured: true,
+          limits: { inviteLimit: 25, memberLimit: 25 },
+        }),
+      ]),
+    );
+  });
+
+  it("marks plan catalog entries as not configured when Stripe price env is missing", () => {
+    delete process.env.STRIPE_PRICE_ENTERPRISE;
+
+    const catalog = service.getPlanCatalog();
+    const enterprisePlan = catalog.plans.find((plan) => plan.tier === "enterprise");
+
+    expect(enterprisePlan?.checkoutConfigured).toBe(false);
+  });
+
   it("syncs subscription changes from webhook", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_123";
 

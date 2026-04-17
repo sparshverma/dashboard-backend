@@ -16,14 +16,32 @@ type CheckoutResponse = {
   url?: string;
 };
 
-type PlanOption = {
+type BillingPlan = {
   tier: PaidTier;
   label: string;
-  monthlyPrice: string;
+  monthlyPriceUsd: number;
+  monthlyPriceLabel: string;
   summary: string;
   bestFor: string;
   features: string[];
   badge?: string;
+  limits: {
+    inviteLimit: number;
+    memberLimit: number;
+  };
+  trialDays: number;
+  checkoutConfigured: boolean;
+};
+
+type PlanCatalogResponse = {
+  trialDays: number;
+  currency: string;
+  cadence: string;
+  plans: BillingPlan[];
+};
+
+type CheckoutRequestError = Error & {
+  statusCode?: number;
 };
 
 type FaqItem = {
@@ -31,56 +49,82 @@ type FaqItem = {
   answer: string;
 };
 
-const TRIAL_DAYS = 7;
+type CheckoutErrorReason =
+  | "plan_not_configured"
+  | "missing_customer_email"
+  | "missing_checkout_url"
+  | "api_client_error"
+  | "api_server_error"
+  | "unknown";
 
-const PLAN_OPTIONS: PlanOption[] = [
-  {
-    tier: "starter",
-    label: "Starter",
-    monthlyPrice: "$19",
-    summary: "For solo operators getting started with AI workflows.",
-    bestFor: "solo operators and early-stage teams",
-    features: ["AI recommendations", "10 invites", "10 team members"],
-  },
-  {
-    tier: "pro",
-    label: "Pro",
-    monthlyPrice: "$39",
-    summary: "For growing teams that need deeper analytics and plugin control.",
-    bestFor: "cross-functional teams scaling operations",
-    features: ["Everything in Starter", "Advanced analytics", "Plugin configuration"],
-    badge: "Most popular",
-  },
-  {
-    tier: "enterprise",
-    label: "Enterprise",
-    monthlyPrice: "$99",
-    summary: "For larger organizations with advanced operations and exports.",
-    bestFor: "organizations with advanced governance needs",
-    features: ["Everything in Pro", "Analytics export", "Organization member management"],
-  },
-];
+const DEFAULT_TRIAL_DAYS = 7;
 
-const TRUST_POINTS = [
-  "Secure billing through Stripe",
-  "Cancel anytime from billing portal",
-  `Every paid plan includes a ${TRIAL_DAYS}-day trial`,
-] as const;
+function buildTrustPoints(trialDays: number): string[] {
+  return [
+    "Secure billing through Stripe",
+    "Cancel anytime from billing portal",
+    `Every paid plan includes a ${trialDays}-day trial`,
+  ];
+}
 
-const FAQ_ITEMS: FaqItem[] = [
-  {
-    question: "When does my trial start?",
-    answer: "Your trial starts the moment you complete Stripe checkout. You get full access to all features in your selected plan for 7 days.",
-  },
-  {
-    question: "Can I cancel before trial ends?",
-    answer: "Yes. You can cancel at any time from the Billing area. If you cancel during the trial, no paid renewal is charged.",
-  },
-  {
-    question: "Can I change plans later?",
-    answer: "Yes. You can switch plans from your billing settings as your team grows.",
-  },
-];
+function buildFaqItems(trialDays: number): FaqItem[] {
+  return [
+    {
+      question: "When does my trial start?",
+      answer: `Your trial starts the moment you complete Stripe checkout. You get full access to all features in your selected plan for ${trialDays} days.`,
+    },
+    {
+      question: "Can I cancel before trial ends?",
+      answer: "Yes. You can cancel at any time from the Billing area. If you cancel during the trial, no paid renewal is charged.",
+    },
+    {
+      question: "Can I change plans later?",
+      answer: "Yes. You can switch plans from your billing settings as your team grows.",
+    },
+  ];
+}
+
+function classifyCheckoutError(message: string, statusCode?: number): CheckoutErrorReason {
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes("not configured")) {
+    return "plan_not_configured";
+  }
+
+  if (normalized.includes("customer email")) {
+    return "missing_customer_email";
+  }
+
+  if (normalized.includes("checkout url")) {
+    return "missing_checkout_url";
+  }
+
+  if (statusCode && statusCode >= 500) {
+    return "api_server_error";
+  }
+
+  if (statusCode && statusCode >= 400) {
+    return "api_client_error";
+  }
+
+  return "unknown";
+}
+
+function trackPricingEvent(event: string, payload: Record<string, string | number | boolean | null> = {}) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const analyticsWindow = window as Window & {
+    dataLayer?: Array<Record<string, unknown>>;
+  };
+
+  if (!Array.isArray(analyticsWindow.dataLayer)) {
+    analyticsWindow.dataLayer = [];
+  }
+
+  analyticsWindow.dataLayer.push({ event, ...payload });
+}
 
 function toFriendlyCheckoutError(message: string): string {
   const normalized = message.toLowerCase();
@@ -98,17 +142,23 @@ function toFriendlyCheckoutError(message: string): string {
 
 export default function PricingPage() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
+  const [planCatalog, setPlanCatalog] = useState<PlanCatalogResponse | null>(null);
   const [customerEmail, setCustomerEmail] = useState<string>("");
   const [busyTier, setBusyTier] = useState<PaidTier | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const trialDays = planCatalog?.trialDays ?? DEFAULT_TRIAL_DAYS;
+  const trustPoints = buildTrustPoints(trialDays);
+  const faqItems = buildFaqItems(trialDays);
+  const plans = planCatalog?.plans ?? [];
 
   useEffect(() => {
     async function loadContext() {
       setError(null);
       try {
-        const [statusRes, meRes] = await Promise.all([
+        const [statusRes, meRes, plansRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/billing/status`, {}),
           fetchWithAuth(`${API_BASE}/auth/me`, {}),
+          fetchWithAuth(`${API_BASE}/billing/plans`, {}),
         ]);
 
         if (statusRes.ok) {
@@ -118,6 +168,13 @@ export default function PricingPage() {
         if (meRes.ok) {
           const me = (await meRes.json()) as { email?: string };
           setCustomerEmail(me.email?.trim() || "");
+        }
+
+        if (plansRes.ok) {
+          const plansBody = (await plansRes.json()) as PlanCatalogResponse;
+          setPlanCatalog(plansBody);
+        } else {
+          setError("Unable to load pricing plans right now. Refresh and try again.");
         }
       } catch (loadError) {
         setError((loadError as Error).message);
@@ -130,6 +187,28 @@ export default function PricingPage() {
   async function handleCheckout(tier: PaidTier) {
     setBusyTier(tier);
     setError(null);
+
+    const selectedPlan = planCatalog?.plans.find((plan) => plan.tier === tier);
+    trackPricingEvent("pricing_plan_selected", {
+      tier,
+      source: "pricing_page",
+    });
+    trackPricingEvent("billing_checkout_started", {
+      tier,
+      has_customer_email: Boolean(customerEmail),
+      checkout_configured: selectedPlan?.checkoutConfigured ?? null,
+    });
+
+    if (selectedPlan && !selectedPlan.checkoutConfigured) {
+      trackPricingEvent("billing_checkout_failed", {
+        tier,
+        reason: "plan_not_configured",
+        status_code: null,
+      });
+      setError(toFriendlyCheckoutError("Billing checkout is not configured for this plan yet"));
+      setBusyTier(null);
+      return;
+    }
 
     try {
       const returnOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
@@ -158,7 +237,9 @@ export default function PricingPage() {
           // Keep fallback message when error response is not JSON.
         }
 
-        throw new Error(message);
+        const checkoutError = new Error(message) as CheckoutRequestError;
+        checkoutError.statusCode = response.status;
+        throw checkoutError;
       }
 
       const checkout = (await response.json()) as CheckoutResponse;
@@ -166,9 +247,18 @@ export default function PricingPage() {
         throw new Error("Stripe checkout URL was not returned by the API");
       }
 
+      trackPricingEvent("billing_checkout_redirect", {
+        tier,
+      });
       window.location.assign(checkout.url);
     } catch (checkoutError) {
-      setError(toFriendlyCheckoutError((checkoutError as Error).message));
+      const requestError = checkoutError as CheckoutRequestError;
+      trackPricingEvent("billing_checkout_failed", {
+        tier,
+        reason: classifyCheckoutError(requestError.message, requestError.statusCode),
+        status_code: requestError.statusCode ?? null,
+      });
+      setError(toFriendlyCheckoutError(requestError.message));
       setBusyTier(null);
     }
   }
@@ -180,10 +270,10 @@ export default function PricingPage() {
           <div className="pricing-hero-copy">
             <p className="kicker">Pricing</p>
             <h1>Pick the right plan for your team</h1>
-            <p>Start with a {TRIAL_DAYS}-day trial on any paid plan and upgrade your workflow with secure Stripe checkout.</p>
+            <p>Start with a {trialDays}-day trial on any paid plan and upgrade your workflow with secure Stripe checkout.</p>
           </div>
           <div className="pricing-header-side">
-            <span className="pricing-trial-pill">{TRIAL_DAYS}-day free trial</span>
+            <span className="pricing-trial-pill">{trialDays}-day free trial</span>
             <div className="pricing-header-meta" aria-label="Billing cadence">
               <span>Billing cadence</span>
               <strong>Monthly subscription</strong>
@@ -200,7 +290,7 @@ export default function PricingPage() {
         ) : null}
 
         <section className="pricing-grid" aria-label="Pricing plans">
-          {PLAN_OPTIONS.map((plan) => {
+          {plans.length ? plans.map((plan) => {
             const isCurrentPlan = status?.active && status.tier === plan.tier;
             const isBusy = busyTier === plan.tier;
 
@@ -217,13 +307,14 @@ export default function PricingPage() {
 
                 <p className="pricing-card-summary">{plan.summary}</p>
                 <p className="pricing-card-audience">Best for {plan.bestFor}</p>
+                <p className="pricing-card-audience">Up to {plan.limits.inviteLimit} invites and {plan.limits.memberLimit} members</p>
 
                 <p className="pricing-price-row">
-                  <span className="plan-price">{plan.monthlyPrice}</span>
+                  <span className="plan-price">{plan.monthlyPriceLabel}</span>
                   <span className="pricing-per">/month</span>
                 </p>
 
-                <p className="pricing-trial-note">Includes a {TRIAL_DAYS}-day free trial</p>
+                <p className="pricing-trial-note">Includes a {plan.trialDays}-day free trial</p>
 
                 <ul className="pricing-feature-list">
                   {plan.features.map((feature) => (
@@ -242,17 +333,27 @@ export default function PricingPage() {
                   className="account-save-button pricing-card-action"
                   type="button"
                   onClick={() => void handleCheckout(plan.tier)}
-                  disabled={isCurrentPlan || busyTier !== null}
+                  disabled={isCurrentPlan || busyTier !== null || !plan.checkoutConfigured}
                 >
-                  {isCurrentPlan ? "Current plan" : isBusy ? "Redirecting to checkout..." : `Start ${TRIAL_DAYS}-day trial`}
+                  {isCurrentPlan
+                    ? "Current plan"
+                    : !plan.checkoutConfigured
+                      ? "Temporarily unavailable"
+                      : isBusy
+                        ? "Redirecting to checkout..."
+                        : `Start ${trialDays}-day trial`}
                 </button>
               </article>
             );
-          })}
+          }) : (
+            <article className="card pricing-note-card" role="status">
+              <p>Pricing plans are loading. Refresh if this message does not clear.</p>
+            </article>
+          )}
         </section>
 
         <section className="pricing-trust-grid" aria-label="Billing trust indicators">
-          {TRUST_POINTS.map((point) => (
+          {trustPoints.map((point) => (
             <article key={point} className="card pricing-trust-card">
               <p>{point}</p>
             </article>
@@ -265,7 +366,7 @@ export default function PricingPage() {
             <h2>Pricing FAQ</h2>
           </div>
           <div className="pricing-faq-list">
-            {FAQ_ITEMS.map((item) => (
+            {faqItems.map((item) => (
               <details key={item.question} className="pricing-faq-item">
                 <summary>{item.question}</summary>
                 <p>{item.answer}</p>

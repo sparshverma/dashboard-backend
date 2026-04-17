@@ -24,11 +24,34 @@ type FeatureKey =
 type PlanTier = "free" | "starter" | "pro" | "enterprise";
 type CheckoutTier = Exclude<PlanTier, "free">;
 
+type PlanCatalogEntry = {
+  tier: CheckoutTier;
+  label: string;
+  monthlyPriceUsd: number;
+  monthlyPriceLabel: string;
+  summary: string;
+  bestFor: string;
+  features: string[];
+  badge?: string;
+  limits: { inviteLimit: number; memberLimit: number };
+  trialDays: number;
+  checkoutConfigured: boolean;
+};
+
+type PlanCatalogResponse = {
+  trialDays: number;
+  currency: "USD";
+  cadence: "month";
+  plans: PlanCatalogEntry[];
+};
+
 const CHECKOUT_PRICE_ENV_BY_TIER: Record<CheckoutTier, "STRIPE_PRICE_STARTER" | "STRIPE_PRICE_PRO" | "STRIPE_PRICE_ENTERPRISE"> = {
   starter: "STRIPE_PRICE_STARTER",
   pro: "STRIPE_PRICE_PRO",
   enterprise: "STRIPE_PRICE_ENTERPRISE",
 };
+
+const CHECKOUT_TRIAL_DAYS = 7;
 
 const TRUSTED_CHECKOUT_ORIGIN_PATTERNS = [
   /^https:\/\/([a-z0-9-]+\.)*zitboard\.dev$/i,
@@ -55,6 +78,37 @@ const PLAN_LIMITS: Record<PlanTier, { inviteLimit: number; memberLimit: number }
   starter: { inviteLimit: 10, memberLimit: 10 },
   pro: { inviteLimit: 25, memberLimit: 25 },
   enterprise: { inviteLimit: 100, memberLimit: 100 },
+};
+
+const CHECKOUT_PLAN_DISPLAY: Record<
+  CheckoutTier,
+  Omit<PlanCatalogEntry, "tier" | "limits" | "trialDays" | "checkoutConfigured">
+> = {
+  starter: {
+    label: "Starter",
+    monthlyPriceUsd: 19,
+    monthlyPriceLabel: "$19",
+    summary: "For solo operators getting started with AI workflows.",
+    bestFor: "solo operators and early-stage teams",
+    features: ["AI recommendations", "10 invites", "10 team members"],
+  },
+  pro: {
+    label: "Pro",
+    monthlyPriceUsd: 39,
+    monthlyPriceLabel: "$39",
+    summary: "For growing teams that need deeper analytics and plugin control.",
+    bestFor: "cross-functional teams scaling operations",
+    features: ["Everything in Starter", "Advanced analytics", "Plugin configuration"],
+    badge: "Most popular",
+  },
+  enterprise: {
+    label: "Enterprise",
+    monthlyPriceUsd: 99,
+    monthlyPriceLabel: "$99",
+    summary: "For larger organizations with advanced operations and exports.",
+    bestFor: "organizations with advanced governance needs",
+    features: ["Everything in Pro", "Analytics export", "Organization member management"],
+  },
 };
 
 @Injectable()
@@ -109,7 +163,7 @@ export class BillingService {
       line_items: [{ price: priceId, quantity: 1 }],
       customer_email: normalizedEmail,
       subscription_data: {
-        trial_period_days: 7,
+        trial_period_days: CHECKOUT_TRIAL_DAYS,
         metadata: { tenantId, tier },
       },
       success_url: `${frontendUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -285,6 +339,28 @@ export class BillingService {
       active: status.active,
       features,
       ...limits,
+    };
+  }
+
+  getPlanCatalog(): PlanCatalogResponse {
+    const plans: PlanCatalogEntry[] = ["starter", "pro", "enterprise"].map((tier) => {
+      const priceEnvKey = CHECKOUT_PRICE_ENV_BY_TIER[tier];
+      const display = CHECKOUT_PLAN_DISPLAY[tier];
+
+      return {
+        tier,
+        ...display,
+        limits: { ...PLAN_LIMITS[tier] },
+        trialDays: CHECKOUT_TRIAL_DAYS,
+        checkoutConfigured: Boolean(process.env[priceEnvKey]),
+      };
+    });
+
+    return {
+      trialDays: CHECKOUT_TRIAL_DAYS,
+      currency: "USD",
+      cadence: "month",
+      plans,
     };
   }
 

@@ -87,6 +87,25 @@ describe("Phase 1 workflows (integration)", () => {
     createCheckoutSession: jest.fn().mockResolvedValue({ id: "cs_test", url: "https://checkout.test/session" }),
     handleWebhook: jest.fn().mockResolvedValue({ received: true }),
     ensureFeatureAccess: jest.fn().mockResolvedValue(undefined),
+    getPlanCatalog: jest.fn().mockReturnValue({
+      trialDays: 7,
+      currency: "USD",
+      cadence: "month",
+      plans: [
+        {
+          tier: "starter",
+          label: "Starter",
+          monthlyPriceUsd: 19,
+          monthlyPriceLabel: "$19",
+          summary: "Starter plan",
+          bestFor: "small teams",
+          features: ["AI recommendations"],
+          limits: { inviteLimit: 10, memberLimit: 10 },
+          trialDays: 7,
+          checkoutConfigured: true,
+        },
+      ],
+    }),
   };
 
   const aiMock = {
@@ -269,6 +288,14 @@ describe("Phase 1 workflows (integration)", () => {
       .send({ tier: "pro", customerEmail: "owner@example.com" })
       .expect(201);
     expect(billingMock.createCheckoutSession).toHaveBeenCalled();
+
+    const plansResponse = await request(app.getHttpServer())
+      .get("/billing/plans")
+      .set("authorization", `Bearer ${token}`)
+      .set("x-tenant-id", "tenant-a")
+      .expect(200);
+    expect(plansResponse.body).toEqual(expect.objectContaining({ trialDays: 7 }));
+    expect(billingMock.getPlanCatalog).toHaveBeenCalled();
 
     await request(app.getHttpServer())
       .get("/sales/trends")

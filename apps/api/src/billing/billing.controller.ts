@@ -40,6 +40,13 @@ class SubscriptionSyncDto {
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
 
+  @Get("plans")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("owner", "admin", "member")
+  plans() {
+    return this.billing.getPlanCatalog();
+  }
+
   @Get("status")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("owner", "admin", "member")

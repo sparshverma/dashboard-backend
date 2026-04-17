@@ -75,10 +75,11 @@ Completed:
 - Added billing trust indicators (secure billing, cancel-anytime, trial clarity).
 - Added a pricing FAQ section to reduce buyer friction.
 - Improved checkout error messaging with friendlier guidance for temporary configuration issues.
+- Added backend source-of-truth endpoint `GET /api/billing/plans` for pricing metadata (price, features, limits, trial days, checkout configuration).
+- Refactored web pricing UI to consume backend plan metadata instead of local hardcoded plan data.
+- Added pricing analytics events via `window.dataLayer` for plan selection, checkout start, checkout redirect, and checkout failure reason classification.
 
 Pending:
-- Move plan metadata (price, features, limits, trial days) to a backend source-of-truth endpoint and consume it in web pricing UI.
-- Add analytics events for plan selection and checkout failure reasons.
 - Run final UX QA pass for accessibility and mobile visual polish after metadata API integration.
 
 ## Required Environment Variables
