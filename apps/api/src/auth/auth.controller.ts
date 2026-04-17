@@ -50,6 +50,12 @@ class SupabaseLoginDto {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Get("public-config")
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  publicConfig() {
+    return this.auth.getPublicAuthConfig();
+  }
+
   private serializeCookie(
     name: string,
     value: string,

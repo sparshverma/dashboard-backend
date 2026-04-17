@@ -42,6 +42,8 @@ export class AuthService {
   private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
   private readonly backendApiUrl =
     process.env.BACKEND_API_URL || `${(process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io").replace(/\/+$/, "")}/api`;
+  private readonly publicSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  private readonly publicSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
   private readonly supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   private readonly supabaseKey =
     process.env.SUPABASE_KEY ||
@@ -50,6 +52,14 @@ export class AuthService {
     "";
 
   constructor(private readonly audit: AuditService) {}
+
+  getPublicAuthConfig() {
+    return {
+      supabaseUrl: this.publicSupabaseUrl,
+      supabaseAnonKey: this.publicSupabaseAnonKey,
+      configured: !!(this.publicSupabaseUrl && this.publicSupabaseAnonKey),
+    };
+  }
 
   private providerFromValue(provider: string): OAuthProvider {
     if (provider === "google" || provider === "microsoft" || provider === "twitter" || provider === "auth0" || provider === "clerk") {
