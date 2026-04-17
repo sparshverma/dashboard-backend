@@ -14,7 +14,7 @@
 - Use Task List for team actions.
 
 ## Billing
-- Start with 14-day trial.
+- Start with 7-day trial.
 - Upgrade from Billing page to Starter/Growth/Enterprise.
 - Stripe handles secure subscription lifecycle and invoices.
 

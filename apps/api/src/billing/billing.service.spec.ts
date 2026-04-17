@@ -78,6 +78,7 @@ describe("BillingService", () => {
         line_items: [{ price: "price_pro", quantity: 1 }],
         customer_email: "owner@example.com",
         client_reference_id: "tenant-a",
+        subscription_data: expect.objectContaining({ trial_period_days: 7 }),
       }),
     );
     expect(result.id).toBe("cs_123");

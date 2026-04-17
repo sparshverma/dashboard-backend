@@ -30,6 +30,7 @@ Created recurring monthly prices:
   - `STRIPE_PRICE_STARTER`
   - `STRIPE_PRICE_PRO`
   - `STRIPE_PRICE_ENTERPRISE`
+- Set Stripe checkout free trial duration to 7 days (`trial_period_days: 7`).
 - Added explicit email validation and checkout metadata.
 - Updated checkout success/cancel URLs to:
   - `/checkout/success?session_id={CHECKOUT_SESSION_ID}`

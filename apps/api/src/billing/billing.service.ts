@@ -109,7 +109,7 @@ export class BillingService {
       line_items: [{ price: priceId, quantity: 1 }],
       customer_email: normalizedEmail,
       subscription_data: {
-        trial_period_days: 14,
+        trial_period_days: 7,
         metadata: { tenantId, tier },
       },
       success_url: `${frontendUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
