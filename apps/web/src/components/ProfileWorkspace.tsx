@@ -105,12 +105,7 @@ type TeamMember = {
   accent: string;
 };
 
-type UsageItem = {
-  label: string;
-  value: string;
-  percent: number;
-  accentClass: "accent" | "amber" | "rose" | "emerald";
-};
+// UsageItem removed
 
 const PLAN_OPTIONS = [
   { tier: "free", label: "Free", price: "$0/mo", features: ["Basic dashboard access"], inviteLimit: 5, memberLimit: 5 },
@@ -285,14 +280,7 @@ function toTeamMembers(organization: OrganizationResponse | null, currentEmail?:
   }) ?? [];
 }
 
-function buildUsageSummary(teamSize: number, inviteLimit: number): UsageItem[] {
-  return [
-    { label: "Contacts", value: "2,340 / 5,000", percent: 47, accentClass: "accent" },
-    { label: "Storage", value: "7.2 GB / 10 GB", percent: 72, accentClass: "amber" },
-    { label: "API calls (this month)", value: "9,810 / 10,000", percent: 98, accentClass: "rose" },
-    { label: "Team seats", value: `${teamSize} / ${inviteLimit}`, percent: Math.min(100, Math.round((teamSize / Math.max(inviteLimit, 1)) * 100)), accentClass: "emerald" },
-  ];
-}
+// buildUsageSummary removed
 
 function readStoredValue<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -388,7 +376,24 @@ export function ProfileWorkspace() {
   const renewalLabel = status?.currentPeriodEnd ? formatDate(status.currentPeriodEnd) : "May 8, 2026";
   const planLabel = status?.plan || `${plan.label} Plan`;
   const inviteLimit = entitlements?.inviteLimit ?? plan.inviteLimit;
-  const usageSummary = useMemo(() => buildUsageSummary(teamMembers.length, inviteLimit), [inviteLimit, teamMembers.length]);
+
+  // Optimize calculations for Plan & Usage remaining days
+  const timeRemaining = useMemo(() => {
+    if (!status?.currentPeriodEnd) return { days: null, percent: 0 };
+    
+    const endMs = Number(status.currentPeriodEnd) * 1000;
+    const startMs = status.currentPeriodStart ? Number(status.currentPeriodStart) * 1000 : 0;
+    const now = Date.now();
+    
+    const daysLeft = Math.max(0, Math.floor((endMs - now) / (1000 * 60 * 60 * 24)));
+    
+    let percentLeft = 0;
+    if (startMs && endMs > startMs) {
+      percentLeft = Math.max(0, Math.min(100, Math.floor(((endMs - now) / (endMs - startMs)) * 100)));
+    }
+    
+    return { days: daysLeft, percent: percentLeft };
+  }, [status?.currentPeriodStart, status?.currentPeriodEnd]);
 
   const activeFeatures = entitlements?.features ?? [];
   const hasDunning = Boolean(status?.dunningStatus);
@@ -796,9 +801,16 @@ export function ProfileWorkspace() {
             <div className="account-usage-item">
               <div className="account-usage-row">
                 <span>Time left in billing cycle</span>
-                <strong>{status?.currentPeriodEnd ? `${Math.max(0, Math.floor((status.currentPeriodEnd * 1000 - Date.now()) / (1000 * 60 * 60 * 24)))} days` : "N/A"}</strong>
+                <strong>
+                  {timeRemaining.days !== null ? `${timeRemaining.days} days` : "N/A"}
+                </strong>
               </div>
-              <progress className="account-meter account-meter--slate" value={status?.currentPeriodEnd && status?.currentPeriodStart ? Math.max(0, Math.min(100, Math.floor(((status.currentPeriodEnd * 1000 - Date.now()) / (status.currentPeriodEnd * 1000 - status.currentPeriodStart * 1000)) * 100))) : 0} max={100} aria-label="Time left" />
+              <progress
+                className="account-meter account-meter--slate"
+                value={timeRemaining.percent}
+                max={100}
+                aria-label="Time left"
+              />
             </div>
           </div>
 
