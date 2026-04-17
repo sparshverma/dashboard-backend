@@ -14,13 +14,11 @@ import {
   UserSearch,
   UsersRound,
 } from "lucide-react";
-import { clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { DashboardWidgetRegistry } from "./DashboardWidgetRegistry";
 import { PluginSetup } from "./PluginSetup";
 import { OrganizationManager } from "./OrganizationManager";
-import { API_BASE } from "../lib/auth";
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
 const BILLING_ROUTE = "/billing" as const;
 
 const crmLinks = [
@@ -89,10 +87,10 @@ export function DashboardShell() {
     async function load() {
       try {
         const [salesRes, forecastRes, hiringRes, recsRes] = await Promise.all([
-          fetchWithAuth(`${API_BASE}/api/analytics/sales-trend`, {}, TENANT),
-          fetchWithAuth(`${API_BASE}/api/analytics/sales-forecast`, {}, TENANT),
-          fetchWithAuth(`${API_BASE}/api/analytics/hiring-funnel`, {}, TENANT),
-          fetchWithAuth(`${API_BASE}/api/analytics/recommendations`, {}, TENANT),
+          fetchWithAuth(`${API_BASE}/analytics/sales-trend`, {}),
+          fetchWithAuth(`${API_BASE}/analytics/sales-forecast`, {}),
+          fetchWithAuth(`${API_BASE}/analytics/hiring-funnel`, {}),
+          fetchWithAuth(`${API_BASE}/analytics/recommendations`, {}),
         ]);
 
         if ([salesRes, forecastRes, hiringRes, recsRes].some((response) => response.status === 401 || response.status === 403)) {

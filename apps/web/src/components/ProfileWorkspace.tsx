@@ -5,8 +5,6 @@ import Image from "next/image";
 import * as XLSX from "xlsx";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
-
 type BillingStatus = {
   tier: "free" | "starter" | "pro" | "enterprise";
   active: boolean;
@@ -336,11 +334,11 @@ export function ProfileWorkspace() {
 
     try {
       const [statusRes, entitlementsRes, meRes, onboardingRes, organizationRes] = await Promise.all([
-        fetchWithAuth(`${API_BASE}/billing/status`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/billing/entitlements`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/auth/me`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/onboarding/status`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/organization`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/billing/status`, {}),
+        fetchWithAuth(`${API_BASE}/billing/entitlements`, {}),
+        fetchWithAuth(`${API_BASE}/auth/me`, {}),
+        fetchWithAuth(`${API_BASE}/onboarding/status`, {}),
+        fetchWithAuth(`${API_BASE}/organization`, {}),
       ]);
 
       if (!statusRes.ok || !entitlementsRes.ok) {
@@ -398,7 +396,7 @@ export function ProfileWorkspace() {
   async function handleCancel() {
     setActionBusy(true);
     try {
-      await fetchWithAuth(`${API_BASE}/billing/cancel`, { method: "POST" }, TENANT);
+      await fetchWithAuth(`${API_BASE}/billing/cancel`, { method: "POST" });
       await loadBilling();
       setBannerMessage("Cancellation scheduled for the current billing cycle.");
     } catch (err) {
@@ -411,7 +409,7 @@ export function ProfileWorkspace() {
   async function handleResume() {
     setActionBusy(true);
     try {
-      await fetchWithAuth(`${API_BASE}/billing/resume`, { method: "POST" }, TENANT);
+      await fetchWithAuth(`${API_BASE}/billing/resume`, { method: "POST" });
       await loadBilling();
       setBannerMessage("Subscription resumed.");
     } catch (err) {
@@ -424,7 +422,7 @@ export function ProfileWorkspace() {
   async function handlePortal() {
     setActionBusy(true);
     try {
-      const res = await fetchWithAuth(`${API_BASE}/billing/portal`, { method: "POST" }, TENANT);
+      const res = await fetchWithAuth(`${API_BASE}/billing/portal`, { method: "POST" });
       if (res.ok) {
         const data = (await res.json()) as { url: string };
         window.open(data.url, "_blank", "noopener,noreferrer");
@@ -437,7 +435,7 @@ export function ProfileWorkspace() {
   }
 
   async function loadOrganization() {
-    const res = await fetchWithAuth(`${API_BASE}/organization`, {}, TENANT);
+    const res = await fetchWithAuth(`${API_BASE}/organization`, {});
     if (!res.ok) {
       setOrganization(null);
       setTeamMembers([]);
@@ -453,8 +451,8 @@ export function ProfileWorkspace() {
   async function loadBilling() {
     try {
       const [statusRes, entitlementsRes] = await Promise.all([
-        fetchWithAuth(`${API_BASE}/billing/status`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/billing/entitlements`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/billing/status`, {}),
+        fetchWithAuth(`${API_BASE}/billing/entitlements`, {}),
       ]);
 
       if (!statusRes.ok || !entitlementsRes.ok) {
@@ -510,7 +508,6 @@ export function ProfileWorkspace() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, fullName, role: "member" }),
         },
-        TENANT,
       );
 
       if (!res.ok) {
@@ -598,7 +595,6 @@ export function ProfileWorkspace() {
             },
           }),
         },
-        TENANT,
       );
 
       if (!res.ok) {

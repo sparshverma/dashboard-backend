@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
-
 type Member = {
   id: string;
   userId: string;
@@ -35,7 +33,7 @@ export function OrganizationManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchWithAuth(`${API_BASE}/organization`, {}, TENANT);
+      const res = await fetchWithAuth(`${API_BASE}/organization`, {});
       if (!res.ok) throw new Error("Failed to load organization");
       const data = (await res.json()) as OrgInfo;
       setOrg(data);
@@ -55,7 +53,7 @@ export function OrganizationManager() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: orgName }),
-      }, TENANT);
+      });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -70,7 +68,7 @@ export function OrganizationManager() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: inviteEmail, fullName: inviteName, role: inviteRole }),
-      }, TENANT);
+      });
       if (!res.ok) throw new Error("Failed to invite member");
       setInviteEmail("");
       setInviteName("");
@@ -88,7 +86,7 @@ export function OrganizationManager() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role }),
-      }, TENANT);
+      });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -98,7 +96,7 @@ export function OrganizationManager() {
   async function removeMember(membershipId: string) {
     if (!confirm("Remove this member?")) return;
     try {
-      await fetchWithAuth(`${API_BASE}/organization/members/${membershipId}`, { method: "DELETE" }, TENANT);
+      await fetchWithAuth(`${API_BASE}/organization/members/${membershipId}`, { method: "DELETE" });
       await load();
     } catch (e) {
       setError((e as Error).message);

@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
-
 type Plugin = {
   key: string;
   name: string;
@@ -37,9 +35,9 @@ export function PluginSetup() {
     setError(null);
     try {
       const [pluginRes, salesStatsRes, hiringStatsRes] = await Promise.all([
-        fetchWithAuth(`${API_BASE}/plugins`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/sales/jobs/stats`, {}, TENANT),
-        fetchWithAuth(`${API_BASE}/hiring/jobs/stats`, {}, TENANT),
+        fetchWithAuth(`${API_BASE}/plugins`, {}),
+        fetchWithAuth(`${API_BASE}/sales/jobs/stats`, {}),
+        fetchWithAuth(`${API_BASE}/hiring/jobs/stats`, {}),
       ]);
 
       if (pluginRes.ok) setPlugins((await pluginRes.json()) as Plugin[]);
@@ -57,7 +55,7 @@ export function PluginSetup() {
   async function refreshAggregates(plugin: string) {
     setRefreshing(true);
     try {
-      await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/${plugin}`, { method: "POST" }, TENANT);
+      await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/${plugin}`, { method: "POST" });
       await load();
     } catch (e) {
       setError((e as Error).message);

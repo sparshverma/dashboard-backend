@@ -9,6 +9,21 @@ export class AnalyticsService {
     private readonly sharedAnalytics: SharedAnalyticsService,
   ) {}
 
+  private calculateTrend(byMonth: Array<{ month: string; count: number }>) {
+    if (byMonth.length < 2) {
+      return 0;
+    }
+
+    const previous = byMonth[byMonth.length - 2]?.count ?? 0;
+    const current = byMonth[byMonth.length - 1]?.count ?? 0;
+
+    if (previous === 0) {
+      return current > 0 ? 100 : 0;
+    }
+
+    return Number((((current - previous) / previous) * 100).toFixed(2));
+  }
+
   async getSalesTrend(tenantId: string) {
     return this.sharedAnalytics.getSalesTrend(tenantId);
   }
@@ -18,42 +33,53 @@ export class AnalyticsService {
   }
 
   async getHiringFunnel(tenantId: string) {
+    const applicants = await this.prisma.applicant.findMany({
+      where: { tenantId },
+      select: {
+        stage: true,
+        source: true,
+        createdAt: true,
+      },
+    });
+
+    const byStage: Record<string, number> = {};
+    const bySource: Record<string, number> = {};
+    const byMonthMap: Record<string, number> = {};
+
+    for (const applicant of applicants) {
+      const stage = applicant.stage?.trim().toLowerCase() || "unknown";
+      byStage[stage] = (byStage[stage] ?? 0) + 1;
+
+      const source = applicant.source?.trim().toLowerCase() || "unknown";
+      bySource[source] = (bySource[source] ?? 0) + 1;
+
+      const month = applicant.createdAt.toISOString().slice(0, 7);
+      byMonthMap[month] = (byMonthMap[month] ?? 0) + 1;
+    }
+
+    const byMonth = Object.entries(byMonthMap)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([month, count]) => ({ month, count }));
+
+    const totalApplicants = applicants.length;
+    const interviews = byStage.interview ?? 0;
+    const offers = byStage.offer ?? 0;
+    const hires = byStage.hired ?? 0;
+    const hireRate = totalApplicants > 0 ? hires / totalApplicants : 0;
+    const conversionRate = Number((hireRate * 100).toFixed(2));
+
     return {
-      totalApplicants: 450,
-      hireRate: 1.8,
-      stageCounts: {
-        applied: 450,
-        screening: 85,
-        interview: 42,
-        offer: 12,
-        hired: 8,
-        rejected: 73,
-      },
-      byStage: {
-        applied: 450,
-        screening: 85,
-        interview: 42,
-        offer: 12,
-        hired: 8,
-        rejected: 73,
-      },
-      bySource: {
-        referrals: 120,
-        web: 165,
-        outbound: 95,
-        events: 70,
-      },
-      byMonth: [
-        { month: "Jan", count: 88 },
-        { month: "Feb", count: 101 },
-        { month: "Mar", count: 112 },
-        { month: "Apr", count: 149 },
-      ],
-      interviews: 42,
-      offers: 12,
-      hires: 8,
-      conversionRate: 1.8,
-      trend: 4.2,
+      totalApplicants,
+      hireRate,
+      stageCounts: byStage,
+      byStage,
+      bySource,
+      byMonth,
+      interviews,
+      offers,
+      hires,
+      conversionRate,
+      trend: this.calculateTrend(byMonth),
     };
   }
 

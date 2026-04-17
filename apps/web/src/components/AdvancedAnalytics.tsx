@@ -17,8 +17,6 @@ import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
-
 type SalesAnalytics = {
   totalLeads: number;
   pipelineValue: number;
@@ -180,7 +178,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       const targets: AnalyticsTarget[] = mode === "both" ? ["sales", "hiring"] : [mode as AnalyticsTarget];
       const responses = await Promise.all(
         targets.map(async (target) => {
-          const response = await fetchWithAuth(buildRequestUrl(target, filters), {}, TENANT);
+          const response = await fetchWithAuth(buildRequestUrl(target, filters), {});
           return { target, response };
         }),
       );

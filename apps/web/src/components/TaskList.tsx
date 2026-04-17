@@ -11,8 +11,6 @@ type Task = {
   done: boolean;
 };
 
-const TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "demo-tenant";
-
 export function TaskList() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
@@ -23,7 +21,7 @@ export function TaskList() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchWithAuth(`${API_BASE}/tasks`, {}, TENANT);
+      const res = await fetchWithAuth(`${API_BASE}/tasks`, {});
       if (!res.ok) {
         throw new Error("Failed to load tasks");
       }
@@ -48,7 +46,7 @@ export function TaskList() {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ title }),
-    }, TENANT);
+    });
     setTitle("");
     await loadTasks();
   }
@@ -60,7 +58,7 @@ export function TaskList() {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ done: !done }),
-    }, TENANT);
+    });
     await loadTasks();
   }
 

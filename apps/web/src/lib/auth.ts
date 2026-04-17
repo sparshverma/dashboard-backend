@@ -75,10 +75,30 @@ function buildAuthHeaders(headers?: HeadersInit) {
   return nextHeaders;
 }
 
-function buildTenantAwareHeaders(defaultTenant: string, headers?: HeadersInit) {
+function resolveTenantId(defaultTenant?: string) {
+  const preferredTenant = defaultTenant?.trim();
+  if (preferredTenant) {
+    return preferredTenant;
+  }
+
+  const cachedTenant = cachedSessionProfile?.tenantId?.trim();
+  if (cachedTenant) {
+    return cachedTenant;
+  }
+
+  const issuedSessionTenant = readIssuedSession()?.tenantId?.trim();
+  if (issuedSessionTenant) {
+    return issuedSessionTenant;
+  }
+
+  return "";
+}
+
+function buildTenantAwareHeaders(defaultTenant: string | undefined, headers?: HeadersInit) {
   const nextHeaders = buildAuthHeaders(headers);
-  if (defaultTenant && !nextHeaders.has("x-tenant-id")) {
-    nextHeaders.set("x-tenant-id", defaultTenant);
+  const tenantId = resolveTenantId(defaultTenant);
+  if (tenantId && !nextHeaders.has("x-tenant-id")) {
+    nextHeaders.set("x-tenant-id", tenantId);
   }
   return nextHeaders;
 }
@@ -192,7 +212,7 @@ export function authHeaders(defaultTenant: string) {
   return headers;
 }
 
-export async function fetchWithAuth(input: string, init: RequestInit, defaultTenant: string): Promise<Response> {
+export async function fetchWithAuth(input: string, init: RequestInit, defaultTenant?: string): Promise<Response> {
   const firstRes = await fetch(input, {
     ...init,
     credentials: "include",
