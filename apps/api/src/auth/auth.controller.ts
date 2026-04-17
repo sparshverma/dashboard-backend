@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Logger, Param, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { IsEmail, IsIn, IsOptional, IsString } from "class-validator";
 import { AuthService } from "./auth.service";
@@ -48,6 +48,8 @@ class SupabaseLoginDto {
 @Controller("auth")
 @Throttle({ default: { limit: 60, ttl: 60_000 } })
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(private readonly auth: AuthService) {}
 
   @Get("public-config")
@@ -137,6 +139,9 @@ export class AuthController {
     ];
 
     this.setHeaderCookies(res, cookieHeaders);
+    this.logger.log(
+      `Session cookies issued (accessAliases=${ACCESS_COOKIE_NAMES.length}, refreshAliases=${REFRESH_COOKIE_NAMES.length}, secure=${isProd}, sameSite=${sameSite}, domain=${cookieDomain || "host-only"})`,
+    );
 
     res.setHeader("Cache-Control", "no-store");
   }
@@ -252,6 +257,7 @@ export class AuthController {
       supabaseAnonKey: dto.supabaseAnonKey,
     });
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
+    this.logger.log(`Supabase bridge success (tenantId=${dto.tenantId}, role=${dto.role})`);
     return res.status(201).json(issued);
   }
 
@@ -260,12 +266,18 @@ export class AuthController {
   async refresh(@Req() req: Request, @Res() res: Response, @Body() dto: RefreshDto) {
     const refreshToken = resolveRefreshToken(req, dto.refreshToken);
     if (!refreshToken) {
+      this.logger.warn("Refresh token missing in request body/cookies/authorization header");
       throw new UnauthorizedException("Missing refresh token");
     }
 
-    const refreshed = await this.auth.refresh(refreshToken);
-    this.setSessionCookies(res, refreshed.accessToken, refreshed.refreshToken);
-    return res.status(200).json(refreshed);
+    try {
+      const refreshed = await this.auth.refresh(refreshToken);
+      this.setSessionCookies(res, refreshed.accessToken, refreshed.refreshToken);
+      return res.status(200).json(refreshed);
+    } catch (error) {
+      this.logger.warn("Refresh token validation/rotation failed");
+      throw error;
+    }
   }
 
   @Post("logout")
@@ -278,7 +290,19 @@ export class AuthController {
   @Get("me")
   me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
     const token = resolveAccessToken(req, authorization);
-    const payload = this.auth.validate(token, "access");
+    if (!token) {
+      this.logger.warn("Access token missing in cookies/authorization for /auth/me");
+      throw new UnauthorizedException("Missing access token");
+    }
+
+    let payload;
+    try {
+      payload = this.auth.validate(token, "access");
+    } catch (error) {
+      this.logger.warn("Access token validation failed for /auth/me");
+      throw error;
+    }
+
     req.tenantId = payload.tenantId;
     req.user = payload;
     return payload;

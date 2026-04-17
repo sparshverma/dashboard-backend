@@ -95,9 +95,12 @@ describe("AuthService", () => {
     });
 
     try {
-      await expect(service.loginWithSupabaseToken("invalid-supabase-token", "tenant-bridge", "admin")).rejects.toThrow(
-        new UnauthorizedException("Supabase access token is invalid or expired"),
-      );
+      await expect(
+        service.loginWithSupabaseToken("invalid-supabase-token", "tenant-bridge", "admin", {
+          supabaseUrl: "https://example.supabase.co",
+          supabaseAnonKey: "public-anon-key",
+        }),
+      ).rejects.toThrow(new UnauthorizedException("Supabase access token is invalid or expired"));
     } finally {
       axiosSpy.mockRestore();
     }

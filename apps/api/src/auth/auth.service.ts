@@ -39,6 +39,8 @@ export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
   private readonly dashboardUrl =
     process.env.DASHBOARD_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://app.zitboard.dev";
+  private readonly callbackApiBase =
+    process.env.AUTH_CALLBACK_API_BASE || `${(process.env.DASHBOARD_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://app.zitboard.dev").replace(/\/+$/, "")}/api`;
   private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
   private readonly backendApiUrl =
     process.env.BACKEND_API_URL || `${(process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io").replace(/\/+$/, "")}/api`;
@@ -273,7 +275,8 @@ export class AuthService {
     });
 
     const redirectUrl = new URL(`${this.dashboardUrl}/auth/callback`);
-    redirectUrl.searchParams.set("apiBase", this.backendApiUrl);
+    // Use the dashboard API origin for callback exchange so cookies are issued on zitboard.dev.
+    redirectUrl.searchParams.set("apiBase", this.callbackApiBase);
     redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
 
     return {
