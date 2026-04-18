@@ -67,7 +67,7 @@ Pending:
   - baseline security headers via `next.config.mjs`
 - Optimized web performance for production by lazy-loading the `xlsx` dependency on export action.
 
-## Phase 7 - Pricing Page Modernization (In Progress)
+## Phase 7 - Pricing Page Modernization (Completed)
 Completed:
 - Fixed plan feature marker rendering bug on `/pricing` (escaped marker replaced by icon rendering).
 - Updated trial messaging across pricing experience to 7-day language to match checkout behavior.
@@ -83,9 +83,11 @@ Completed:
 - Added unavailable-plan helper copy linked to disabled checkout actions for better screen-reader clarity.
 - Added mobile/touch polish for pricing cards (44px CTA touch target, single-column small-screen layout, hover neutralization on touch devices).
 - Added keyboard focus-visible treatment for pricing FAQ summaries.
+- Completed authenticated visual QA for `/pricing` on desktop and mobile viewports using a local authenticated test harness.
+- Verified final QA checks passed: no horizontal overflow (desktop/mobile), mobile single-column pricing and trust grids, 44px mobile CTA touch target, disabled enterprise CTA has accessible helper association, and FAQ summary is keyboard-reachable with visible focus ring.
 
 Pending:
-- Complete authenticated visual QA pass in browser for `/pricing` (desktop + mobile) after signing in with a tenant account.
+- None.
 
 ## Required Environment Variables
 - `STRIPE_SECRET_KEY`
