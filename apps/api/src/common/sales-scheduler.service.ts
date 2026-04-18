@@ -22,15 +22,27 @@ export class SalesSchedulerService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    const databaseUrl = process.env.DATABASE_URL?.trim();
+    if (!databaseUrl) {
+      this.logger.warn("Sales sync scheduler disabled because DATABASE_URL is missing");
+      return;
+    }
+
     const configuredInterval = Number(process.env.SALES_SYNC_INTERVAL_MS || DEFAULT_INTERVAL_MS);
     const intervalMs = Number.isFinite(configuredInterval) && configuredInterval > 0 ? configuredInterval : DEFAULT_INTERVAL_MS;
 
     this.logger.log(`Sales sync scheduler enabled with interval ${intervalMs}ms`);
     this.intervalHandle = setInterval(() => {
-      void this.runScheduledSync();
+      void this.runScheduledSync().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Unknown scheduler error";
+        this.logger.warn(`Scheduled sales sync failed: ${message}`);
+      });
     }, intervalMs);
 
-    void this.runScheduledSync();
+    void this.runScheduledSync().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : "Unknown scheduler error";
+      this.logger.warn(`Initial scheduled sales sync failed: ${message}`);
+    });
   }
 
   onModuleDestroy() {
@@ -73,6 +85,10 @@ export class SalesSchedulerService implements OnModuleInit, OnModuleDestroy {
 
       this.logger.log(`Scheduled sales sync completed for ${syncedTenants} tenants`);
       return { syncedTenants, skipped: false };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown scheduler error";
+      this.logger.warn(`Scheduled sales sync skipped due to database/runtime issue: ${message}`);
+      return { syncedTenants: 0, skipped: true };
     } finally {
       this.running = false;
     }

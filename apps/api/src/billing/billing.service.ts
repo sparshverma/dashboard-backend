@@ -113,14 +113,29 @@ const CHECKOUT_PLAN_DISPLAY: Record<
 
 @Injectable()
 export class BillingService {
-  private readonly stripe: Stripe;
+  private readonly stripe: Stripe | null;
   private readonly logger = new Logger(BillingService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {
-    this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", { apiVersion: "2026-03-25.dahlia" });
+    const stripeSecretKey = process.env.STRIPE_SECRET_KEY?.trim();
+    this.stripe = stripeSecretKey
+      ? new Stripe(stripeSecretKey, { apiVersion: "2026-03-25.dahlia" })
+      : null;
+
+    if (!this.stripe) {
+      this.logger.warn("STRIPE_SECRET_KEY is missing; checkout and billing portal operations are disabled");
+    }
+  }
+
+  private requireStripeClient(): Stripe {
+    if (!this.stripe) {
+      throw new InternalServerErrorException("Billing checkout is not configured for this environment yet");
+    }
+
+    return this.stripe;
   }
 
   private resolveCheckoutPriceId(tier: CheckoutTier): string {
@@ -156,8 +171,9 @@ export class BillingService {
 
     const frontendUrl = this.resolveCheckoutReturnOrigin(returnOrigin);
     const priceId = this.resolveCheckoutPriceId(tier);
+    const stripe = this.requireStripeClient();
 
-    return this.stripe.checkout.sessions.create({
+    return stripe.checkout.sessions.create({
       mode: "subscription",
       client_reference_id: tenantId,
       line_items: [{ price: priceId, quantity: 1 }],
@@ -173,6 +189,8 @@ export class BillingService {
   }
 
   async createPortalSession(tenantId: string) {
+    const stripe = this.requireStripeClient();
+
     const sub = await this.prisma.subscription.findUnique({
       where: { tenantId },
       select: { stripeCustomerId: true },
@@ -180,13 +198,15 @@ export class BillingService {
     if (!sub?.stripeCustomerId) {
       throw new ForbiddenException("No Stripe customer linked to this tenant");
     }
-    return this.stripe.billingPortal.sessions.create({
+    return stripe.billingPortal.sessions.create({
       customer: sub.stripeCustomerId,
       return_url: `${process.env.FRONTEND_URL || "https://zitboard.vercel.app"}/billing`,
     });
   }
 
   async changePlan(tenantId: string, newPriceId: string) {
+    const stripe = this.requireStripeClient();
+
     const sub = await this.prisma.subscription.findUnique({
       where: { tenantId },
       select: { stripeSubscriptionId: true },
@@ -194,12 +214,12 @@ export class BillingService {
     if (!sub) {
       throw new ForbiddenException("No active subscription found");
     }
-    const stripeSub = await this.stripe.subscriptions.retrieve(sub.stripeSubscriptionId);
+    const stripeSub = await stripe.subscriptions.retrieve(sub.stripeSubscriptionId);
     const itemId = stripeSub.items.data[0]?.id;
     if (!itemId) {
       throw new ForbiddenException("No subscription item found");
     }
-    const updated = await this.stripe.subscriptions.update(sub.stripeSubscriptionId, {
+    const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
       items: [{ id: itemId, price: newPriceId }],
       proration_behavior: "create_prorations",
     });
@@ -215,6 +235,8 @@ export class BillingService {
   }
 
   async cancelSubscription(tenantId: string) {
+    const stripe = this.requireStripeClient();
+
     const sub = await this.prisma.subscription.findUnique({
       where: { tenantId },
       select: { stripeSubscriptionId: true },
@@ -222,7 +244,7 @@ export class BillingService {
     if (!sub) {
       throw new ForbiddenException("No active subscription found");
     }
-    const updated = await this.stripe.subscriptions.update(sub.stripeSubscriptionId, {
+    const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
       cancel_at_period_end: true,
     });
     await this.syncSubscription(tenantId, updated.id, this.toLifecycle(updated));
@@ -236,6 +258,8 @@ export class BillingService {
   }
 
   async resumeSubscription(tenantId: string) {
+    const stripe = this.requireStripeClient();
+
     const sub = await this.prisma.subscription.findUnique({
       where: { tenantId },
       select: { stripeSubscriptionId: true },
@@ -243,7 +267,7 @@ export class BillingService {
     if (!sub) {
       throw new ForbiddenException("No active subscription found");
     }
-    const updated = await this.stripe.subscriptions.update(sub.stripeSubscriptionId, {
+    const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
       cancel_at_period_end: false,
     });
     await this.syncSubscription(tenantId, updated.id, this.toLifecycle(updated));
@@ -352,7 +376,7 @@ export class BillingService {
         ...display,
         limits: { ...PLAN_LIMITS[tier] },
         trialDays: CHECKOUT_TRIAL_DAYS,
-        checkoutConfigured: Boolean(process.env[priceEnvKey]),
+        checkoutConfigured: Boolean(this.stripe && process.env[priceEnvKey]),
       };
     });
 
@@ -565,12 +589,14 @@ export class BillingService {
   }
 
   async handleWebhook(signature: string, rawBody: Buffer) {
+    const stripe = this.requireStripeClient();
+
     const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!endpointSecret) {
       throw new Error("STRIPE_WEBHOOK_SECRET is not configured");
     }
 
-    const event = this.stripe.webhooks.constructEvent(rawBody, signature, endpointSecret);
+    const event = stripe.webhooks.constructEvent(rawBody, signature, endpointSecret);
 
     const existingEvent = await this.prisma.stripeWebhookEvent.findUnique({
       where: { stripeEventId: event.id },
