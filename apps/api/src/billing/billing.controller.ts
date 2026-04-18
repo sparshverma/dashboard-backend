@@ -25,17 +25,6 @@ class ChangePlanDto {
   newPriceId!: string;
 }
 
-class SubscriptionSyncDto {
-  @IsString()
-  stripeSubscriptionId!: string;
-
-  @IsString()
-  status!: string;
-
-  @IsString()
-  plan!: string;
-}
-
 @Controller("billing")
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
@@ -110,7 +99,7 @@ export class BillingController {
   webhook(
     @Req() req: TenantRequest,
     @Headers("stripe-signature") signature: string,
-    @Body() _dto: SubscriptionSyncDto,
+    @Body() _payload: Record<string, unknown>,
   ) {
     if (!signature) {
       throw new UnauthorizedException("Missing Stripe signature");

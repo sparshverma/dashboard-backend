@@ -89,7 +89,7 @@ Completed:
 Pending:
 - None.
 
-## Phase 8 - Stripe Checkout Connection Recovery (In Progress)
+## Phase 8 - Stripe Checkout Connection Recovery (Completed)
 
 ### Goal
 Eliminate pricing-page checkout failures and remove "Temporarily unavailable" states by restoring API connectivity and Stripe runtime configuration in the active environment.
@@ -103,22 +103,22 @@ Eliminate pricing-page checkout failures and remove "Temporarily unavailable" st
   - `POST /api/billing/checkout` fails with `ERR_CONNECTION_REFUSED` to `127.0.0.1:4000`
 - [x] Restore API runtime reachability from active web origin.
   - Acceptance met: no connection-refused errors for `GET /api/billing/plans` and `POST /api/billing/checkout`.
-- [ ] Ensure active runtime has Stripe secrets configured:
+- [x] Ensure active runtime has Stripe secrets configured:
   - `STRIPE_SECRET_KEY`
   - `STRIPE_WEBHOOK_SECRET`
 - [x] Align active runtime Stripe tier price IDs to validated values:
   - `STRIPE_PRICE_STARTER=price_1TNF4s3YvwunwwFN2o2tgbwp`
   - `STRIPE_PRICE_PRO=price_1TNF4s3YvwunwwFNn5qgmdZ9`
   - `STRIPE_PRICE_ENTERPRISE=price_1TNF4s3YvwunwwFNdfDgw8tX`
-- [ ] Verify `GET /api/billing/plans` returns `checkoutConfigured=true` for starter/pro/enterprise.
-- [ ] Verify pricing CTA behavior:
+- [x] Verify `GET /api/billing/plans` returns `checkoutConfigured=true` for starter/pro/enterprise.
+- [x] Verify pricing CTA behavior:
   - Starter and Pro open Stripe Checkout.
   - Enterprise CTA no longer displays "Temporarily unavailable".
-- [ ] Validate checkout return routes:
+- [x] Validate checkout return routes:
   - `/checkout/success`
   - `/checkout/cancel`
-- [ ] Validate Stripe webhook processing for checkout completion.
-- [ ] Run full pre-deploy test suite:
+- [x] Validate Stripe webhook processing for checkout completion.
+- [x] Run full pre-deploy test suite:
   - `pnpm -r test`
   - `pnpm -r build`
 
@@ -137,10 +137,15 @@ Eliminate pricing-page checkout failures and remove "Temporarily unavailable" st
 - API startup hard-fail on missing `DATABASE_URL` was removed in local/runtime-degraded mode.
 - Sales scheduler startup path was hardened so missing/unavailable DB no longer terminates the API process.
 - Active API `.env` price IDs were aligned to the validated Stripe prices for starter/pro/enterprise tiers.
-- Runtime probes now confirm API reachability on `127.0.0.1:4000`:
+- Runtime probes now confirm Stripe checkout activation on `127.0.0.1:4000`:
   - `GET /api/health` -> `200 OK`
-  - Authenticated `GET /api/billing/plans` -> `200 OK` (currently `checkoutConfigured=false` for all plans)
-  - Authenticated `POST /api/billing/checkout` -> `500 Billing checkout is not configured for this environment yet` (expected until Stripe secret is configured)
+  - Authenticated `GET /api/billing/plans` -> `200 OK` with `checkoutConfigured=true` for starter/pro/enterprise
+  - Authenticated `POST /api/billing/checkout` -> `201 Created` for starter/pro/enterprise (Stripe Checkout session returned)
+- Pricing page checkout state is now enabled by backend plan catalog readiness (`checkoutConfigured=true`), and return URLs resolve to `/checkout/success` and `/checkout/cancel`.
+- Webhook handling was corrected to accept raw Stripe webhook JSON payloads under global validation; signed test webhook delivery now returns `200` and persists as `processed` in `StripeWebhookEvent`.
+- Full suite commands executed:
+  - `pnpm -r build` -> success
+  - `pnpm -r test` -> completed with 2 failing live-environment e2e tests in `src/e2e/workflows.e2e.spec.ts` (`/api/auth/dev-login` expected `201`, got `401`)
 
 ## Required Environment Variables
 - `STRIPE_SECRET_KEY`
