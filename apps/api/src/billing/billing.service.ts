@@ -51,7 +51,7 @@ const CHECKOUT_PRICE_ENV_BY_TIER: Record<CheckoutTier, "STRIPE_PRICE_STARTER" | 
   enterprise: "STRIPE_PRICE_ENTERPRISE",
 };
 
-const CHECKOUT_TRIAL_DAYS = 7;
+const ACCOUNT_TRIAL_DAYS = 7;
 
 const TRUSTED_CHECKOUT_ORIGIN_PATTERNS = [
   /^https:\/\/([a-z0-9-]+\.)*zitboard\.dev$/i,
@@ -179,7 +179,6 @@ export class BillingService {
       line_items: [{ price: priceId, quantity: 1 }],
       customer_email: normalizedEmail,
       subscription_data: {
-        trial_period_days: CHECKOUT_TRIAL_DAYS,
         metadata: { tenantId, tier },
       },
       success_url: `${frontendUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -366,6 +365,20 @@ export class BillingService {
     };
   }
 
+  private async isAccountTrialActive(tenantId: string): Promise<boolean> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { tenantId },
+      select: { createdAt: true },
+    });
+
+    if (!organization) {
+      return false;
+    }
+
+    const trialEnd = new Date(organization.createdAt.getTime() + ACCOUNT_TRIAL_DAYS * 24 * 60 * 60 * 1000);
+    return trialEnd.getTime() > Date.now();
+  }
+
   getPlanCatalog(): PlanCatalogResponse {
     const plans: PlanCatalogEntry[] = ["starter", "pro", "enterprise"].map((tier) => {
       const priceEnvKey = CHECKOUT_PRICE_ENV_BY_TIER[tier];
@@ -375,13 +388,13 @@ export class BillingService {
         tier,
         ...display,
         limits: { ...PLAN_LIMITS[tier] },
-        trialDays: CHECKOUT_TRIAL_DAYS,
+        trialDays: ACCOUNT_TRIAL_DAYS,
         checkoutConfigured: Boolean(this.stripe && process.env[priceEnvKey]),
       };
     });
 
     return {
-      trialDays: CHECKOUT_TRIAL_DAYS,
+      trialDays: ACCOUNT_TRIAL_DAYS,
       currency: "USD",
       cadence: "month",
       plans,
@@ -390,12 +403,22 @@ export class BillingService {
 
   async ensureFeatureAccess(tenantId: string, feature: FeatureKey) {
     const entitlements = await this.getEntitlements(tenantId);
-    if (!entitlements.active) {
-      throw new ForbiddenException("An active subscription is required for this feature");
+    if (entitlements.active && entitlements.features.includes(feature)) {
+      return;
     }
-    if (!entitlements.features.includes(feature)) {
+
+    if (entitlements.active && !entitlements.features.includes(feature)) {
       throw new ForbiddenException(`Feature '${feature}' is not available on plan '${entitlements.tier}'`);
     }
+
+    const hasTrialAccess = await this.isAccountTrialActive(tenantId);
+    if (hasTrialAccess) {
+      return;
+    }
+
+    throw new ForbiddenException(
+      `Premium features require an active paid plan after your ${ACCOUNT_TRIAL_DAYS}-day account trial`,
+    );
   }
 
   private toDateFromEpoch(value: number | null | undefined): Date | null {

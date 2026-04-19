@@ -199,3 +199,33 @@ UI-only alignment of the Dashboard pricing page to match ZitBoard pricing-page f
 - UI hierarchy and styling direction: `design-ui-designer`
 - UX structure and responsive safeguards: `design-ux-architect`
 - Progress and delivery tracking: `project-manager-senior`
+
+## Phase 10 - Account-Level Trial and Premium Gating Alignment (In Progress)
+
+### Decision Locked
+- Account trial policy: "7 day free trial starts as soon as your account gets created."
+- Post-trial behavior: "only blocked from premium features."
+- Checkout policy: remove plan-level Stripe trial to avoid checkout-level trial mismatch.
+
+### Phase 10 Scope
+- Update ZitBoard pricing UI values, labels, and spacing.
+- Align public FAQ and schema trial messaging with account-level trial policy.
+- Remove `trial_period_days` from Stripe checkout session creation.
+- Enforce premium-feature-only blocking after the 7-day account trial expires.
+
+### Phase 10 Todo List (Started: 2026-04-19)
+- [x] Start Phase 10 implementation and lock policy wording in this plan.
+- [x] Update ZitBoard pricing cards to Starter `$19`, Pro `$39`, Enterprise `$99`, and replace `/mo` with `/Month`.
+- [x] Update Free card pricing row to show `Free`.
+- [x] Tighten pricing-page nav-to-heading/card spacing and enforce equal-height pricing cards.
+- [x] Update ZitBoard FAQ and structured data trial messaging to account-level 7-day wording.
+- [x] Remove checkout `trial_period_days` from `BillingService.createCheckoutSession`.
+- [x] Add account-level trial check in premium feature gating and keep post-trial block premium-only.
+- [x] Run targeted billing tests and quick error scan on changed files.
+
+### Phase 10 Agency Agent Ownership
+- Frontend pricing implementation: `engineering-frontend-developer`
+- UX spacing and hierarchy adjustments: `design-ux-architect`
+- Trial policy copy consistency: `design-ux-researcher`
+- Billing policy enforcement and tests: `engineering-backend-architect`
+- Progress tracking and execution checkpoints: `project-manager-senior`

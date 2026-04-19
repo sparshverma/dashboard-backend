@@ -7,6 +7,9 @@ describe("BillingService", () => {
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue(undefined),
     },
+    organization: {
+      findUnique: jest.fn(),
+    },
     stripeWebhookEvent: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -57,6 +60,9 @@ describe("BillingService", () => {
     (service as unknown as Record<string, unknown>).stripe = stripeMock;
 
     prismaMock.subscription.findUnique.mockResolvedValue(null);
+    prismaMock.organization.findUnique.mockResolvedValue({
+      createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+    });
     prismaMock.stripeWebhookEvent.findUnique.mockResolvedValue(null);
     prismaMock.stripeWebhookEvent.create.mockResolvedValue({ id: "wbe_1" });
     prismaMock.stripeWebhookEvent.update.mockResolvedValue({ id: "wbe_1" });
@@ -73,15 +79,38 @@ describe("BillingService", () => {
 
   it("creates checkout session", async () => {
     const result = await service.createCheckoutSession("tenant-a", "pro", "owner@example.com");
-    expect(stripeMock.checkout.sessions.create).toHaveBeenCalledWith(
+    const checkoutPayload = stripeMock.checkout.sessions.create.mock.calls[0]?.[0];
+
+    expect(checkoutPayload).toEqual(
       expect.objectContaining({
         line_items: [{ price: "price_pro", quantity: 1 }],
         customer_email: "owner@example.com",
         client_reference_id: "tenant-a",
-        subscription_data: expect.objectContaining({ trial_period_days: 7 }),
       }),
     );
+    expect(checkoutPayload.subscription_data).toEqual(
+      expect.objectContaining({ metadata: { tenantId: "tenant-a", tier: "pro" } }),
+    );
+    expect(checkoutPayload.subscription_data).not.toHaveProperty("trial_period_days");
     expect(result.id).toBe("cs_123");
+  });
+
+  it("allows premium feature access during account trial without paid subscription", async () => {
+    prismaMock.organization.findUnique.mockResolvedValueOnce({
+      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+    });
+
+    await expect(service.ensureFeatureAccess("tenant-a", "ai.recommendations")).resolves.toBeUndefined();
+  });
+
+  it("blocks premium features after account trial when no paid subscription is active", async () => {
+    prismaMock.organization.findUnique.mockResolvedValueOnce({
+      createdAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000),
+    });
+
+    await expect(service.ensureFeatureAccess("tenant-a", "ai.recommendations")).rejects.toThrow(
+      "Premium features require an active paid plan after your 7-day account trial",
+    );
   });
 
   it("returns backend plan catalog metadata", () => {
