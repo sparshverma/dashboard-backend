@@ -2729,13 +2729,39 @@ button {
   display: grid;
   gap: 0.85rem;
   text-align: left;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(148, 163, 184, 0.28);
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+[data-theme="dark"] .pricing-card {
+  background: rgba(15, 23, 42, 0.72);
 }
 
 .pricing-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 26px rgba(15, 23, 42, 0.1);
+}
+
+.pricing-card--featured {
+  background: linear-gradient(180deg, rgba(234, 246, 243, 0.98), rgba(223, 240, 236, 0.96));
+  border-color: rgba(20, 184, 166, 0.42);
+  box-shadow: 0 16px 30px rgba(20, 184, 166, 0.16);
+}
+
+[data-theme="dark"] .pricing-card--featured {
+  background: linear-gradient(180deg, rgba(8, 66, 61, 0.9), rgba(15, 23, 42, 0.86));
+  border-color: rgba(45, 212, 191, 0.52);
+}
+
+.pricing-card--featured .plan-badge {
+  background: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="dark"] .pricing-card--featured .plan-badge {
+  background: rgba(240, 253, 250, 0.18);
+  color: rgba(240, 253, 250, 0.96);
 }
 
 .pricing-card-head {
@@ -2842,6 +2868,15 @@ button {
 
 .pricing-card-action {
   margin-top: auto;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.pricing-card--featured .pricing-card-action {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .pricing-plan-unavailable-note {
@@ -2873,61 +2908,6 @@ button {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 600;
-}
-
-.pricing-faq-card {
-  display: grid;
-  gap: 0.85rem;
-}
-
-.pricing-faq-head {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.pricing-faq-head h2 {
-  margin: 0;
-}
-
-.pricing-faq-list {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.pricing-faq-item {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
-  padding: 0.5rem 0.75rem;
-}
-
-[data-theme="dark"] .pricing-faq-item {
-  background: rgba(15, 23, 42, 0.62);
-}
-
-.pricing-faq-item summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.pricing-faq-item summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-
-.pricing-faq-item[open] {
-  border-color: rgba(20, 184, 166, 0.35);
-}
-
-.pricing-faq-item p {
-  margin: 0.48rem 0 0;
-  color: rgba(15, 23, 42, 0.74);
-  font-size: 0.9rem;
-}
-
-[data-theme="dark"] .pricing-faq-item p {
-  color: rgba(248, 250, 252, 0.76);
 }
 
 .pricing-error-card {
@@ -2998,8 +2978,7 @@ button {
     gap: 0.82rem;
   }
 
-  .pricing-card,
-  .pricing-faq-card {
+  .pricing-card {
     gap: 0.72rem;
   }
 

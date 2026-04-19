@@ -153,3 +153,49 @@ Eliminate pricing-page checkout failures and remove "Temporarily unavailable" st
 - `STRIPE_PRICE_STARTER=price_1TNF4s3YvwunwwFN2o2tgbwp`
 - `STRIPE_PRICE_PRO=price_1TNF4s3YvwunwwFNn5qgmdZ9`
 - `STRIPE_PRICE_ENTERPRISE=price_1TNF4s3YvwunwwFNdfDgw8tX`
+
+## Phase 8B - Production Activation (In Progress)
+
+### Production Goal
+Complete production parity so new customers can checkout from `/pricing` without seeing `Temporarily unavailable`.
+
+### Todo List (Approved and Started: 2026-04-18)
+- [x] Initialize execution tracker and ownership for production activation.
+- [x] Wire Stripe price IDs into root Azure IaC (`infra/main.bicep`, `infra/resources.bicep`).
+- [x] Extend `azure_update_secrets.ps1` to set `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PRO`, and `STRIPE_PRICE_ENTERPRISE`.
+- [x] Validate IaC syntax (`az bicep build --file infra/main.bicep`).
+- [ ] Apply updated runtime configuration to production API container app revision.
+- [ ] Verify authenticated production `GET /api/billing/plans` returns `checkoutConfigured=true` for starter/pro/enterprise.
+- [ ] Verify all pricing CTAs open Stripe Checkout in production.
+- [ ] Verify webhook processing with signed Stripe event in production.
+- [ ] Complete go-live signoff and move phase status to completed.
+
+### Notes
+- Phase 8 local checkout recovery was completed and validated.
+- Phase 8B tracks the remaining production rollout and verification work required for customer-facing readiness.
+
+## Phase 9 - Dashboard Pricing UI Alignment (Completed)
+
+### Scope
+UI-only alignment of the Dashboard pricing page to match ZitBoard pricing-page feature presentation.
+
+### Guardrails
+- Keep backend checkout logic and pricing contracts unchanged.
+- Keep Dashboard plan prices unchanged.
+- Limit changes to web pricing page rendering and styling.
+
+### Todo List (Started: 2026-04-19)
+- [x] Create execution todo list and begin implementation.
+- [x] Map Starter/Pro/Enterprise feature bullets on Dashboard to the ZitBoard pricing feature set.
+- [x] Remove Pricing FAQ section from Dashboard pricing page.
+- [x] Remove Stripe portal note section from Dashboard pricing page.
+- [x] Update trial copy to reflect account-created trial messaging only.
+- [x] Redesign the Most Popular pricing card with distinct visual treatment.
+- [x] Remove obsolete FAQ styles from dashboard stylesheet.
+- [x] Run UI validation for build/type errors and pricing-page rendering.
+
+### Phase 9 Agency Agent Ownership
+- Frontend execution: `engineering-frontend-developer`
+- UI hierarchy and styling direction: `design-ui-designer`
+- UX structure and responsive safeguards: `design-ux-architect`
+- Progress and delivery tracking: `project-manager-senior`
