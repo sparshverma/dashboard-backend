@@ -82,17 +82,18 @@ type ProfileDraft = {
   displayName: string;
   jobTitle: string;
   email: string;
-  phone: string;
   location: string;
   timezone: string;
 };
 
-type NotificationDraft = {
-  dealUpdates: boolean;
-  taskReminders: boolean;
-  weeklyDigest: boolean;
-  teamActivity: boolean;
-  productUpdates: boolean;
+type OnboardingIntegrationsDraft = {
+  salesSource: string;
+  salesExternalId: string;
+  salesGoogleSheetsLink: string;
+  hiringSource: string;
+  hiringExternalId: string;
+  hiringGoogleSheetsLink: string;
+  hiringCsvLink: string;
 };
 
 type TeamMember = {
@@ -129,24 +130,27 @@ const DEFAULT_PROFILE: ProfileDraft = {
   displayName: "@sparsh",
   jobTitle: "Founder & CEO",
   email: "sparsh@zitboard.io",
-  phone: "+91 98765 43210",
   location: "Mumbai, India",
   timezone: "Asia/Kolkata (IST, UTC+05:30)",
 };
 
 const ACCENT_PALETTE = ["teal", "blue", "violet", "amber", "emerald", "rose", "stone"] as const;
 
-const DEFAULT_NOTIFICATIONS: NotificationDraft = {
-  dealUpdates: true,
-  taskReminders: true,
-  weeklyDigest: true,
-  teamActivity: false,
-  productUpdates: false,
+const DEFAULT_ONBOARDING_INTEGRATIONS: OnboardingIntegrationsDraft = {
+  salesSource: "",
+  salesExternalId: "",
+  salesGoogleSheetsLink: "",
+  hiringSource: "",
+  hiringExternalId: "",
+  hiringGoogleSheetsLink: "",
+  hiringCsvLink: "",
 };
 
+const ACCOUNT_TRIAL_DAYS = 7;
+const SALES_STATUS_OPTIONS = new Set(["new", "contacted", "qualified", "won", "lost"]);
+const HIRING_STAGE_OPTIONS = new Set(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 
 const STORAGE_KEYS = {
-  notifications: "zitboard-notification-draft",
   avatar: "zitboard-profile-avatar",
 };
 
@@ -161,8 +165,9 @@ const DEFAULT_WORKSPACE: WorkspaceDetails = {
 };
 
 function formatDate(value?: string | null) {
-  if (!value) return "N/A";
-  return new Date(value).toLocaleDateString(undefined, {
+  const parsed = toDate(value);
+  if (!parsed) return "N/A";
+  return parsed.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -170,13 +175,24 @@ function formatDate(value?: string | null) {
 }
 
 function formatDateTime(value?: string | null) {
-  if (!value) return "N/A";
-  return new Date(value).toLocaleString(undefined, {
+  const parsed = toDate(value);
+  if (!parsed) return "N/A";
+  return parsed.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+function toDate(value?: string | null) {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function asTrimmedString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function getPlanOption(tier?: BillingStatus["tier"]) {
@@ -265,6 +281,33 @@ function extractWorkspaceDetails(status: OnboardingStatusResponse | null) {
   };
 }
 
+function getOnboardingStepPayload(status: OnboardingStatusResponse | null, stepKey: string) {
+  const payload = status?.steps.find((step) => step.stepKey === stepKey)?.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {} as Record<string, unknown>;
+  }
+  return payload as Record<string, unknown>;
+}
+
+function extractOnboardingIntegrations(status: OnboardingStatusResponse | null): OnboardingIntegrationsDraft {
+  const salesPayload = getOnboardingStepPayload(status, "sales-required");
+  const hiringPayload = getOnboardingStepPayload(status, "hiring-required");
+
+  return {
+    salesSource: asTrimmedString(salesPayload.source),
+    salesExternalId: asTrimmedString(salesPayload.externalId),
+    salesGoogleSheetsLink: asTrimmedString(salesPayload.googleSheetsLink),
+    hiringSource: asTrimmedString(hiringPayload.source),
+    hiringExternalId: asTrimmedString(hiringPayload.externalId),
+    hiringGoogleSheetsLink: asTrimmedString(hiringPayload.googleSheetsLink),
+    hiringCsvLink: asTrimmedString(hiringPayload.csvLink),
+  };
+}
+
+function hasOnboardingStep(status: OnboardingStatusResponse | null, stepKey: string) {
+  return Boolean(status?.steps.some((step) => step.stepKey === stepKey));
+}
+
 function toTeamMembers(organization: OrganizationResponse | null, currentEmail?: string): TeamMember[] {
   return organization?.members?.map((member, index) => {
     const role = formatRole(member.role);
@@ -310,7 +353,8 @@ export function ProfileWorkspace() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileDraft>(DEFAULT_PROFILE);
-  const [notifications, setNotifications] = useState<NotificationDraft>(DEFAULT_NOTIFICATIONS);
+  const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatusResponse | null>(null);
+  const [onboardingIntegrations, setOnboardingIntegrations] = useState<OnboardingIntegrationsDraft>(DEFAULT_ONBOARDING_INTEGRATIONS);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [currentRole, setCurrentRole] = useState<"owner" | "admin" | "member">("member");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -340,9 +384,10 @@ export function ProfileWorkspace() {
       const onboarding = onboardingRes.ok ? (await onboardingRes.json()) as OnboardingStatusResponse : null;
       const org = organizationRes.ok ? (await organizationRes.json()) as OrganizationResponse : null;
       const workspaceDetails = extractWorkspaceDetails(onboarding);
-      const storedNotifications = readStoredValue<Partial<NotificationDraft>>(STORAGE_KEYS.notifications, {});
 
       setOrganization(org);
+      setOnboardingStatus(onboarding);
+      setOnboardingIntegrations(extractOnboardingIntegrations(onboarding));
       setWorkspace({
         ...workspaceDetails,
         organizationName: org?.name?.trim() || workspaceDetails.organizationName,
@@ -359,7 +404,6 @@ export function ProfileWorkspace() {
         timezone: workspaceDetails.timezone,
       });
       setTeamMembers(toTeamMembers(org, me?.email));
-      setNotifications({ ...DEFAULT_NOTIFICATIONS, ...storedNotifications });
       setAvatarPreview(readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
     } catch (err) {
       setError((err as Error).message);
@@ -373,27 +417,69 @@ export function ProfileWorkspace() {
   }, []);
 
   const plan = useMemo(() => getPlanOption(status?.tier), [status?.tier]);
-  const renewalLabel = status?.currentPeriodEnd ? formatDate(status.currentPeriodEnd) : "May 8, 2026";
   const planLabel = status?.plan || `${plan.label} Plan`;
-  const inviteLimit = entitlements?.inviteLimit ?? plan.inviteLimit;
-
-  // Optimize calculations for Plan & Usage remaining days
-  const timeRemaining = useMemo(() => {
-    if (!status?.currentPeriodEnd) return { days: null, percent: 0 };
-    
-    const endMs = Number(status.currentPeriodEnd) * 1000;
-    const startMs = status.currentPeriodStart ? Number(status.currentPeriodStart) * 1000 : 0;
+  const cycleProgress = useMemo(() => {
+    const dayMs = 24 * 60 * 60 * 1000;
     const now = Date.now();
-    
-    const daysLeft = Math.max(0, Math.floor((endMs - now) / (1000 * 60 * 60 * 24)));
-    
-    let percentLeft = 0;
-    if (startMs && endMs > startMs) {
-      percentLeft = Math.max(0, Math.min(100, Math.floor(((endMs - now) / (endMs - startMs)) * 100)));
+
+    if (status?.tier && status.tier !== "free") {
+      const periodStart = toDate(status.currentPeriodStart)?.getTime() ?? null;
+      const periodEnd = toDate(status.currentPeriodEnd)?.getTime() ?? null;
+
+      if (periodStart && periodEnd && periodEnd > periodStart) {
+        const msRemaining = Math.max(0, periodEnd - now);
+        const daysLeft = Math.max(0, Math.ceil(msRemaining / dayMs));
+        const percentLeft = Math.max(0, Math.min(100, Math.floor((msRemaining / (periodEnd - periodStart)) * 100)));
+
+        return {
+          label: "Time left in billing cycle",
+          days: daysLeft,
+          percent: percentLeft,
+          endPrefix: "Renews",
+          endLabel: formatDate(new Date(periodEnd).toISOString()),
+        };
+      }
+
+      return {
+        label: "Time left in billing cycle",
+        days: null,
+        percent: 0,
+        endPrefix: "Renews",
+        endLabel: "N/A",
+      };
     }
-    
-    return { days: daysLeft, percent: percentLeft };
-  }, [status?.currentPeriodStart, status?.currentPeriodEnd]);
+
+    const trialStart = toDate(organization?.createdAt)?.getTime() ?? null;
+    if (trialStart) {
+      const trialEnd = trialStart + ACCOUNT_TRIAL_DAYS * dayMs;
+      const msRemaining = Math.max(0, trialEnd - now);
+      const daysLeft = Math.max(0, Math.ceil(msRemaining / dayMs));
+      const percentLeft = Math.max(0, Math.min(100, Math.floor((msRemaining / (trialEnd - trialStart)) * 100)));
+
+      return {
+        label: "Time left in free trial",
+        days: daysLeft,
+        percent: percentLeft,
+        endPrefix: "Trial ends",
+        endLabel: formatDate(new Date(trialEnd).toISOString()),
+      };
+    }
+
+    return {
+      label: "Time left in free trial",
+      days: null,
+      percent: 0,
+      endPrefix: "Trial ends",
+      endLabel: "N/A",
+    };
+  }, [organization?.createdAt, status?.currentPeriodEnd, status?.currentPeriodStart, status?.tier]);
+  const planMeta = cycleProgress.endLabel === "N/A" ? plan.price : `${cycleProgress.endPrefix} ${cycleProgress.endLabel} · ${plan.price}`;
+
+  const showSalesExternalId = onboardingIntegrations.salesSource === "crm" || onboardingIntegrations.salesSource === "webhook";
+  const showSalesGoogleSheetsLink = onboardingIntegrations.salesSource === "google-sheets";
+  const showHiringExternalId = ["google-form", "workday", "greenhouse"].includes(onboardingIntegrations.hiringSource);
+  const showHiringGoogleSheetsLink = onboardingIntegrations.hiringSource === "google-sheets";
+  const showHiringCsvLink = onboardingIntegrations.hiringSource === "csv-excel";
 
   const activeFeatures = entitlements?.features ?? [];
   const hasDunning = Boolean(status?.dunningStatus);
@@ -494,8 +580,39 @@ export function ProfileWorkspace() {
     setProfile((current) => ({ ...current, [field]: value }));
   }
 
-  function toggleNotification<K extends keyof NotificationDraft>(field: K) {
-    setNotifications((current) => ({ ...current, [field]: !current[field] }));
+  function handleOnboardingField<K extends keyof OnboardingIntegrationsDraft>(
+    field: K,
+    value: OnboardingIntegrationsDraft[K],
+  ) {
+    setOnboardingIntegrations((current) => ({ ...current, [field]: value }));
+  }
+
+  async function saveOnboardingStep(stepKey: string, payload: Record<string, unknown>) {
+    const response = await fetchWithAuth(
+      `${API_BASE}/onboarding/step`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stepKey, payload }),
+      },
+    );
+
+    if (!response.ok) {
+      let message = `Failed to save ${stepKey} details`;
+      try {
+        const body = (await response.json()) as { message?: string | string[] };
+        if (Array.isArray(body.message) && body.message.length > 0) {
+          message = body.message.join(", ");
+        } else if (typeof body.message === "string" && body.message.trim().length > 0) {
+          message = body.message;
+        }
+      } catch {
+        // Use fallback message when the response body is unavailable.
+      }
+      throw new Error(message);
+    }
+
+    return (await response.json()) as OnboardingStatusResponse;
   }
 
   async function handleInviteMember() {
@@ -543,7 +660,7 @@ export function ProfileWorkspace() {
     const payload = {
       profile,
       workspace,
-      notifications,
+      onboardingIntegrations,
       teamMembers,
       billing: status,
       entitlements,
@@ -558,8 +675,8 @@ export function ProfileWorkspace() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([profile]), "Profile");
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([workspace]), "Workspace");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([onboardingIntegrations]), "Onboarding");
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(teamMembers), "Team");
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([notifications]), "Notifications");
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([{ ...(status ?? {}), ...(entitlements ?? {}) }]), "Billing");
 
     const workbookBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
@@ -582,31 +699,119 @@ export function ProfileWorkspace() {
 
   async function handleSave() {
     setSaveState("saving");
-    saveStoredValue(STORAGE_KEYS.notifications, notifications);
     saveStoredValue(STORAGE_KEYS.avatar, avatarPreview);
-    try {
-      const res = await fetchWithAuth(
-        `${API_BASE}/onboarding/step`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            stepKey: "common-workspace",
-            payload: {
-              organizationName: workspace.organizationName,
-              firstName: profile.firstName.trim(),
-              lastName: profile.lastName.trim(),
-              displayName: profile.displayName.trim(),
-              location: profile.location.trim(),
-              timezone: profile.timezone.trim(),
-            },
-          }),
-        },
-      );
 
-      if (!res.ok) {
-        throw new Error("Failed to save profile details");
+    try {
+      const normalizedDedupKey = workspace.dedupKey.trim() || DEFAULT_WORKSPACE.dedupKey;
+      const normalizedSalesSource = onboardingIntegrations.salesSource || asTrimmedString(getOnboardingStepPayload(onboardingStatus, "sales-required").source);
+      const normalizedHiringSource = onboardingIntegrations.hiringSource || asTrimmedString(getOnboardingStepPayload(onboardingStatus, "hiring-required").source);
+
+      let latestStatus = await saveOnboardingStep("common-workspace", {
+        organizationName: workspace.organizationName,
+        firstName: profile.firstName.trim(),
+        lastName: profile.lastName.trim(),
+        displayName: profile.displayName.trim(),
+        location: profile.location.trim(),
+        timezone: profile.timezone.trim(),
+      });
+
+      latestStatus = await saveOnboardingStep("common-crm", {
+        dedupKey: normalizedDedupKey,
+      });
+
+      if (hasOnboardingStep(onboardingStatus, "sales-required")) {
+        const existingSalesPayload = getOnboardingStepPayload(onboardingStatus, "sales-required");
+        const salesSource = normalizedSalesSource || "crm";
+        const salesPayload: Record<string, unknown> = {
+          ...existingSalesPayload,
+          source: salesSource,
+          status: SALES_STATUS_OPTIONS.has(asTrimmedString(existingSalesPayload.status))
+            ? asTrimmedString(existingSalesPayload.status)
+            : "new",
+          valueEstimate:
+            typeof existingSalesPayload.valueEstimate === "number" ||
+            ["low", "mid", "high"].includes(asTrimmedString(existingSalesPayload.valueEstimate))
+              ? existingSalesPayload.valueEstimate
+              : "mid",
+        };
+
+        if (salesSource === "google-sheets") {
+          const salesGoogleSheetsLink =
+            onboardingIntegrations.salesGoogleSheetsLink.trim() || asTrimmedString(existingSalesPayload.googleSheetsLink);
+          if (!salesGoogleSheetsLink) {
+            throw new Error("Sales Google Sheets link is required for the selected sales source.");
+          }
+          salesPayload.googleSheetsLink = salesGoogleSheetsLink;
+          salesPayload.externalId = asTrimmedString(existingSalesPayload.externalId) || `import_${Date.now()}`;
+        } else if (salesSource === "crm" || salesSource === "webhook") {
+          const salesExternalId = onboardingIntegrations.salesExternalId.trim() || asTrimmedString(existingSalesPayload.externalId);
+          if (!salesExternalId) {
+            throw new Error("Sales source record ID is required for the selected sales source.");
+          }
+          salesPayload.externalId = salesExternalId;
+          salesPayload.googleSheetsLink = "";
+        } else {
+          salesPayload.externalId = asTrimmedString(existingSalesPayload.externalId) || `import_${Date.now()}`;
+          salesPayload.googleSheetsLink = "";
+        }
+
+        latestStatus = await saveOnboardingStep("sales-required", salesPayload);
       }
+
+      if (hasOnboardingStep(onboardingStatus, "hiring-required")) {
+        const existingHiringPayload = getOnboardingStepPayload(onboardingStatus, "hiring-required");
+        const hiringSource = normalizedHiringSource || "google-form";
+        const currentSyncMode = asTrimmedString(existingHiringPayload.syncMode);
+
+        const hiringPayload: Record<string, unknown> = {
+          ...existingHiringPayload,
+          source: hiringSource,
+          stage: HIRING_STAGE_OPTIONS.has(asTrimmedString(existingHiringPayload.stage))
+            ? asTrimmedString(existingHiringPayload.stage)
+            : "applied",
+          syncMode: currentSyncMode || (hiringSource === "google-sheets" ? "google-sheets" : hiringSource === "csv-excel" ? "csv-link" : "webhook"),
+        };
+
+        if (hiringSource === "google-form" || hiringSource === "workday" || hiringSource === "greenhouse") {
+          const hiringExternalId = onboardingIntegrations.hiringExternalId.trim() || asTrimmedString(existingHiringPayload.externalId);
+          if (!hiringExternalId) {
+            throw new Error("Hiring source ID or link is required for the selected hiring source.");
+          }
+          hiringPayload.externalId = hiringExternalId;
+        } else {
+          hiringPayload.externalId = asTrimmedString(existingHiringPayload.externalId) || `import_${Date.now()}`;
+        }
+
+        if (hiringSource === "google-sheets" || hiringPayload.syncMode === "google-sheets") {
+          const hiringGoogleSheetsLink =
+            onboardingIntegrations.hiringGoogleSheetsLink.trim() || asTrimmedString(existingHiringPayload.googleSheetsLink);
+          if (!hiringGoogleSheetsLink) {
+            throw new Error("Hiring Google Sheets link is required for the selected hiring source.");
+          }
+          hiringPayload.googleSheetsLink = hiringGoogleSheetsLink;
+          hiringPayload.syncMode = "google-sheets";
+        }
+
+        if (hiringSource === "csv-excel" || hiringPayload.syncMode === "csv-link") {
+          const hiringCsvLink = onboardingIntegrations.hiringCsvLink.trim() || asTrimmedString(existingHiringPayload.csvLink);
+          const uploadFileName = asTrimmedString(existingHiringPayload.uploadFileName);
+
+          if (hiringCsvLink) {
+            hiringPayload.csvLink = hiringCsvLink;
+            hiringPayload.syncMode = "csv-link";
+          } else if (uploadFileName) {
+            hiringPayload.uploadFileName = uploadFileName;
+            hiringPayload.syncMode = "upload";
+          } else {
+            throw new Error("Hiring CSV source requires a CSV link or an existing uploaded file reference.");
+          }
+        }
+
+        latestStatus = await saveOnboardingStep("hiring-required", hiringPayload);
+      }
+
+      setOnboardingStatus(latestStatus);
+      setOnboardingIntegrations(extractOnboardingIntegrations(latestStatus));
 
       setWorkspace((current) => ({
         ...current,
@@ -615,9 +820,10 @@ export function ProfileWorkspace() {
         displayName: profile.displayName.trim(),
         location: profile.location.trim(),
         timezone: profile.timezone.trim(),
+        dedupKey: normalizedDedupKey,
       }));
 
-      setBannerMessage("Profile details saved to the database.");
+      setBannerMessage("Profile and onboarding details saved to the database.");
       setSaveState("saved");
       window.setTimeout(() => setSaveState("idle"), 2200);
     } catch (err) {
@@ -689,7 +895,7 @@ export function ProfileWorkspace() {
         <div className="account-section-head">
           <div>
             <p className="account-eyebrow">Identity</p>
-            <h2>Your public-facing profile across ZitBoard</h2>
+            <h2>Your profile for ZitBoard.</h2>
           </div>
           <button className="account-secondary-button" type="button" onClick={handleAvatarClick}>
             Change photo
@@ -757,10 +963,6 @@ export function ProfileWorkspace() {
             <input type="email" value={profile.email} onChange={(event) => handleProfileField("email", event.target.value)} />
           </label>
           <label className="account-field">
-            <span>Phone</span>
-            <input value={profile.phone} onChange={(event) => handleProfileField("phone", event.target.value)} />
-          </label>
-          <label className="account-field">
             <span>Location</span>
             <input value={profile.location} onChange={(event) => handleProfileField("location", event.target.value)} />
           </label>
@@ -793,7 +995,7 @@ export function ProfileWorkspace() {
             <div>
               <p className="account-plan-title">{planLabel}</p>
               <p className="account-plan-meta">
-                Renews {renewalLabel} · {plan.price}
+                {planMeta}
               </p>
             </div>
             <span className="account-plan-badge">{plan.label.toUpperCase()}</span>
@@ -802,14 +1004,14 @@ export function ProfileWorkspace() {
           <div className="account-usage-list">
             <div className="account-usage-item">
               <div className="account-usage-row">
-                <span>Time left in billing cycle</span>
+                <span>{cycleProgress.label}</span>
                 <strong>
-                  {timeRemaining.days !== null ? `${timeRemaining.days} days` : "N/A"}
+                  {cycleProgress.days !== null ? `${cycleProgress.days} days` : "N/A"}
                 </strong>
               </div>
               <progress
                 className="account-meter account-meter--slate"
-                value={timeRemaining.percent}
+                value={cycleProgress.percent}
                 max={100}
                 aria-label="Time left"
               />
@@ -826,32 +1028,96 @@ export function ProfileWorkspace() {
           <div className="account-section-head">
             <div>
               <p className="account-eyebrow">Onboarding</p>
-              <h2>Workspace details from setup</h2>
+              <h2>Essential integration links and IDs</h2>
             </div>
           </div>
 
-          <div className="account-summary-list">
-            <div className="account-summary-row">
-              <div>
-                <strong>Organization</strong>
-                <p>{workspace.organizationName}</p>
-              </div>
-              <span className="account-session-pill">Synced</span>
-            </div>
-            <div className="account-summary-row">
-              <div>
-                <strong>Timezone</strong>
-                <p>{workspace.timezone}</p>
-              </div>
-              <span className="account-session-pill">From onboarding</span>
-            </div>
-            <div className="account-summary-row">
-              <div>
-                <strong>CRM dedup key</strong>
-                <p>{workspace.dedupKey}</p>
-              </div>
-              <span className="account-session-pill">Linked</span>
-            </div>
+          <p className="account-helper-copy">Update the onboarding source IDs and links that power your active integrations.</p>
+
+          <div className="account-form-grid">
+            <label className="account-field">
+              <span>CRM dedup key</span>
+              <input
+                value={workspace.dedupKey}
+                onChange={(event) => setWorkspace((current) => ({ ...current, dedupKey: event.target.value }))}
+              />
+            </label>
+
+            <label className="account-field">
+              <span>Sales source</span>
+              <input value={onboardingIntegrations.salesSource || "Not configured"} readOnly />
+            </label>
+
+            {showSalesExternalId && (
+              <label className="account-field">
+                <span>Sales source record ID</span>
+                <input
+                  value={onboardingIntegrations.salesExternalId}
+                  onChange={(event) => handleOnboardingField("salesExternalId", event.target.value)}
+                  placeholder="Sales record external ID"
+                />
+              </label>
+            )}
+
+            {showSalesGoogleSheetsLink && (
+              <label className="account-field">
+                <span>Sales Google Sheets link</span>
+                <input
+                  type="url"
+                  value={onboardingIntegrations.salesGoogleSheetsLink}
+                  onChange={(event) => handleOnboardingField("salesGoogleSheetsLink", event.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/..."
+                />
+              </label>
+            )}
+
+            <label className="account-field">
+              <span>Hiring source</span>
+              <input value={onboardingIntegrations.hiringSource || "Not configured"} readOnly />
+            </label>
+
+            {showHiringExternalId && (
+              <label className="account-field">
+                <span>Hiring source ID or link</span>
+                <input
+                  value={onboardingIntegrations.hiringExternalId}
+                  onChange={(event) => handleOnboardingField("hiringExternalId", event.target.value)}
+                  placeholder="Hiring source ID or URL"
+                />
+              </label>
+            )}
+
+            {showHiringGoogleSheetsLink && (
+              <label className="account-field">
+                <span>Hiring Google Sheets link</span>
+                <input
+                  type="url"
+                  value={onboardingIntegrations.hiringGoogleSheetsLink}
+                  onChange={(event) => handleOnboardingField("hiringGoogleSheetsLink", event.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/..."
+                />
+              </label>
+            )}
+
+            {showHiringCsvLink && (
+              <label className="account-field">
+                <span>Hiring CSV link</span>
+                <input
+                  type="url"
+                  value={onboardingIntegrations.hiringCsvLink}
+                  onChange={(event) => handleOnboardingField("hiringCsvLink", event.target.value)}
+                  placeholder="https://example.com/candidates.csv"
+                />
+              </label>
+            )}
+
+            {!showSalesExternalId &&
+              !showSalesGoogleSheetsLink &&
+              !showHiringExternalId &&
+              !showHiringGoogleSheetsLink &&
+              !showHiringCsvLink && (
+                <p className="account-helper-copy">Finish onboarding setup to edit source IDs and ingestion links here.</p>
+              )}
           </div>
         </section>
       </div>
@@ -884,63 +1150,6 @@ export function ProfileWorkspace() {
             ))}
           </div>
         )}
-      </section>
-
-      <section className="card account-notification-card">
-        <div className="account-section-head">
-          <div>
-            <p className="account-eyebrow">Notifications</p>
-            <h2>Communication preferences</h2>
-          </div>
-        </div>
-
-        <div className="account-toggle-list">
-          <div className="account-toggle-row">
-            <div>
-              <strong>Deal updates</strong>
-              <p>Stage changes, new comments</p>
-            </div>
-            <button type="button" className={`account-switch ${notifications.dealUpdates ? "is-on" : ""}`} onClick={() => toggleNotification("dealUpdates")} aria-label={`Deal updates ${notifications.dealUpdates ? "enabled" : "disabled"}`} title="Toggle deal updates">
-              <span />
-            </button>
-          </div>
-          <div className="account-toggle-row">
-            <div>
-              <strong>Task reminders</strong>
-              <p>Due dates and overdue</p>
-            </div>
-            <button type="button" className={`account-switch ${notifications.taskReminders ? "is-on" : ""}`} onClick={() => toggleNotification("taskReminders")} aria-label={`Task reminders ${notifications.taskReminders ? "enabled" : "disabled"}`} title="Toggle task reminders">
-              <span />
-            </button>
-          </div>
-          <div className="account-toggle-row">
-            <div>
-              <strong>Weekly digest</strong>
-              <p>Performance summary email</p>
-            </div>
-            <button type="button" className={`account-switch ${notifications.weeklyDigest ? "is-on" : ""}`} onClick={() => toggleNotification("weeklyDigest")} aria-label={`Weekly digest ${notifications.weeklyDigest ? "enabled" : "disabled"}`} title="Toggle weekly digest">
-              <span />
-            </button>
-          </div>
-          <div className="account-toggle-row">
-            <div>
-              <strong>Team activity</strong>
-              <p>When members take actions</p>
-            </div>
-            <button type="button" className={`account-switch ${notifications.teamActivity ? "is-on" : ""}`} onClick={() => toggleNotification("teamActivity")} aria-label={`Team activity ${notifications.teamActivity ? "enabled" : "disabled"}`} title="Toggle team activity">
-              <span />
-            </button>
-          </div>
-          <div className="account-toggle-row">
-            <div>
-              <strong>Product updates</strong>
-              <p>New features &amp; changelog</p>
-            </div>
-            <button type="button" className={`account-switch ${notifications.productUpdates ? "is-on" : ""}`} onClick={() => toggleNotification("productUpdates")} aria-label={`Product updates ${notifications.productUpdates ? "enabled" : "disabled"}`} title="Toggle product updates">
-              <span />
-            </button>
-          </div>
-        </div>
       </section>
 
       <section className="card account-danger-card">
