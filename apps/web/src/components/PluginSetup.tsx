@@ -22,27 +22,79 @@ type IngestionStats = {
   totalDuplicates: number;
 };
 
+const ONBOARDING_REFRESH_STORAGE_KEY = "zitboard-onboarding-config-updated-at";
+
+type OnboardingStatusResponse = {
+  steps?: Array<{ stepKey: string; payload: Record<string, unknown> }>;
+};
+
+type SourceConfig = {
+  salesSource: string;
+  salesGoogleSheetsLink: string;
+  hiringSource: string;
+  hiringCsvLink: string;
+};
+
+const DEFAULT_SOURCE_CONFIG: SourceConfig = {
+  salesSource: "Not configured",
+  salesGoogleSheetsLink: "",
+  hiringSource: "Not configured",
+  hiringCsvLink: "",
+};
+
+function getStepPayload(status: OnboardingStatusResponse | null, stepKey: string) {
+  const payload = status?.steps?.find((step) => step.stepKey === stepKey)?.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {} as Record<string, unknown>;
+  }
+  return payload;
+}
+
+function toSourceConfig(status: OnboardingStatusResponse | null): SourceConfig {
+  const sales = getStepPayload(status, "sales-required");
+  const hiring = getStepPayload(status, "hiring-required");
+
+  return {
+    salesSource: typeof sales.source === "string" && sales.source.trim() ? sales.source.trim() : DEFAULT_SOURCE_CONFIG.salesSource,
+    salesGoogleSheetsLink: typeof sales.googleSheetsLink === "string" ? sales.googleSheetsLink.trim() : "",
+    hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_CONFIG.hiringSource,
+    hiringCsvLink: typeof hiring.csvLink === "string" ? hiring.csvLink.trim() : "",
+  };
+}
+
+function truncateLink(value: string, max = 48) {
+  if (value.length <= max) return value;
+  return `${value.slice(0, max - 1)}...`;
+}
+
 export function PluginSetup() {
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [salesStats, setSalesStats] = useState<IngestionStats | null>(null);
   const [hiringStats, setHiringStats] = useState<IngestionStats | null>(null);
+  const [sourceConfig, setSourceConfig] = useState<SourceConfig>(DEFAULT_SOURCE_CONFIG);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      const [pluginRes, salesStatsRes, hiringStatsRes] = await Promise.all([
+      const [pluginRes, salesStatsRes, hiringStatsRes, onboardingRes] = await Promise.all([
         fetchWithAuth(`${API_BASE}/plugins`, {}),
         fetchWithAuth(`${API_BASE}/sales/jobs/stats`, {}),
         fetchWithAuth(`${API_BASE}/hiring/jobs/stats`, {}),
+        fetchWithAuth(`${API_BASE}/onboarding/status`, {}),
       ]);
 
       if (pluginRes.ok) setPlugins((await pluginRes.json()) as Plugin[]);
       if (salesStatsRes.ok) setSalesStats((await salesStatsRes.json()) as IngestionStats);
       if (hiringStatsRes.ok) setHiringStats((await hiringStatsRes.json()) as IngestionStats);
+      if (onboardingRes.ok) {
+        const onboardingStatus = (await onboardingRes.json()) as OnboardingStatusResponse;
+        setSourceConfig(toSourceConfig(onboardingStatus));
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -50,7 +102,26 @@ export function PluginSetup() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const refreshFromProfileSave = () => setRefreshToken((current) => current + 1);
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (event.key === ONBOARDING_REFRESH_STORAGE_KEY) {
+        setRefreshToken((current) => current + 1);
+      }
+    };
+
+    window.addEventListener("zitboard:onboarding-config-updated", refreshFromProfileSave);
+    window.addEventListener("storage", refreshFromStorage);
+
+    return () => {
+      window.removeEventListener("zitboard:onboarding-config-updated", refreshFromProfileSave);
+      window.removeEventListener("storage", refreshFromStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [refreshToken]);
 
   async function refreshAggregates(plugin: string) {
     setRefreshing(true);
@@ -68,7 +139,7 @@ export function PluginSetup() {
     return (
       <section aria-busy="true" aria-label="Loading plugins">
         <div className="loading-skeleton">
-          <div className="skeleton-block" style={{ height: "200px" }} />
+          <div className="skeleton-block plugin-skeleton-block" />
         </div>
       </section>
     );
@@ -115,9 +186,18 @@ export function PluginSetup() {
 
             {plugin.key === "sales" && (
               <>
+                <p><strong>Configured source:</strong> {sourceConfig.salesSource}</p>
+                {sourceConfig.salesSource === "google-sheets" && sourceConfig.salesGoogleSheetsLink && (
+                  <p>
+                    <strong>Sheet:</strong>{" "}
+                    <a href={sourceConfig.salesGoogleSheetsLink} target="_blank" rel="noopener noreferrer">
+                      {truncateLink(sourceConfig.salesGoogleSheetsLink)}
+                    </a>
+                  </p>
+                )}
                 <h4>Ingestion Stats</h4>
                 {renderStats("Sales", salesStats)}
-                <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.5rem" }}>
+                <div className="plugin-actions-row">
                   <button onClick={() => void refreshAggregates("sales")} disabled={refreshing}>
                     Refresh Sales Aggregates
                   </button>
@@ -130,9 +210,18 @@ export function PluginSetup() {
 
             {plugin.key === "hiring" && (
               <>
+                <p><strong>Configured source:</strong> {sourceConfig.hiringSource}</p>
+                {sourceConfig.hiringSource === "csv-excel" && sourceConfig.hiringCsvLink && (
+                  <p>
+                    <strong>CSV:</strong>{" "}
+                    <a href={sourceConfig.hiringCsvLink} target="_blank" rel="noopener noreferrer">
+                      {truncateLink(sourceConfig.hiringCsvLink)}
+                    </a>
+                  </p>
+                )}
                 <h4>Ingestion Stats</h4>
                 {renderStats("Hiring", hiringStats)}
-                <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.5rem" }}>
+                <div className="plugin-actions-row">
                   <button onClick={() => void refreshAggregates("hiring")} disabled={refreshing}>
                     Refresh Hiring Aggregates
                   </button>

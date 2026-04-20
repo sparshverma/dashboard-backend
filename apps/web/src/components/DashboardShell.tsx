@@ -41,6 +41,40 @@ const panelTitles: Record<string, string> = {
   organization: "Organization",
 };
 
+const ONBOARDING_REFRESH_STORAGE_KEY = "zitboard-onboarding-config-updated-at";
+
+type OnboardingStatusResponse = {
+  steps?: Array<{ stepKey: string; payload: Record<string, unknown> }>;
+};
+
+type SourceSummary = {
+  salesSource: string;
+  hiringSource: string;
+};
+
+const DEFAULT_SOURCE_SUMMARY: SourceSummary = {
+  salesSource: "Not configured",
+  hiringSource: "Not configured",
+};
+
+function getStepPayload(status: OnboardingStatusResponse | null, stepKey: string) {
+  const payload = status?.steps?.find((step) => step.stepKey === stepKey)?.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {} as Record<string, unknown>;
+  }
+  return payload;
+}
+
+function toSourceSummary(status: OnboardingStatusResponse | null): SourceSummary {
+  const sales = getStepPayload(status, "sales-required");
+  const hiring = getStepPayload(status, "hiring-required");
+
+  return {
+    salesSource: typeof sales.source === "string" && sales.source.trim() ? sales.source.trim() : DEFAULT_SOURCE_SUMMARY.salesSource,
+    hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_SUMMARY.hiringSource,
+  };
+}
+
 export function DashboardShell() {
   /* ── Theme ── */
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -72,10 +106,12 @@ export function DashboardShell() {
   const [hiringFunnel, setHiringFunnel] = useState<any>(null);
   const [salesForecast, setSalesForecast] = useState<any>(null);
   const [recommendations, setRecommendations] = useState<any>(null);
+  const [sourceSummary, setSourceSummary] = useState<SourceSummary>(DEFAULT_SOURCE_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "plugins" | "organization">("home");
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     if (activePanel === "sales-analytics" || activePanel === "hiring-analytics") {
@@ -84,16 +120,34 @@ export function DashboardShell() {
   }, [activePanel]);
 
   useEffect(() => {
+    const refreshFromProfileSave = () => setRefreshToken((current) => current + 1);
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (event.key === ONBOARDING_REFRESH_STORAGE_KEY) {
+        setRefreshToken((current) => current + 1);
+      }
+    };
+
+    window.addEventListener("zitboard:onboarding-config-updated", refreshFromProfileSave);
+    window.addEventListener("storage", refreshFromStorage);
+
+    return () => {
+      window.removeEventListener("zitboard:onboarding-config-updated", refreshFromProfileSave);
+      window.removeEventListener("storage", refreshFromStorage);
+    };
+  }, []);
+
+  useEffect(() => {
     async function load() {
       try {
-        const [salesRes, forecastRes, hiringRes, recsRes] = await Promise.all([
+        const [salesRes, forecastRes, hiringRes, recsRes, onboardingRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/analytics/sales-trend`, {}),
           fetchWithAuth(`${API_BASE}/analytics/sales-forecast`, {}),
           fetchWithAuth(`${API_BASE}/analytics/hiring-funnel`, {}),
           fetchWithAuth(`${API_BASE}/analytics/recommendations`, {}),
+          fetchWithAuth(`${API_BASE}/onboarding/status`, {}),
         ]);
 
-        if ([salesRes, forecastRes, hiringRes, recsRes].some((response) => response.status === 401 || response.status === 403)) {
+        if ([salesRes, forecastRes, hiringRes, recsRes, onboardingRes].some((response) => response.status === 401 || response.status === 403)) {
           clearSessionCache();
           window.location.replace("/");
           return;
@@ -112,6 +166,11 @@ export function DashboardShell() {
           recsRes.json(),
         ]);
 
+        if (onboardingRes.ok) {
+          const onboardingStatus = (await onboardingRes.json()) as OnboardingStatusResponse;
+          setSourceSummary(toSourceSummary(onboardingStatus));
+        }
+
         setSalesTrend(salesData);
         setSalesForecast(forecastData);
         setHiringFunnel(hiringData);
@@ -123,7 +182,7 @@ export function DashboardShell() {
       }
     }
     load();
-  }, []);
+  }, [refreshToken]);
 
   const isAnalyticsActive = activePanel === "sales-analytics" || activePanel === "hiring-analytics";
   const activeTitle = panelTitles[activePanel];
@@ -247,14 +306,20 @@ export function DashboardShell() {
                   <button onClick={() => window.location.reload()}>Retry</button>
                 </section>
               ) : (
-                <DashboardWidgetRegistry
-                  context={{
-                    salesTrend,
-                    hiringFunnel,
-                    salesForecast,
-                    recommendations,
-                  }}
-                />
+                <>
+                  <div className="dashboard-source-summary" aria-label="Configured integration sources">
+                    <span className="dashboard-source-pill">Sales source: {sourceSummary.salesSource}</span>
+                    <span className="dashboard-source-pill">Hiring source: {sourceSummary.hiringSource}</span>
+                  </div>
+                  <DashboardWidgetRegistry
+                    context={{
+                      salesTrend,
+                      hiringFunnel,
+                      salesForecast,
+                      recommendations,
+                    }}
+                  />
+                </>
               )}
             </div>
           )}

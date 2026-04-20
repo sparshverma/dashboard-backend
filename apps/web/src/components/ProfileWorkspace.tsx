@@ -146,12 +146,28 @@ const DEFAULT_ONBOARDING_INTEGRATIONS: OnboardingIntegrationsDraft = {
   hiringCsvLink: "",
 };
 
+const SALES_SOURCE_OPTIONS = [
+  { value: "crm", label: "CRM" },
+  { value: "csv-excel", label: "CSV or Excel" },
+  { value: "webhook", label: "Webhook" },
+  { value: "google-sheets", label: "Google Sheets" },
+] as const;
+
+const HIRING_SOURCE_OPTIONS = [
+  { value: "google-form", label: "Google Form" },
+  { value: "workday", label: "Workday" },
+  { value: "greenhouse", label: "Greenhouse" },
+  { value: "google-sheets", label: "Google Sheets" },
+  { value: "csv-excel", label: "CSV or Excel" },
+] as const;
+
 const ACCOUNT_TRIAL_DAYS = 7;
 const SALES_STATUS_OPTIONS = new Set(["new", "contacted", "qualified", "won", "lost"]);
 const HIRING_STAGE_OPTIONS = new Set(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 
 const STORAGE_KEYS = {
   avatar: "zitboard-profile-avatar",
+  onboardingRefresh: "zitboard-onboarding-config-updated-at",
 };
 
 const DEFAULT_WORKSPACE: WorkspaceDetails = {
@@ -587,6 +603,25 @@ export function ProfileWorkspace() {
     setOnboardingIntegrations((current) => ({ ...current, [field]: value }));
   }
 
+  function handleSalesSourceChange(value: string) {
+    setOnboardingIntegrations((current) => ({
+      ...current,
+      salesSource: value,
+      salesExternalId: value === "crm" || value === "webhook" ? current.salesExternalId : "",
+      salesGoogleSheetsLink: value === "google-sheets" ? current.salesGoogleSheetsLink : "",
+    }));
+  }
+
+  function handleHiringSourceChange(value: string) {
+    setOnboardingIntegrations((current) => ({
+      ...current,
+      hiringSource: value,
+      hiringExternalId: ["google-form", "workday", "greenhouse"].includes(value) ? current.hiringExternalId : "",
+      hiringGoogleSheetsLink: value === "google-sheets" ? current.hiringGoogleSheetsLink : "",
+      hiringCsvLink: value === "csv-excel" ? current.hiringCsvLink : "",
+    }));
+  }
+
   async function saveOnboardingStep(stepKey: string, payload: Record<string, unknown>) {
     const response = await fetchWithAuth(
       `${API_BASE}/onboarding/step`,
@@ -703,8 +738,14 @@ export function ProfileWorkspace() {
 
     try {
       const normalizedDedupKey = workspace.dedupKey.trim() || DEFAULT_WORKSPACE.dedupKey;
-      const normalizedSalesSource = onboardingIntegrations.salesSource || asTrimmedString(getOnboardingStepPayload(onboardingStatus, "sales-required").source);
-      const normalizedHiringSource = onboardingIntegrations.hiringSource || asTrimmedString(getOnboardingStepPayload(onboardingStatus, "hiring-required").source);
+      const normalizedSalesSource =
+        onboardingIntegrations.salesSource ||
+        asTrimmedString(getOnboardingStepPayload(onboardingStatus, "sales-required").source) ||
+        "crm";
+      const normalizedHiringSource =
+        onboardingIntegrations.hiringSource ||
+        asTrimmedString(getOnboardingStepPayload(onboardingStatus, "hiring-required").source) ||
+        "google-form";
 
       let latestStatus = await saveOnboardingStep("common-workspace", {
         organizationName: workspace.organizationName,
@@ -722,6 +763,8 @@ export function ProfileWorkspace() {
       if (hasOnboardingStep(onboardingStatus, "sales-required")) {
         const existingSalesPayload = getOnboardingStepPayload(onboardingStatus, "sales-required");
         const salesSource = normalizedSalesSource || "crm";
+        const previousSalesExternalId = asTrimmedString(existingSalesPayload.externalId);
+        const previousSalesGoogleSheetsLink = asTrimmedString(existingSalesPayload.googleSheetsLink);
         const salesPayload: Record<string, unknown> = {
           ...existingSalesPayload,
           source: salesSource,
@@ -733,25 +776,30 @@ export function ProfileWorkspace() {
             ["low", "mid", "high"].includes(asTrimmedString(existingSalesPayload.valueEstimate))
               ? existingSalesPayload.valueEstimate
               : "mid",
+          uploadFileName: salesSource === "csv-excel" ? asTrimmedString(existingSalesPayload.uploadFileName) : "",
+          uploadFileType: salesSource === "csv-excel" ? asTrimmedString(existingSalesPayload.uploadFileType) : "",
+          uploadFileSize:
+            salesSource === "csv-excel" && typeof existingSalesPayload.uploadFileSize === "number"
+              ? existingSalesPayload.uploadFileSize
+              : 0,
         };
 
         if (salesSource === "google-sheets") {
-          const salesGoogleSheetsLink =
-            onboardingIntegrations.salesGoogleSheetsLink.trim() || asTrimmedString(existingSalesPayload.googleSheetsLink);
+          const salesGoogleSheetsLink = onboardingIntegrations.salesGoogleSheetsLink.trim() || previousSalesGoogleSheetsLink;
           if (!salesGoogleSheetsLink) {
             throw new Error("Sales Google Sheets link is required for the selected sales source.");
           }
           salesPayload.googleSheetsLink = salesGoogleSheetsLink;
-          salesPayload.externalId = asTrimmedString(existingSalesPayload.externalId) || `import_${Date.now()}`;
+          salesPayload.externalId = previousSalesExternalId || `import_${Date.now()}`;
         } else if (salesSource === "crm" || salesSource === "webhook") {
-          const salesExternalId = onboardingIntegrations.salesExternalId.trim() || asTrimmedString(existingSalesPayload.externalId);
+          const salesExternalId = onboardingIntegrations.salesExternalId.trim() || previousSalesExternalId;
           if (!salesExternalId) {
             throw new Error("Sales source record ID is required for the selected sales source.");
           }
           salesPayload.externalId = salesExternalId;
           salesPayload.googleSheetsLink = "";
         } else {
-          salesPayload.externalId = asTrimmedString(existingSalesPayload.externalId) || `import_${Date.now()}`;
+          salesPayload.externalId = previousSalesExternalId || `import_${Date.now()}`;
           salesPayload.googleSheetsLink = "";
         }
 
@@ -761,7 +809,9 @@ export function ProfileWorkspace() {
       if (hasOnboardingStep(onboardingStatus, "hiring-required")) {
         const existingHiringPayload = getOnboardingStepPayload(onboardingStatus, "hiring-required");
         const hiringSource = normalizedHiringSource || "google-form";
-        const currentSyncMode = asTrimmedString(existingHiringPayload.syncMode);
+        const previousHiringExternalId = asTrimmedString(existingHiringPayload.externalId);
+        const previousHiringGoogleSheetsLink = asTrimmedString(existingHiringPayload.googleSheetsLink);
+        const previousHiringCsvLink = asTrimmedString(existingHiringPayload.csvLink);
 
         const hiringPayload: Record<string, unknown> = {
           ...existingHiringPayload,
@@ -769,46 +819,54 @@ export function ProfileWorkspace() {
           stage: HIRING_STAGE_OPTIONS.has(asTrimmedString(existingHiringPayload.stage))
             ? asTrimmedString(existingHiringPayload.stage)
             : "applied",
-          syncMode: currentSyncMode || (hiringSource === "google-sheets" ? "google-sheets" : hiringSource === "csv-excel" ? "csv-link" : "webhook"),
+          syncMode: hiringSource === "google-sheets" ? "google-sheets" : hiringSource === "csv-excel" ? "csv-link" : "webhook",
+          googleSheetsLink: "",
+          csvLink: "",
+          uploadFileName: "",
+          uploadFileType: "",
+          uploadFileSize: 0,
         };
 
         if (hiringSource === "google-form" || hiringSource === "workday" || hiringSource === "greenhouse") {
-          const hiringExternalId = onboardingIntegrations.hiringExternalId.trim() || asTrimmedString(existingHiringPayload.externalId);
+          const hiringExternalId = onboardingIntegrations.hiringExternalId.trim() || previousHiringExternalId;
           if (!hiringExternalId) {
             throw new Error("Hiring source ID or link is required for the selected hiring source.");
           }
           hiringPayload.externalId = hiringExternalId;
-        } else {
-          hiringPayload.externalId = asTrimmedString(existingHiringPayload.externalId) || `import_${Date.now()}`;
-        }
+        } else if (hiringSource === "google-sheets") {
+          hiringPayload.externalId = previousHiringExternalId || `import_${Date.now()}`;
 
-        if (hiringSource === "google-sheets" || hiringPayload.syncMode === "google-sheets") {
-          const hiringGoogleSheetsLink =
-            onboardingIntegrations.hiringGoogleSheetsLink.trim() || asTrimmedString(existingHiringPayload.googleSheetsLink);
+          const hiringGoogleSheetsLink = onboardingIntegrations.hiringGoogleSheetsLink.trim() || previousHiringGoogleSheetsLink;
           if (!hiringGoogleSheetsLink) {
             throw new Error("Hiring Google Sheets link is required for the selected hiring source.");
           }
+
           hiringPayload.googleSheetsLink = hiringGoogleSheetsLink;
           hiringPayload.syncMode = "google-sheets";
-        }
+        } else if (hiringSource === "csv-excel") {
+          hiringPayload.externalId = previousHiringExternalId || `import_${Date.now()}`;
 
-        if (hiringSource === "csv-excel" || hiringPayload.syncMode === "csv-link") {
-          const hiringCsvLink = onboardingIntegrations.hiringCsvLink.trim() || asTrimmedString(existingHiringPayload.csvLink);
-          const uploadFileName = asTrimmedString(existingHiringPayload.uploadFileName);
-
-          if (hiringCsvLink) {
-            hiringPayload.csvLink = hiringCsvLink;
-            hiringPayload.syncMode = "csv-link";
-          } else if (uploadFileName) {
-            hiringPayload.uploadFileName = uploadFileName;
-            hiringPayload.syncMode = "upload";
-          } else {
-            throw new Error("Hiring CSV source requires a CSV link or an existing uploaded file reference.");
+          const hiringCsvLink = onboardingIntegrations.hiringCsvLink.trim() || previousHiringCsvLink;
+          if (!hiringCsvLink) {
+            throw new Error("Hiring CSV link is required for the selected hiring source.");
           }
+
+          hiringPayload.csvLink = hiringCsvLink;
+          hiringPayload.syncMode = "csv-link";
+        } else {
+          hiringPayload.externalId = previousHiringExternalId || `import_${Date.now()}`;
         }
 
         latestStatus = await saveOnboardingStep("hiring-required", hiringPayload);
       }
+
+      await Promise.allSettled([
+        fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/sales`, { method: "POST" }),
+        fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/hiring`, { method: "POST" }),
+      ]);
+
+      window.localStorage.setItem(STORAGE_KEYS.onboardingRefresh, String(Date.now()));
+      window.dispatchEvent(new CustomEvent("zitboard:onboarding-config-updated"));
 
       setOnboardingStatus(latestStatus);
       setOnboardingIntegrations(extractOnboardingIntegrations(latestStatus));
@@ -823,7 +881,7 @@ export function ProfileWorkspace() {
         dedupKey: normalizedDedupKey,
       }));
 
-      setBannerMessage("Profile and onboarding details saved to the database.");
+      setBannerMessage("Profile and onboarding details saved.");
       setSaveState("saved");
       window.setTimeout(() => setSaveState("idle"), 2200);
     } catch (err) {
@@ -1028,96 +1086,112 @@ export function ProfileWorkspace() {
           <div className="account-section-head">
             <div>
               <p className="account-eyebrow">Onboarding</p>
-              <h2>Essential integration links and IDs</h2>
+              <h2>Integration configuration</h2>
             </div>
           </div>
 
-          <p className="account-helper-copy">Update the onboarding source IDs and links that power your active integrations.</p>
+          <p className="account-helper-copy">Only three fields are required here: CRM key, Sales source, and Hiring source.</p>
 
-          <div className="account-form-grid">
-            <label className="account-field">
-              <span>CRM dedup key</span>
-              <input
-                value={workspace.dedupKey}
-                onChange={(event) => setWorkspace((current) => ({ ...current, dedupKey: event.target.value }))}
-              />
-            </label>
-
-            <label className="account-field">
-              <span>Sales source</span>
-              <input value={onboardingIntegrations.salesSource || "Not configured"} readOnly />
-            </label>
-
-            {showSalesExternalId && (
+          <div className="account-onboarding-sections">
+            <section className="account-onboarding-section">
+              <h3 className="account-onboarding-title">CRM key</h3>
               <label className="account-field">
-                <span>Sales source record ID</span>
+                <span>CRM key</span>
                 <input
-                  value={onboardingIntegrations.salesExternalId}
-                  onChange={(event) => handleOnboardingField("salesExternalId", event.target.value)}
-                  placeholder="Sales record external ID"
+                  value={workspace.dedupKey}
+                  onChange={(event) => setWorkspace((current) => ({ ...current, dedupKey: event.target.value }))}
+                  placeholder="externalId"
                 />
               </label>
-            )}
+            </section>
 
-            {showSalesGoogleSheetsLink && (
+            <section className="account-onboarding-section">
+              <h3 className="account-onboarding-title">Sales source</h3>
               <label className="account-field">
-                <span>Sales Google Sheets link</span>
-                <input
-                  type="url"
-                  value={onboardingIntegrations.salesGoogleSheetsLink}
-                  onChange={(event) => handleOnboardingField("salesGoogleSheetsLink", event.target.value)}
-                  placeholder="https://docs.google.com/spreadsheets/..."
-                />
+                <span>Sales source</span>
+                <select value={onboardingIntegrations.salesSource} onChange={(event) => handleSalesSourceChange(event.target.value)}>
+                  <option value="">Select source</option>
+                  {SALES_SOURCE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </label>
-            )}
 
-            <label className="account-field">
-              <span>Hiring source</span>
-              <input value={onboardingIntegrations.hiringSource || "Not configured"} readOnly />
-            </label>
-
-            {showHiringExternalId && (
-              <label className="account-field">
-                <span>Hiring source ID or link</span>
-                <input
-                  value={onboardingIntegrations.hiringExternalId}
-                  onChange={(event) => handleOnboardingField("hiringExternalId", event.target.value)}
-                  placeholder="Hiring source ID or URL"
-                />
-              </label>
-            )}
-
-            {showHiringGoogleSheetsLink && (
-              <label className="account-field">
-                <span>Hiring Google Sheets link</span>
-                <input
-                  type="url"
-                  value={onboardingIntegrations.hiringGoogleSheetsLink}
-                  onChange={(event) => handleOnboardingField("hiringGoogleSheetsLink", event.target.value)}
-                  placeholder="https://docs.google.com/spreadsheets/..."
-                />
-              </label>
-            )}
-
-            {showHiringCsvLink && (
-              <label className="account-field">
-                <span>Hiring CSV link</span>
-                <input
-                  type="url"
-                  value={onboardingIntegrations.hiringCsvLink}
-                  onChange={(event) => handleOnboardingField("hiringCsvLink", event.target.value)}
-                  placeholder="https://example.com/candidates.csv"
-                />
-              </label>
-            )}
-
-            {!showSalesExternalId &&
-              !showSalesGoogleSheetsLink &&
-              !showHiringExternalId &&
-              !showHiringGoogleSheetsLink &&
-              !showHiringCsvLink && (
-                <p className="account-helper-copy">Finish onboarding setup to edit source IDs and ingestion links here.</p>
+              {showSalesGoogleSheetsLink && (
+                <label className="account-field">
+                  <span>Sales Google Sheets link</span>
+                  <input
+                    type="url"
+                    value={onboardingIntegrations.salesGoogleSheetsLink}
+                    onChange={(event) => handleOnboardingField("salesGoogleSheetsLink", event.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/..."
+                  />
+                </label>
               )}
+
+              {showSalesExternalId && (
+                <label className="account-field">
+                  <span>Sales source record ID</span>
+                  <input
+                    value={onboardingIntegrations.salesExternalId}
+                    onChange={(event) => handleOnboardingField("salesExternalId", event.target.value)}
+                    placeholder="Sales record external ID"
+                  />
+                </label>
+              )}
+            </section>
+
+            <section className="account-onboarding-section">
+              <h3 className="account-onboarding-title">Hiring source</h3>
+              <label className="account-field">
+                <span>Hiring source</span>
+                <select value={onboardingIntegrations.hiringSource} onChange={(event) => handleHiringSourceChange(event.target.value)}>
+                  <option value="">Select source</option>
+                  {HIRING_SOURCE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {showHiringCsvLink && (
+                <label className="account-field">
+                  <span>Hiring CSV link</span>
+                  <input
+                    type="url"
+                    value={onboardingIntegrations.hiringCsvLink}
+                    onChange={(event) => handleOnboardingField("hiringCsvLink", event.target.value)}
+                    placeholder="https://example.com/candidates.csv"
+                  />
+                </label>
+              )}
+
+              {showHiringGoogleSheetsLink && (
+                <label className="account-field">
+                  <span>Hiring Google Sheets link</span>
+                  <input
+                    type="url"
+                    value={onboardingIntegrations.hiringGoogleSheetsLink}
+                    onChange={(event) => handleOnboardingField("hiringGoogleSheetsLink", event.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/..."
+                  />
+                </label>
+              )}
+
+              {showHiringExternalId && (
+                <label className="account-field">
+                  <span>Hiring source ID or link</span>
+                  <input
+                    value={onboardingIntegrations.hiringExternalId}
+                    onChange={(event) => handleOnboardingField("hiringExternalId", event.target.value)}
+                    placeholder="Hiring source ID or URL"
+                  />
+                </label>
+              )}
+            </section>
           </div>
         </section>
       </div>

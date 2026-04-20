@@ -1904,6 +1904,48 @@ button {
   font-size: 0.82rem;
 }
 
+.account-onboarding-sections {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.account-onboarding-section {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.85rem;
+  background: var(--bg);
+}
+
+.account-onboarding-title {
+  margin: 0 0 0.55rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.account-onboarding-section .account-field + .account-field {
+  margin-top: 0.65rem;
+}
+
+.dashboard-source-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.dashboard-source-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.7rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 .account-identity-card,
 .account-plan-card,
 .account-workspace-card,
@@ -3032,6 +3074,8 @@ button {
 /* ── Plugin grid ── */
 .plugin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
 .plugin-card { display: flex; flex-direction: column; gap: 0.5rem; }
+.plugin-skeleton-block { height: 200px; }
+.plugin-actions-row { margin-top: 0.5rem; display: flex; gap: 0.5rem; }
 .plugin-card .status-indicator { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.4rem; }
 .plugin-card .status-indicator--active { background: var(--accent); }
 .plugin-card .status-indicator--inactive { background: var(--line); }
