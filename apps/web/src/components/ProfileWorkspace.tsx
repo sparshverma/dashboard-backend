@@ -76,6 +76,19 @@ type OnboardingStatusResponse = {
   steps: OnboardingStep[];
 };
 
+type RefreshSyncPayload = {
+  ok?: boolean;
+  syncedCount?: number;
+  errorCode?: string;
+  message?: string;
+};
+
+type RefreshEndpointResponse = {
+  refreshed?: number;
+  sync?: RefreshSyncPayload;
+  message?: string | string[];
+};
+
 type ProfileDraft = {
   firstName: string;
   lastName: string;
@@ -650,6 +663,41 @@ export function ProfileWorkspace() {
     return (await response.json()) as OnboardingStatusResponse;
   }
 
+  async function parseRefreshWarning(kind: "sales" | "hiring", response: Response): Promise<string | null> {
+    const label = kind === "sales" ? "Sales sync" : "Hiring sync";
+
+    if (!response.ok) {
+      let message = `${label} failed.`;
+
+      try {
+        const body = (await response.json()) as RefreshEndpointResponse;
+        if (Array.isArray(body.message) && body.message.length > 0) {
+          message = `${label} failed: ${body.message.join(", ")}`;
+        } else if (typeof body.message === "string" && body.message.trim().length > 0) {
+          message = `${label} failed: ${body.message.trim()}`;
+        }
+      } catch {
+        // Keep fallback when response body is unavailable.
+      }
+
+      return message;
+    }
+
+    try {
+      const body = (await response.json()) as RefreshEndpointResponse;
+      if (body.sync?.ok === false) {
+        const detail = typeof body.sync.message === "string" && body.sync.message.trim().length > 0
+          ? body.sync.message.trim()
+          : "configuration requires attention.";
+        return `${label} needs attention: ${detail}`;
+      }
+    } catch {
+      // Success responses without JSON are treated as no warning.
+    }
+
+    return null;
+  }
+
   async function handleInviteMember() {
     const email = window.prompt("Enter the invitee email address")?.trim();
     if (!email) return;
@@ -860,10 +908,17 @@ export function ProfileWorkspace() {
         latestStatus = await saveOnboardingStep("hiring-required", hiringPayload);
       }
 
-      await Promise.allSettled([
+      const [salesRefreshResponse, hiringRefreshResponse] = await Promise.all([
         fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/sales`, { method: "POST" }),
         fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/hiring`, { method: "POST" }),
       ]);
+
+      const refreshWarnings = (
+        await Promise.all([
+          parseRefreshWarning("sales", salesRefreshResponse),
+          parseRefreshWarning("hiring", hiringRefreshResponse),
+        ])
+      ).filter((warning): warning is string => Boolean(warning));
 
       window.localStorage.setItem(STORAGE_KEYS.onboardingRefresh, String(Date.now()));
       window.dispatchEvent(new CustomEvent("zitboard:onboarding-config-updated"));
@@ -881,7 +936,11 @@ export function ProfileWorkspace() {
         dedupKey: normalizedDedupKey,
       }));
 
-      setBannerMessage("Profile and onboarding details saved.");
+      if (refreshWarnings.length > 0) {
+        setBannerMessage(`Profile and onboarding details saved. ${refreshWarnings.join(" ")}`);
+      } else {
+        setBannerMessage("Profile and onboarding details saved.");
+      }
       setSaveState("saved");
       window.setTimeout(() => setSaveState("idle"), 2200);
     } catch (err) {

@@ -22,7 +22,7 @@ export class AnalyticsService {
    * Acts as a materialized view — call on ingestion completion or on a schedule.
    */
   async refreshSalesAggregates(tenantId: string) {
-    await this.salesSync.refreshConfiguredSalesSource(tenantId);
+    const sync = await this.salesSync.refreshConfiguredSalesSourceWithDiagnostics(tenantId);
 
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
@@ -50,7 +50,7 @@ export class AnalyticsService {
     }
 
     this.logger.log(`Refreshed ${buckets.length} sales aggregate buckets for tenant ${tenantId}`);
-    return { refreshed: buckets.length };
+    return { refreshed: buckets.length, sync };
   }
 
   /**
