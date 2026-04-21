@@ -1,7 +1,7 @@
 "use client";
 
 import React, { ReactNode, useEffect, useState } from "react";
-import { API_BASE, clearSessionCache, ensureSessionProfile } from "../lib/auth";
+import { API_BASE, clearSessionCache, ensureSessionProfile, rememberIssuedSession } from "../lib/auth";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "app";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
@@ -46,6 +46,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     try {
       const res = await fetch(`${API_BASE}/auth/dev-login`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, fullName, tenantId, role }),
         signal: controller.signal,
@@ -67,8 +68,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         throw new Error(details ? `Login failed (${res.status}): ${details}` : `Login failed with ${res.status}`);
       }
 
-      await res.json().catch(() => null);
+      const issuedSession = await res.json().catch(() => null);
       clearSessionCache();
+      rememberIssuedSession(issuedSession || undefined);
       window.location.reload();
     } catch (e) {
       if ((e as Error).name === "AbortError") {
