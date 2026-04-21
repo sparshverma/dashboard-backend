@@ -1,5 +1,5 @@
-import { google } from "googleapis";
 import type { PrismaService } from "../prisma/prisma.service";
+import { createGoogleSheetsClient } from "./google-sheets-auth";
 import {
   type HiringApplicantRecord,
   type HiringStage,
@@ -39,7 +39,6 @@ type HiringGoogleSheetsConfig = {
   stage: HiringStage;
 };
 
-const GOOGLE_SHEETS_READONLY_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 const HIRING_STAGES = new Set<HiringStage>(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 const HIRING_HEADER_GROUPS = {
   source: ["source", "channel", "origin"],
@@ -271,62 +270,12 @@ function extractSpreadsheetId(link: string): string | null {
   return match?.[1] || null;
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 async function createSheetsClient(serviceAccountRaw?: string) {
-  if (serviceAccountRaw && serviceAccountRaw.trim().length > 0) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(serviceAccountRaw);
-    } catch {
-      throw new HiringSyncIssue(
-        "GOOGLE_SERVICE_ACCOUNT_INVALID",
-        "GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON.",
-      );
-    }
-
-    if (!isObjectRecord(parsed)) {
-      throw new HiringSyncIssue(
-        "GOOGLE_SERVICE_ACCOUNT_INVALID",
-        "GOOGLE_SERVICE_ACCOUNT_JSON must be a JSON object.",
-      );
-    }
-
-    const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email : undefined;
-    const privateKey = typeof parsed.private_key === "string" ? parsed.private_key : undefined;
-
-    if (clientEmail && privateKey) {
-      const auth = new google.auth.JWT(clientEmail, undefined, privateKey, [GOOGLE_SHEETS_READONLY_SCOPE]);
-      return google.sheets({ version: "v4", auth });
-    }
-
-    try {
-      const auth = new google.auth.GoogleAuth({
-        credentials: parsed,
-        scopes: [GOOGLE_SHEETS_READONLY_SCOPE],
-      });
-      await auth.getClient();
-      return google.sheets({ version: "v4", auth });
-    } catch {
-      throw new HiringSyncIssue(
-        "GOOGLE_SERVICE_ACCOUNT_INVALID",
-        "GOOGLE_SERVICE_ACCOUNT_JSON is present but could not be used for Google authentication.",
-      );
-    }
-  }
-
-  try {
-    const auth = new google.auth.GoogleAuth({ scopes: [GOOGLE_SHEETS_READONLY_SCOPE] });
-    await auth.getClient();
-    return google.sheets({ version: "v4", auth });
-  } catch {
-    throw new HiringSyncIssue(
-      "GOOGLE_ADC_AUTH_FAILED",
-      "ADC authentication failed. Configure Google credentials for hiring Google Sheets sync.",
-    );
-  }
+  return createGoogleSheetsClient(
+    serviceAccountRaw,
+    (message) => new HiringSyncIssue("GOOGLE_SERVICE_ACCOUNT_INVALID", message),
+    (message) => new HiringSyncIssue("GOOGLE_ADC_AUTH_FAILED", message),
+  );
 }
 
 function toHiringSyncIssue(error: unknown): HiringSyncIssue {

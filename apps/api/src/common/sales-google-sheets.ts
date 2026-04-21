@@ -1,5 +1,5 @@
-import { google } from "googleapis";
 import type { PrismaService } from "../prisma/prisma.service";
+import { createGoogleSheetsClient } from "./google-sheets-auth";
 import {
   normalizeSalesHeader,
   normalizeSalesStatus,
@@ -56,8 +56,6 @@ type HeaderSelection = {
   headerRowIndex: number;
   hasHeaders: boolean;
 };
-
-const GOOGLE_SHEETS_READONLY_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 
 export async function getConfiguredSalesGoogleSheetsLink(prisma: PrismaService, tenantId: string): Promise<string | null> {
   const session = await prisma.onboardingSession.findUnique({
@@ -252,99 +250,12 @@ function parseSalesRow(
   return { source, externalId, companyName, valueEstimate, status };
 }
 
-type ParsedGoogleCredentials =
-  | {
-      kind: "service-account";
-      clientEmail: string;
-      privateKey: string;
-    }
-  | {
-      kind: "google-auth";
-      credentials: Record<string, unknown>;
-    };
-
-type GoogleAuthOptions = NonNullable<ConstructorParameters<typeof google.auth.GoogleAuth>[0]>;
-type GoogleAuthCredentials = Exclude<GoogleAuthOptions["credentials"], undefined>;
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function parseGoogleCredentials(serviceAccountRaw: string): ParsedGoogleCredentials {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(serviceAccountRaw);
-  } catch {
-    throw new SalesSyncIssue(
-      "GOOGLE_SERVICE_ACCOUNT_INVALID",
-      "GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON. Check how the secret is stored in your runtime environment.",
-    );
-  }
-
-  if (!isObjectRecord(parsed)) {
-    throw new SalesSyncIssue(
-      "GOOGLE_SERVICE_ACCOUNT_INVALID",
-      "GOOGLE_SERVICE_ACCOUNT_JSON must be a JSON object.",
-    );
-  }
-
-  const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email : undefined;
-  const privateKey = typeof parsed.private_key === "string" ? parsed.private_key : undefined;
-
-  if (clientEmail && privateKey) {
-    return {
-      kind: "service-account",
-      clientEmail,
-      privateKey,
-    };
-  }
-
-  return {
-    kind: "google-auth",
-    credentials: parsed,
-  };
-}
-
 async function createSheetsClient(serviceAccountRaw?: string) {
-  if (serviceAccountRaw && serviceAccountRaw.trim().length > 0) {
-    const parsedCredentials = parseGoogleCredentials(serviceAccountRaw);
-
-    if (parsedCredentials.kind === "service-account") {
-      const auth = new google.auth.JWT(
-        parsedCredentials.clientEmail,
-        undefined,
-        parsedCredentials.privateKey,
-        [GOOGLE_SHEETS_READONLY_SCOPE],
-      );
-      return google.sheets({ version: "v4", auth });
-    }
-
-    try {
-      const auth = new google.auth.GoogleAuth({
-        credentials: parsedCredentials.credentials as GoogleAuthCredentials,
-        scopes: [GOOGLE_SHEETS_READONLY_SCOPE],
-      });
-      await auth.getClient();
-      return google.sheets({ version: "v4", auth });
-    } catch {
-      throw new SalesSyncIssue(
-        "GOOGLE_SERVICE_ACCOUNT_INVALID",
-        "GOOGLE_SERVICE_ACCOUNT_JSON is present but could not be used for Google authentication. For keyless Azure deployments, set it to a valid external_account or impersonated credentials JSON.",
-      );
-    }
-  }
-
-  try {
-    const auth = new google.auth.GoogleAuth({ scopes: [GOOGLE_SHEETS_READONLY_SCOPE] });
-    await auth.getClient();
-    return google.sheets({ version: "v4", auth });
-  } catch {
-    throw new SalesSyncIssue(
-      "GOOGLE_ADC_AUTH_FAILED",
-      "ADC authentication failed. In Azure, configure workload identity credentials and set GOOGLE_SERVICE_ACCOUNT_JSON to external_account JSON, or provide GOOGLE_APPLICATION_CREDENTIALS.",
-    );
-  }
+  return createGoogleSheetsClient(
+    serviceAccountRaw,
+    (message) => new SalesSyncIssue("GOOGLE_SERVICE_ACCOUNT_INVALID", message),
+    (message) => new SalesSyncIssue("GOOGLE_ADC_AUTH_FAILED", message),
+  );
 }
 
 function toSalesSyncIssue(error: unknown): SalesSyncIssue {

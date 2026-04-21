@@ -55,10 +55,12 @@ export class OnboardingProvisioningService {
       try {
         const hiring = await this.analytics.refreshHiringAggregates(tenantId);
         result.hiring = {
-          status: "succeeded",
+          status: hiring.sync?.ok === false ? "failed" : "succeeded",
           refreshed: hiring.refreshed,
           imported: hiring.imported,
           sourceKey: hiring.sourceKey || undefined,
+          message: hiring.sync?.ok === false ? hiring.sync.message : undefined,
+          errorCode: hiring.sync?.ok === false ? hiring.sync.errorCode : undefined,
         };
       } catch (error) {
         result.hiring = {

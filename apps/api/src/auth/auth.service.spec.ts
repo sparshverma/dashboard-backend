@@ -4,7 +4,23 @@ import { AuthService } from "./auth.service";
 
 describe("AuthService", () => {
   const auditMock = { log: jest.fn().mockResolvedValue(undefined) };
-  const service = new AuthService(auditMock as never);
+  const prismaMock = {
+    user: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({ id: "user-1", email: "owner@example.com", fullName: "Owner" }),
+    },
+    organization: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({ id: "org-1", tenantId: "tenant-a", name: "Owner Workspace" }),
+    },
+    membership: {
+      upsert: jest.fn().mockResolvedValue({ id: "membership-1" }),
+    },
+    onboardingSession: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
+  };
+  const service = new AuthService(auditMock as never, prismaMock as never);
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -44,7 +60,7 @@ describe("AuthService", () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     try {
-      const isolatedService = new AuthService(auditMock as never);
+      const isolatedService = new AuthService(auditMock as never, prismaMock as never);
       await expect(
         isolatedService.loginWithSupabaseToken("supabase-access-token", "tenant-supabase", "admin"),
       ).rejects.toThrow(
@@ -83,6 +99,33 @@ describe("AuthService", () => {
       );
       expect(result.email).toBe("bridge@example.com");
       expect(result.fullName).toBe("Bridge User");
+    } finally {
+      axiosSpy.mockRestore();
+    }
+  });
+
+  it("resolves existing signup tenant when login requests the default app tenant", async () => {
+    const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
+      data: {
+        email: "bridge@example.com",
+        user_metadata: { full_name: "Bridge User" },
+      },
+    } as never);
+
+    prismaMock.user.findUnique.mockResolvedValueOnce(null);
+    prismaMock.organization.findUnique.mockResolvedValueOnce(null);
+    prismaMock.onboardingSession.findUnique.mockResolvedValueOnce({ tenantId: "signup-sp3q1x" });
+    prismaMock.organization.upsert.mockResolvedValueOnce({ id: "org-2", tenantId: "signup-sp3q1x", name: "Bridge User Workspace" });
+    prismaMock.user.upsert.mockResolvedValueOnce({ id: "user-2", email: "bridge@example.com", fullName: "Bridge User" });
+
+    try {
+      const result = await service.loginWithSupabaseToken("supabase-access-token", "app", "admin", {
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "public-anon-key",
+      });
+
+      expect(result.tenantId).toBe("signup-sp3q1x");
+      expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "signup-sp3q1x" }));
     } finally {
       axiosSpy.mockRestore();
     }

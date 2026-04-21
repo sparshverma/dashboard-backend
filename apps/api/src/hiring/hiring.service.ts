@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
-import { getConfiguredHiringGoogleSheets, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
+import { getConfiguredHiringGoogleSheets, HiringSyncIssue, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
 
 type IngestApplicantInput = {
   source: string;
@@ -25,12 +25,25 @@ export class HiringService {
       return { imported: 0, source: "google-sheets", message: "No tenant-specific hiring Google Sheets link is configured" };
     }
 
-    const applicants = await loadHiringApplicantsFromGoogleSheet(configuredSheet.googleSheetsLink, {
-      source: configuredSheet.source,
-      stage: configuredSheet.stage,
-    });
+    try {
+      const applicants = await loadHiringApplicantsFromGoogleSheet(configuredSheet.googleSheetsLink, {
+        source: configuredSheet.source,
+        stage: configuredSheet.stage,
+      });
 
-    return this.ingestFromGoogleSheet(tenantId, applicants);
+      return this.ingestFromGoogleSheet(tenantId, applicants);
+    } catch (error) {
+      if (error instanceof HiringSyncIssue) {
+        return {
+          imported: 0,
+          source: "google-sheets",
+          errorCode: error.code,
+          message: error.message,
+        };
+      }
+
+      throw error;
+    }
   }
 
   async ingestFromGoogleSheet(tenantId: string, applicants: IngestApplicantInput[]): Promise<IngestionResult> {

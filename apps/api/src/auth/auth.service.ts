@@ -5,6 +5,7 @@ import { google } from "googleapis";
 import axios from "axios";
 import { AuditService } from "../audit/audit.service";
 import { AuthUser, UserRole } from "../common/tenant-context";
+import { PrismaService } from "../prisma/prisma.service";
 
 export type OAuthProvider = "google" | "microsoft" | "twitter" | "auth0" | "clerk";
 
@@ -34,6 +35,8 @@ type SupabaseBridgeConfig = {
   supabaseAnonKey?: string;
 };
 
+const DEFAULT_TENANT_ID = "app";
+
 @Injectable()
 export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
@@ -53,7 +56,10 @@ export class AuthService {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     "";
 
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   getPublicAuthConfig() {
     return {
@@ -331,6 +337,123 @@ export class AuthService {
     return { email, fullName };
   }
 
+  private normalizeEmail(email: string) {
+    return String(email || "").trim().toLowerCase();
+  }
+
+  private hashTenantSeed(seed: string) {
+    let hash = 2166136261;
+
+    for (let index = 0; index < seed.length; index += 1) {
+      hash ^= seed.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    return (hash >>> 0).toString(36);
+  }
+
+  private buildSignupTenantId(email: string) {
+    return `signup-${this.hashTenantSeed(this.normalizeEmail(email))}`;
+  }
+
+  private async findExistingTenantIdForEmail(email: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      include: {
+        memberships: {
+          include: {
+            organization: {
+              select: { tenantId: true },
+            },
+          },
+        },
+      },
+    });
+
+    const membershipTenantIds = Array.from(
+      new Set(
+        (user?.memberships || [])
+          .map((membership) => membership.organization?.tenantId)
+          .filter((tenantId): tenantId is string => !!tenantId),
+      ),
+    );
+
+    const nonDefaultTenantIds = membershipTenantIds.filter((tenantId) => tenantId !== DEFAULT_TENANT_ID);
+    if (nonDefaultTenantIds.length > 0) {
+      return nonDefaultTenantIds[0];
+    }
+
+    if (membershipTenantIds.length > 0) {
+      return membershipTenantIds[0];
+    }
+
+    const derivedSignupTenantId = this.buildSignupTenantId(email);
+    const [existingOrganization, existingOnboarding] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { tenantId: derivedSignupTenantId },
+        select: { tenantId: true },
+      }),
+      this.prisma.onboardingSession.findUnique({
+        where: { tenantId: derivedSignupTenantId },
+        select: { tenantId: true },
+      }),
+    ]);
+
+    if (existingOrganization?.tenantId || existingOnboarding?.tenantId) {
+      return derivedSignupTenantId;
+    }
+
+    return null;
+  }
+
+  private async resolveTenantIdForSupabaseLogin(email: string, requestedTenantId: string) {
+    const normalizedRequestedTenantId = String(requestedTenantId || "").trim() || DEFAULT_TENANT_ID;
+    if (normalizedRequestedTenantId !== DEFAULT_TENANT_ID) {
+      return normalizedRequestedTenantId;
+    }
+
+    return (await this.findExistingTenantIdForEmail(email)) || normalizedRequestedTenantId;
+  }
+
+  private async ensureTenantMembership(email: string, fullName: string, tenantId: string, role: UserRole) {
+    const user = await this.prisma.user.upsert({
+      where: { email },
+      create: {
+        email,
+        fullName,
+      },
+      update: {
+        fullName,
+      },
+    });
+
+    const organization = await this.prisma.organization.upsert({
+      where: { tenantId },
+      create: {
+        tenantId,
+        name: `${fullName || "Workspace"} Workspace`,
+      },
+      update: {},
+    });
+
+    await this.prisma.membership.upsert({
+      where: {
+        userId_organizationId: {
+          userId: user.id,
+          organizationId: organization.id,
+        },
+      },
+      create: {
+        userId: user.id,
+        organizationId: organization.id,
+        role,
+      },
+      update: {
+        role,
+      },
+    });
+  }
+
   startOAuth(providerInput: string, tenantId: string, role: UserRole, returnTo?: string) {
     const provider = this.providerFromValue(providerInput);
 
@@ -386,10 +509,12 @@ export class AuthService {
 
   async loginWithSupabaseToken(accessToken: string, tenantId: string, role: UserRole, bridgeConfig?: SupabaseBridgeConfig) {
     const profile = await this.getSupabaseUser(accessToken, bridgeConfig);
-    const issued = this.issueTokens(profile.email, profile.fullName, tenantId, role);
+    const resolvedTenantId = await this.resolveTenantIdForSupabaseLogin(profile.email, tenantId);
+    await this.ensureTenantMembership(profile.email, profile.fullName, resolvedTenantId, role);
+    const issued = this.issueTokens(profile.email, profile.fullName, resolvedTenantId, role);
 
     await this.audit.log({
-      tenantId,
+      tenantId: resolvedTenantId,
       actorEmail: profile.email,
       action: "auth.supabase.bridge",
       resource: "auth",
@@ -401,6 +526,7 @@ export class AuthService {
       ...issued,
       email: profile.email,
       fullName: profile.fullName,
+      tenantId: resolvedTenantId,
     };
   }
 

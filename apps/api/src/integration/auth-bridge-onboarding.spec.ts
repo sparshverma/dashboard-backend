@@ -43,6 +43,18 @@ describe("Auth bridge onboarding (integration)", () => {
     auditLog: {
       create: auditLogCreate,
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({ id: "user-1", email: "bridge@example.com", fullName: "Bridge User" }),
+    },
+    organization: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn(({ where }: { where: { tenantId: string } }) =>
+        Promise.resolve({ id: `org-${where.tenantId}`, tenantId: where.tenantId, name: "Bridge Workspace" })),
+    },
+    membership: {
+      upsert: jest.fn().mockResolvedValue({ id: "membership-1" }),
+    },
     onboardingSession: {
       findUnique: jest.fn(({ where }: { where: { tenantId?: string; id?: string } }) => {
         if (where.tenantId) {

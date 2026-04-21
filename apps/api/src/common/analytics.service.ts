@@ -5,7 +5,7 @@ import { SalesSyncService } from "./sales-sync.service";
 import { SalesMetricsService } from "./sales-metrics.service";
 import { SalesForecastService } from "./sales-forecast.service";
 import { syncHiringApplicantsFromConfiguredCsvLink } from "./hiring-csv-link";
-import { syncHiringApplicantsFromConfiguredGoogleSheet } from "./hiring-google-sheets";
+import { HiringSyncIssue, syncHiringApplicantsFromConfiguredGoogleSheet } from "./hiring-google-sheets";
 
 @Injectable()
 export class AnalyticsService {
@@ -58,10 +58,55 @@ export class AnalyticsService {
    * Refresh hiring aggregate table from raw data.
    */
   async refreshHiringAggregates(tenantId: string) {
-    const importedFromGoogleSheets = await syncHiringApplicantsFromConfiguredGoogleSheet(this.prisma, tenantId);
-    const importedFromCsvLink = importedFromGoogleSheets > 0
-      ? 0
-      : await syncHiringApplicantsFromConfiguredCsvLink(this.prisma, tenantId);
+    let importedFromGoogleSheets = 0;
+    let importedFromCsvLink = 0;
+    let sync:
+      | {
+          ok: true;
+          sourceKey: "google-sheets" | "csv-link";
+          imported: number;
+        }
+      | {
+          ok: false;
+          sourceKey: "google-sheets";
+          imported: number;
+          errorCode: string;
+          message: string;
+        } = {
+      ok: true,
+      sourceKey: "google-sheets",
+      imported: 0,
+    };
+
+    try {
+      importedFromGoogleSheets = await syncHiringApplicantsFromConfiguredGoogleSheet(this.prisma, tenantId);
+      if (importedFromGoogleSheets > 0) {
+        sync = {
+          ok: true,
+          sourceKey: "google-sheets",
+          imported: importedFromGoogleSheets,
+        };
+      } else {
+        importedFromCsvLink = await syncHiringApplicantsFromConfiguredCsvLink(this.prisma, tenantId);
+        sync = {
+          ok: true,
+          sourceKey: importedFromCsvLink > 0 ? "csv-link" : "google-sheets",
+          imported: importedFromGoogleSheets + importedFromCsvLink,
+        };
+      }
+    } catch (error) {
+      if (error instanceof HiringSyncIssue) {
+        sync = {
+          ok: false,
+          sourceKey: "google-sheets",
+          imported: 0,
+          errorCode: error.code,
+          message: error.message,
+        };
+      } else {
+        throw error;
+      }
+    }
 
     const applicants = await this.prisma.applicant.findMany({
       where: { tenantId },
@@ -96,7 +141,8 @@ export class AnalyticsService {
     return {
       refreshed: buckets.size,
       imported: importedFromGoogleSheets + importedFromCsvLink,
-      sourceKey: importedFromGoogleSheets > 0 ? "google-sheets" : importedFromCsvLink > 0 ? "csv-link" : null,
+      sourceKey: sync.sourceKey,
+      sync,
     };
   }
 
