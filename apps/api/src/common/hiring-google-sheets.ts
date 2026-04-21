@@ -1,6 +1,11 @@
 import type { PrismaService } from "../prisma/prisma.service";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
 import {
+  extractGoogleSpreadsheetId,
+  fetchPublicGoogleSheetRows,
+  PublicGoogleSheetIssue,
+} from "./google-sheets-public";
+import {
   type HiringApplicantRecord,
   type HiringStage,
   persistHiringApplicants,
@@ -101,27 +106,30 @@ export async function loadHiringApplicantsFromGoogleSheet(
   link: string,
   defaults: { source: string; stage: HiringStage },
 ): Promise<HiringApplicantRecord[]> {
-  const spreadsheetId = extractSpreadsheetId(link);
-  const serviceAccountRaw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  const spreadsheetId = extractGoogleSpreadsheetId(link);
 
   if (!spreadsheetId) {
     throw new HiringSyncIssue("GOOGLE_SHEETS_LINK_INVALID", "Hiring Google Sheets link is invalid.");
   }
 
-  const sheets = await createSheetsClient(serviceAccountRaw);
-
   let rows: unknown[][] = [];
+  let lastIssue: HiringSyncIssue | null = null;
   try {
-    const meta = await sheets.spreadsheets.get({ spreadsheetId });
-    const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
-    const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
-    rows = (response.data.values || []) as unknown[][];
+    rows = await fetchPublicGoogleSheetRows(link);
   } catch (error) {
-    throw toHiringSyncIssue(error);
+    lastIssue = toHiringSyncIssue(error);
   }
 
   if (!rows.length) {
-    throw new HiringSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured hiring Google Sheet has no rows.");
+    try {
+      rows = await loadHiringRowsWithSheetsApi(spreadsheetId);
+    } catch (error) {
+      lastIssue = toHiringSyncIssue(error);
+    }
+  }
+
+  if (!rows.length) {
+    throw lastIssue ?? new HiringSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured hiring Google Sheet has no rows.");
   }
 
   const { headerMap, hasHeaders, headerRowIndex } = findHeaderSelection(rows);
@@ -259,17 +267,6 @@ function parseHiringRow(
     stage,
   };
 }
-
-function extractSpreadsheetId(link: string): string | null {
-  const text = link.trim();
-  if (!text) {
-    return null;
-  }
-
-  const match = text.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  return match?.[1] || null;
-}
-
 async function createSheetsClient(serviceAccountRaw?: string) {
   return createGoogleSheetsClient(
     serviceAccountRaw,
@@ -278,9 +275,21 @@ async function createSheetsClient(serviceAccountRaw?: string) {
   );
 }
 
+async function loadHiringRowsWithSheetsApi(spreadsheetId: string): Promise<unknown[][]> {
+  const sheets = await createSheetsClient(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const meta = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
+  const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
+  return (response.data.values || []) as unknown[][];
+}
+
 function toHiringSyncIssue(error: unknown): HiringSyncIssue {
   if (error instanceof HiringSyncIssue) {
     return error;
+  }
+
+  if (error instanceof PublicGoogleSheetIssue) {
+    return new HiringSyncIssue(error.code, error.message);
   }
 
   const details = error as { code?: number | string; message?: string };

@@ -3,6 +3,18 @@ import axios from "axios";
 import { AuthService } from "./auth.service";
 
 describe("AuthService", () => {
+  const buildSignupTenantId = (email: string) => {
+    let hash = 2166136261;
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+
+    for (let index = 0; index < normalizedEmail.length; index += 1) {
+      hash ^= normalizedEmail.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    return `signup-${(hash >>> 0).toString(36)}`;
+  };
+
   const auditMock = { log: jest.fn().mockResolvedValue(undefined) };
   const prismaMock = {
     user: {
@@ -105,6 +117,7 @@ describe("AuthService", () => {
   });
 
   it("resolves existing signup tenant when login requests the default app tenant", async () => {
+    const derivedTenantId = buildSignupTenantId("bridge@example.com");
     const axiosSpy = jest.spyOn(axios, "get").mockResolvedValue({
       data: {
         email: "bridge@example.com",
@@ -114,8 +127,8 @@ describe("AuthService", () => {
 
     prismaMock.user.findUnique.mockResolvedValueOnce(null);
     prismaMock.organization.findUnique.mockResolvedValueOnce(null);
-    prismaMock.onboardingSession.findUnique.mockResolvedValueOnce({ tenantId: "signup-sp3q1x" });
-    prismaMock.organization.upsert.mockResolvedValueOnce({ id: "org-2", tenantId: "signup-sp3q1x", name: "Bridge User Workspace" });
+    prismaMock.onboardingSession.findUnique.mockResolvedValueOnce({ tenantId: derivedTenantId });
+    prismaMock.organization.upsert.mockResolvedValueOnce({ id: "org-2", tenantId: derivedTenantId, name: "Bridge User Workspace" });
     prismaMock.user.upsert.mockResolvedValueOnce({ id: "user-2", email: "bridge@example.com", fullName: "Bridge User" });
 
     try {
@@ -124,8 +137,8 @@ describe("AuthService", () => {
         supabaseAnonKey: "public-anon-key",
       });
 
-      expect(result.tenantId).toBe("signup-sp3q1x");
-      expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "signup-sp3q1x" }));
+      expect(result.tenantId).toBe(derivedTenantId);
+      expect(auditMock.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: derivedTenantId }));
     } finally {
       axiosSpy.mockRestore();
     }

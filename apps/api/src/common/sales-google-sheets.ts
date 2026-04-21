@@ -1,6 +1,11 @@
 import type { PrismaService } from "../prisma/prisma.service";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
 import {
+  extractGoogleSpreadsheetId,
+  fetchPublicGoogleSheetRows,
+  PublicGoogleSheetIssue,
+} from "./google-sheets-public";
+import {
   normalizeSalesHeader,
   normalizeSalesStatus,
   normalizeSalesValueEstimate,
@@ -75,27 +80,30 @@ export async function getConfiguredSalesGoogleSheetsLink(prisma: PrismaService, 
 }
 
 export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<SalesLeadRecord[]> {
-  const spreadsheetId = extractSpreadsheetId(link);
-  const serviceAccountRaw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  const spreadsheetId = extractGoogleSpreadsheetId(link);
 
   if (!spreadsheetId) {
     throw new SalesSyncIssue("GOOGLE_SHEETS_LINK_INVALID", "Sales Google Sheets link is invalid.");
   }
 
-  const sheets = await createSheetsClient(serviceAccountRaw);
-
   let rows: unknown[][] = [];
+  let lastIssue: SalesSyncIssue | null = null;
   try {
-    const meta = await sheets.spreadsheets.get({ spreadsheetId });
-    const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
-    const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
-    rows = (response.data.values || []) as unknown[][];
+    rows = await fetchPublicGoogleSheetRows(link);
   } catch (error) {
-    throw toSalesSyncIssue(error);
+    lastIssue = toSalesSyncIssue(error);
   }
 
   if (!rows.length) {
-    throw new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
+    try {
+      rows = await loadSalesRowsWithSheetsApi(spreadsheetId);
+    } catch (error) {
+      lastIssue = toSalesSyncIssue(error);
+    }
+  }
+
+  if (!rows.length) {
+    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
   }
 
   const { headerMap, hasHeaders, headerRowIndex } = findHeaderSelection(rows);
@@ -135,17 +143,6 @@ export async function syncSalesLeadsFromConfiguredGoogleSheet(prisma: PrismaServ
   await persistSalesLeads(prisma, tenantId, leads);
   return leads.length;
 }
-
-function extractSpreadsheetId(link: string): string | null {
-  const text = link.trim();
-  if (!text) {
-    return null;
-  }
-
-  const match = text.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  return match?.[1] || null;
-}
-
 function buildHeaderMap(row: unknown[] | undefined): Map<string, number> {
   const map = new Map<string, number>();
   if (!row) return map;
@@ -258,9 +255,21 @@ async function createSheetsClient(serviceAccountRaw?: string) {
   );
 }
 
+async function loadSalesRowsWithSheetsApi(spreadsheetId: string): Promise<unknown[][]> {
+  const sheets = await createSheetsClient(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const meta = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
+  const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
+  return (response.data.values || []) as unknown[][];
+}
+
 function toSalesSyncIssue(error: unknown): SalesSyncIssue {
   if (error instanceof SalesSyncIssue) {
     return error;
+  }
+
+  if (error instanceof PublicGoogleSheetIssue) {
+    return new SalesSyncIssue(error.code, error.message);
   }
 
   const details = error as { code?: number | string; message?: string };
