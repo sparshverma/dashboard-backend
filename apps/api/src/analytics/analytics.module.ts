@@ -12,6 +12,6 @@ import { AnalyticsService as SharedAnalyticsService } from "../common/analytics.
   imports: [PrismaModule],
   providers: [AnalyticsService, SharedAnalyticsService, SalesSyncService, GoogleSheetsSalesConnector, SalesMetricsService, SalesForecastService],
   controllers: [AnalyticsController],
-  exports: [AnalyticsService],
+  exports: [AnalyticsService, SharedAnalyticsService],
 })
 export class AnalyticsModule {}

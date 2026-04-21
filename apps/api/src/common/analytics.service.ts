@@ -5,6 +5,7 @@ import { SalesSyncService } from "./sales-sync.service";
 import { SalesMetricsService } from "./sales-metrics.service";
 import { SalesForecastService } from "./sales-forecast.service";
 import { syncHiringApplicantsFromConfiguredCsvLink } from "./hiring-csv-link";
+import { syncHiringApplicantsFromConfiguredGoogleSheet } from "./hiring-google-sheets";
 
 @Injectable()
 export class AnalyticsService {
@@ -57,7 +58,10 @@ export class AnalyticsService {
    * Refresh hiring aggregate table from raw data.
    */
   async refreshHiringAggregates(tenantId: string) {
-    await syncHiringApplicantsFromConfiguredCsvLink(this.prisma, tenantId);
+    const importedFromGoogleSheets = await syncHiringApplicantsFromConfiguredGoogleSheet(this.prisma, tenantId);
+    const importedFromCsvLink = importedFromGoogleSheets > 0
+      ? 0
+      : await syncHiringApplicantsFromConfiguredCsvLink(this.prisma, tenantId);
 
     const applicants = await this.prisma.applicant.findMany({
       where: { tenantId },
@@ -89,7 +93,11 @@ export class AnalyticsService {
     }
 
     this.logger.log(`Refreshed ${buckets.size} hiring aggregate buckets for tenant ${tenantId}`);
-    return { refreshed: buckets.size };
+    return {
+      refreshed: buckets.size,
+      imported: importedFromGoogleSheets + importedFromCsvLink,
+      sourceKey: importedFromGoogleSheets > 0 ? "google-sheets" : importedFromCsvLink > 0 ? "csv-link" : null,
+    };
   }
 
   async getSalesTrend(tenantId: string) {

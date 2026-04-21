@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { OnboardingProvisioningService } from "./onboarding-provisioning.service";
 
 type PluginScope = "sales" | "hiring" | "both";
 
@@ -26,7 +27,10 @@ type OnboardingSessionRecord = {
 
 @Injectable()
 export class OnboardingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly provisioning: OnboardingProvisioningService,
+  ) {}
 
   private get db(): {
     onboardingSession: {
@@ -208,7 +212,13 @@ export class OnboardingService {
       },
     });
 
-    return this.getStatus(tenantId);
+    const provisioning = await this.provisioning.provision(tenantId, pluginScope);
+    const status = await this.getStatus(tenantId);
+
+    return {
+      ...status,
+      provisioning,
+    };
   }
 
   private requiredSteps(pluginScope: PluginScope): string[] {

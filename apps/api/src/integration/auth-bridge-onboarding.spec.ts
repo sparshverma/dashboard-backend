@@ -9,6 +9,7 @@ import { AuditService } from "../audit/audit.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { OnboardingController } from "../onboarding/onboarding.controller";
+import { OnboardingProvisioningService } from "../onboarding/onboarding-provisioning.service";
 import { OnboardingService } from "../onboarding/onboarding.service";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -151,6 +152,15 @@ describe("Auth bridge onboarding (integration)", () => {
         {
           provide: AuditService,
           useValue: auditLogMock,
+        },
+        {
+          provide: OnboardingProvisioningService,
+          useValue: {
+            provision: jest.fn().mockResolvedValue({
+              sales: { status: "skipped" },
+              hiring: { status: "skipped" },
+            }),
+          },
         },
       ],
     }).compile();

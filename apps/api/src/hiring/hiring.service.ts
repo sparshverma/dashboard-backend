@@ -1,9 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { google } from "googleapis";
-import crypto from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
+import { getConfiguredHiringGoogleSheets, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
 
 type IngestApplicantInput = {
   source: string;
@@ -21,31 +20,15 @@ export class HiringService {
   ) {}
 
   async pullFromGoogleSheets(tenantId: string) {
-    const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-    const serviceAccountRaw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-
-    if (!spreadsheetId || !serviceAccountRaw) {
-      return { imported: 0, source: "google-sheets", message: "Google Sheets env vars are not configured" };
+    const configuredSheet = await getConfiguredHiringGoogleSheets(this.prisma, tenantId);
+    if (!configuredSheet) {
+      return { imported: 0, source: "google-sheets", message: "No tenant-specific hiring Google Sheets link is configured" };
     }
 
-    const creds = JSON.parse(serviceAccountRaw) as { client_email: string; private_key: string };
-    const auth = new google.auth.JWT(creds.client_email, undefined, creds.private_key, [
-      "https://www.googleapis.com/auth/spreadsheets.readonly",
-    ]);
-    const sheets = google.sheets({ version: "v4", auth });
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: "Form Responses 1!A:E",
+    const applicants = await loadHiringApplicantsFromGoogleSheet(configuredSheet.googleSheetsLink, {
+      source: configuredSheet.source,
+      stage: configuredSheet.stage,
     });
-
-    const rows = res.data.values || [];
-    const applicants: IngestApplicantInput[] = rows.slice(1).map((row) => ({
-      source: "google-form",
-      externalId: String(row[0] || crypto.randomUUID()),
-      fullName: String(row[1] || "Unknown"),
-      email: String(row[2] || "unknown@example.com"),
-      stage: (String(row[3] || "applied") as IngestApplicantInput["stage"]),
-    }));
 
     return this.ingestFromGoogleSheet(tenantId, applicants);
   }
