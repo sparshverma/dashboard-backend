@@ -298,3 +298,113 @@ function toSalesSyncIssue(error: unknown): SalesSyncIssue {
 
   return new SalesSyncIssue("GOOGLE_SHEETS_READ_FAILED", `Failed to read Google Sheets sales data: ${message}`);
 }
+
+// ── Transactional Sales Record Functions ──────────────────────────────
+// These operate on the new SalesRecord model for true data-analytic parsing.
+
+import { parseSalesSheet, type ParsedSalesSheet } from "./sales-record-parser";
+
+export async function loadSalesRecordsFromGoogleSheet(
+  link: string,
+): Promise<ParsedSalesSheet> {
+  const spreadsheetId = extractGoogleSpreadsheetId(link);
+
+  if (!spreadsheetId) {
+    throw new SalesSyncIssue("GOOGLE_SHEETS_LINK_INVALID", "Google Sheets link is invalid.");
+  }
+
+  let rows: unknown[][] = [];
+  let lastIssue: SalesSyncIssue | null = null;
+
+  try {
+    rows = await fetchPublicGoogleSheetRows(link);
+  } catch (error) {
+    lastIssue = toSalesSyncIssue(error);
+  }
+
+  if (!rows.length) {
+    try {
+      rows = await loadRowsWithSheetsApi(spreadsheetId);
+    } catch (error) {
+      lastIssue = toSalesSyncIssue(error);
+    }
+  }
+
+  if (!rows.length) {
+    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
+  }
+
+  return parseSalesSheet(rows);
+}
+
+export async function persistSalesRecords(
+  prisma: PrismaService,
+  tenantId: string,
+  parsed: ParsedSalesSheet,
+): Promise<number> {
+  let persisted = 0;
+
+  for (const record of parsed.records) {
+    const upserted = await prisma.salesRecord.upsert({
+      where: {
+        tenantId_externalId: {
+          tenantId,
+          externalId: record.externalId,
+        },
+      },
+      update: {
+        recordDate: record.recordDate,
+        totalValue: record.totalValue,
+        metadata: record.rawRow as any,
+      },
+      create: {
+        tenantId,
+        externalId: record.externalId,
+        recordDate: record.recordDate,
+        totalValue: record.totalValue,
+        metadata: record.rawRow as any,
+      },
+    });
+
+    // Upsert categories for this record
+    for (const [categoryName, value] of Object.entries(record.categoryValues)) {
+      await prisma.salesRecordCategory.upsert({
+        where: {
+          salesRecordId_categoryName: {
+            salesRecordId: upserted.id,
+            categoryName,
+          },
+        },
+        update: { value },
+        create: {
+          salesRecordId: upserted.id,
+          categoryName,
+          value,
+        },
+      });
+    }
+
+    persisted++;
+  }
+
+  return persisted;
+}
+
+export async function syncSalesRecordsFromConfiguredGoogleSheet(
+  prisma: PrismaService,
+  tenantId: string,
+): Promise<{ recordCount: number; categories: string[] }> {
+  const configured = await getConfiguredSalesGoogleSheets(prisma, tenantId);
+  if (!configured) {
+    return { recordCount: 0, categories: [] };
+  }
+
+  const parsed = await loadSalesRecordsFromGoogleSheet(configured.googleSheetsLink);
+
+  if (parsed.records.length === 0) {
+    return { recordCount: 0, categories: parsed.categories };
+  }
+
+  const recordCount = await persistSalesRecords(prisma, tenantId, parsed);
+  return { recordCount, categories: parsed.categories };
+}

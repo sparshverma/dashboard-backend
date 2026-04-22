@@ -102,4 +102,65 @@ export class SalesService {
 
     return { contentType: "application/json", data: JSON.stringify(leads, null, 2) };
   }
+
+  // ── Transactional Sales Record Endpoints ──────────────────────────────
+
+  async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
+    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    
+    const where: Record<string, unknown> = { tenantId };
+    if (filters.dateFrom || filters.dateTo) {
+      where.recordDate = {};
+      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+    }
+
+    const records = await this.prisma.salesRecord.findMany({
+      where: where as Prisma.SalesRecordWhereInput,
+      include: { categories: true },
+    });
+    
+    return this.salesMetrics.buildMonthlyBreakdown(records);
+  }
+
+  async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
+    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    
+    const where: Record<string, unknown> = { tenantId };
+    if (filters.dateFrom || filters.dateTo) {
+      where.recordDate = {};
+      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+    }
+
+    const records = await this.prisma.salesRecord.findMany({
+      where: where as Prisma.SalesRecordWhereInput,
+      include: { categories: true },
+    });
+    
+    return this.salesMetrics.buildCategoryDistribution(records);
+  }
+
+  async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
+    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    
+    const where: Record<string, unknown> = { tenantId };
+    if (filters.dateFrom || filters.dateTo) {
+      where.recordDate = {};
+      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+    }
+
+    const records = await this.prisma.salesRecord.findMany({
+      where: where as Prisma.SalesRecordWhereInput,
+      include: { categories: true },
+    });
+    
+    return this.salesMetrics.buildCategoryTrends(records);
+  }
+
+  async schema(tenantId: string) {
+    const outcome = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
+    return { categories: outcome.categories };
+  }
 }

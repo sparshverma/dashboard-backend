@@ -96,4 +96,42 @@ export class SalesController {
     res.setHeader("Content-Disposition", `attachment; filename="sales-export.${ext}"`);
     res.send(result.data);
   }
+
+  // ── Transactional Sales Record Endpoints ──────────────────────────────
+
+  @Get("monthly")
+  @Roles("owner", "admin", "member")
+  monthly(
+    @Req() req: TenantRequest,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    return this.sales.monthly(req.tenantId, { dateFrom, dateTo });
+  }
+
+  @Get("categories")
+  @Roles("owner", "admin", "member")
+  categories(
+    @Req() req: TenantRequest,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    return this.sales.categoryDistribution(req.tenantId, { dateFrom, dateTo });
+  }
+
+  @Get("categories/trends")
+  @Roles("owner", "admin", "member")
+  categoryTrends(
+    @Req() req: TenantRequest,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    return this.sales.categoryTrends(req.tenantId, { dateFrom, dateTo });
+  }
+
+  @Get("schema")
+  @Roles("owner", "admin", "member")
+  schema(@Req() req: TenantRequest) {
+    return this.sales.schema(req.tenantId);
+  }
 }

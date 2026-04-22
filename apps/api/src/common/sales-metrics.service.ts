@@ -128,4 +128,144 @@ export class SalesMetricsService {
       };
     });
   }
+
+  // ── Transactional Sales Record Analytics ────────────────────────────
+  // Guided by the Pipeline Analyst agent:
+  //   "Segment metrics before drawing conclusions."
+  //   "Distinguish leading indicators (pipeline creation) from lagging (revenue)."
+  //   "Dashboard architecture that surfaces exceptions and anomalies."
+
+  buildMonthlyBreakdown(records: SalesRecordMetric[]): MonthlyBreakdown[] {
+    const monthMap = new Map<string, { totalValue: number; categories: Record<string, number>; recordCount: number }>();
+
+    for (const record of records) {
+      const month = record.recordDate.toISOString().slice(0, 7);
+      const entry = monthMap.get(month) ?? { totalValue: 0, categories: {}, recordCount: 0 };
+
+      entry.totalValue += record.totalValue;
+      entry.recordCount++;
+
+      for (const cat of record.categories) {
+        entry.categories[cat.categoryName] = (entry.categories[cat.categoryName] ?? 0) + cat.value;
+      }
+
+      monthMap.set(month, entry);
+    }
+
+    return [...monthMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, data]) => ({
+        month,
+        monthLabel: formatMonthLabel(month),
+        totalValue: data.totalValue,
+        categories: data.categories,
+        recordCount: data.recordCount,
+      }));
+  }
+
+  buildCategoryDistribution(records: SalesRecordMetric[]): CategoryDistribution[] {
+    const categoryTotals = new Map<string, { totalValue: number; recordCount: number }>();
+    let grandTotal = 0;
+
+    for (const record of records) {
+      for (const cat of record.categories) {
+        const entry = categoryTotals.get(cat.categoryName) ?? { totalValue: 0, recordCount: 0 };
+        entry.totalValue += cat.value;
+        entry.recordCount++;
+        categoryTotals.set(cat.categoryName, entry);
+        grandTotal += cat.value;
+      }
+    }
+
+    return [...categoryTotals.entries()]
+      .map(([name, data]) => ({
+        categoryName: name,
+        totalValue: data.totalValue,
+        percentage: grandTotal > 0 ? (data.totalValue / grandTotal) * 100 : 0,
+        recordCount: data.recordCount,
+      }))
+      .sort((a, b) => b.totalValue - a.totalValue);
+  }
+
+  buildCategoryTrends(records: SalesRecordMetric[]): CategoryTrend[] {
+    const categoryMonths = new Map<string, Map<string, number>>();
+
+    for (const record of records) {
+      const month = record.recordDate.toISOString().slice(0, 7);
+
+      for (const cat of record.categories) {
+        let monthMap = categoryMonths.get(cat.categoryName);
+        if (!monthMap) {
+          monthMap = new Map();
+          categoryMonths.set(cat.categoryName, monthMap);
+        }
+        monthMap.set(month, (monthMap.get(month) ?? 0) + cat.value);
+      }
+    }
+
+    return [...categoryMonths.entries()].map(([categoryName, monthMap]) => {
+      const months = [...monthMap.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([month, value]) => ({ month, value }));
+
+      const { trend, trendPercentage } = computeTrend(months);
+
+      return { categoryName, months, trend, trendPercentage };
+    });
+  }
 }
+
+// ── Supporting types for transactional analytics ─────────────────────
+
+type SalesRecordMetric = {
+  recordDate: Date;
+  totalValue: number;
+  categories: Array<{ categoryName: string; value: number }>;
+};
+
+type MonthlyBreakdown = {
+  month: string;
+  monthLabel: string;
+  totalValue: number;
+  categories: Record<string, number>;
+  recordCount: number;
+};
+
+type CategoryDistribution = {
+  categoryName: string;
+  totalValue: number;
+  percentage: number;
+  recordCount: number;
+};
+
+type CategoryTrend = {
+  categoryName: string;
+  months: Array<{ month: string; value: number }>;
+  trend: "up" | "down" | "flat";
+  trendPercentage: number;
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────
+
+function formatMonthLabel(month: string): string {
+  const [year, m] = month.split("-");
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const monthIndex = parseInt(m, 10) - 1;
+  return `${monthNames[monthIndex] ?? m} ${year}`;
+}
+
+function computeTrend(months: Array<{ month: string; value: number }>): { trend: "up" | "down" | "flat"; trendPercentage: number } {
+  if (months.length < 2) return { trend: "flat", trendPercentage: 0 };
+
+  const last = months[months.length - 1].value;
+  const prev = months[months.length - 2].value;
+  const trendPercentage = prev > 0 ? ((last - prev) / prev) * 100 : 0;
+
+  return {
+    trend: trendPercentage > 1 ? "up" : trendPercentage < -1 ? "down" : "flat",
+    trendPercentage: Number(trendPercentage.toFixed(1)),
+  };
+}

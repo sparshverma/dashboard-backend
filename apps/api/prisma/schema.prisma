@@ -319,3 +319,43 @@ model HiringAggregate {
   @@unique([tenantId, period, stage, source])
   @@index([tenantId, period])
 }
+
+model SalesRecord {
+  id         String                @id @default(uuid())
+  tenantId   String
+  externalId String
+  recordDate DateTime
+  totalValue Float                 @default(0)
+  metadata   Json?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+  categories SalesRecordCategory[]
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, recordDate])
+}
+
+model SalesRecordCategory {
+  id            String      @id @default(uuid())
+  salesRecordId String
+  categoryName  String
+  value         Float       @default(0)
+  salesRecord   SalesRecord @relation(fields: [salesRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([salesRecordId, categoryName])
+  @@index([salesRecordId])
+  @@index([categoryName])
+}
+
+model SalesRecordAggregate {
+  id           String   @id @default(uuid())
+  tenantId     String
+  period       String
+  categoryName String
+  totalValue   Float    @default(0)
+  recordCount  Int      @default(0)
+  refreshedAt  DateTime @default(now())
+
+  @@unique([tenantId, period, categoryName])
+  @@index([tenantId, period])
+}
