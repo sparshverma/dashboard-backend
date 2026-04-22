@@ -324,7 +324,7 @@ export async function loadSalesRecordsFromGoogleSheet(
 
   if (!rows.length) {
     try {
-      rows = await loadRowsWithSheetsApi(spreadsheetId);
+      rows = await loadSalesRowsWithSheetsApi(spreadsheetId);
     } catch (error) {
       lastIssue = toSalesSyncIssue(error);
     }
@@ -394,12 +394,12 @@ export async function syncSalesRecordsFromConfiguredGoogleSheet(
   prisma: PrismaService,
   tenantId: string,
 ): Promise<{ recordCount: number; categories: string[] }> {
-  const configured = await getConfiguredSalesGoogleSheets(prisma, tenantId);
-  if (!configured) {
+  const link = await getConfiguredSalesGoogleSheetsLink(prisma, tenantId);
+  if (!link) {
     return { recordCount: 0, categories: [] };
   }
 
-  const parsed = await loadSalesRecordsFromGoogleSheet(configured.googleSheetsLink);
+  const parsed = await loadSalesRecordsFromGoogleSheet(link);
 
   if (parsed.records.length === 0) {
     return { recordCount: 0, categories: parsed.categories };

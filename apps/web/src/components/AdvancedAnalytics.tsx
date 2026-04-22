@@ -191,6 +191,8 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     setLoading(true);
     setError(null);
 
+    const targets = mode === "both" ? ["sales", "hiring"] : [mode];
+
     try {
       if (targets.includes("hiring")) {
         const url = buildRequestUrl("hiring", filters);
