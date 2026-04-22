@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { OnboardingProvisioningService } from "./onboarding-provisioning.service";
 
@@ -27,6 +27,8 @@ type OnboardingSessionRecord = {
 
 @Injectable()
 export class OnboardingService {
+  private readonly logger = new Logger(OnboardingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly provisioning: OnboardingProvisioningService,
@@ -212,7 +214,13 @@ export class OnboardingService {
       },
     });
 
-    const provisioning = await this.provisioning.provision(tenantId, pluginScope);
+    let provisioning = null;
+    try {
+      provisioning = await this.provisioning.provision(tenantId, pluginScope);
+    } catch (error) {
+      this.logger.error(`Provisioning failed for tenant ${tenantId}`, error instanceof Error ? error.stack : undefined);
+    }
+
     const status = await this.getStatus(tenantId);
 
     return {

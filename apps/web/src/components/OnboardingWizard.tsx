@@ -329,6 +329,13 @@ export function OnboardingWizard() {
 
         if (data.pluginScope && isPluginScope(data.pluginScope)) {
           setPluginScope(data.pluginScope);
+          
+          // Resume at the correct step
+          const stepsForScope = flowForScope(data.pluginScope);
+          const resumeIndex = stepsForScope.indexOf(data.currentStep as StepKey);
+          if (resumeIndex !== -1) {
+            setCurrentStepIndex(resumeIndex);
+          }
         }
 
         const payloadByStep = new Map(data.steps.map((s) => [s.stepKey, s.payload]));

@@ -20,7 +20,7 @@ export class AnalyticsService {
 
   /**
    * Refresh sales aggregate table from raw data.
-   * Acts as a materialized view — call on ingestion completion or on a schedule.
+   * Uses optimized batching for high performance during onboarding.
    */
   async refreshSalesAggregates(tenantId: string) {
     const sync = await this.salesSync.refreshConfiguredSalesSourceWithDiagnostics(tenantId);
@@ -33,19 +33,21 @@ export class AnalyticsService {
     });
 
     const buckets = this.salesMetrics.buildAggregateBuckets(leads);
+    const refreshedAt = new Date();
+
     await this.prisma.salesAggregate.deleteMany({ where: { tenantId } });
-    for (const bucket of buckets) {
-      await this.prisma.salesAggregate.create({
-        data: {
+    if (buckets.length > 0) {
+      await (this.prisma.salesAggregate as any).createMany({
+        data: buckets.map((b) => ({
           tenantId,
-          period: bucket.period,
-          status: bucket.status,
-          source: bucket.source,
-          leadCount: bucket.leadCount,
-          totalValue: bucket.totalValue,
-          avgValue: bucket.avgValue,
-          refreshedAt: new Date(),
-        },
+          period: b.period,
+          status: b.status,
+          source: b.source,
+          leadCount: b.leadCount,
+          totalValue: b.totalValue,
+          avgValue: b.avgValue,
+          refreshedAt,
+        })),
       });
     }
 
@@ -57,16 +59,16 @@ export class AnalyticsService {
 
     const recordBuckets = this.salesMetrics.buildRecordAggregateBuckets(records);
     await this.prisma.salesRecordAggregate.deleteMany({ where: { tenantId } });
-    for (const rb of recordBuckets) {
-      await this.prisma.salesRecordAggregate.create({
-        data: {
+    if (recordBuckets.length > 0) {
+      await (this.prisma.salesRecordAggregate as any).createMany({
+        data: recordBuckets.map((rb) => ({
           tenantId,
           period: rb.period,
           categoryName: rb.categoryName,
           totalValue: rb.totalValue,
           recordCount: rb.recordCount,
-          refreshedAt: new Date(),
-        },
+          refreshedAt,
+        })),
       });
     }
 
@@ -141,20 +143,22 @@ export class AnalyticsService {
       buckets.set(key, (buckets.get(key) ?? 0) + 1);
     }
 
+    const refreshedAt = new Date();
     await this.prisma.hiringAggregate.deleteMany({ where: { tenantId } });
 
-    for (const [key, count] of buckets) {
-      const [period, stage, source] = key.split("|");
-      await this.prisma.hiringAggregate.create({
-        data: {
+    if (buckets.size > 0) {
+      const data = Array.from(buckets.entries()).map(([key, count]) => {
+        const [period, stage, source] = key.split("|");
+        return {
           tenantId,
           period,
           stage,
           source,
           applicantCount: count,
-          refreshedAt: new Date(),
-        },
+          refreshedAt,
+        };
       });
+      await (this.prisma.hiringAggregate as any).createMany({ data });
     }
 
     this.logger.log(`Refreshed ${buckets.size} hiring aggregate buckets for tenant ${tenantId}`);
