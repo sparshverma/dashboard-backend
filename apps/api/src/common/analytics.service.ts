@@ -24,17 +24,16 @@ export class AnalyticsService {
    */
   async refreshSalesAggregates(tenantId: string) {
     const sync = await this.salesSync.refreshConfiguredSalesSourceWithDiagnostics(tenantId);
+    const recordSync = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
 
+    // 1. Legacy Leads Aggregates
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
       select: { status: true, source: true, valueEstimate: true, createdAt: true },
     });
 
     const buckets = this.salesMetrics.buildAggregateBuckets(leads);
-
-    // Delete old aggregates for this tenant and upsert fresh ones
     await this.prisma.salesAggregate.deleteMany({ where: { tenantId } });
-
     for (const bucket of buckets) {
       await this.prisma.salesAggregate.create({
         data: {
@@ -50,8 +49,29 @@ export class AnalyticsService {
       });
     }
 
-    this.logger.log(`Refreshed ${buckets.length} sales aggregate buckets for tenant ${tenantId}`);
-    return { refreshed: buckets.length, sync };
+    // 2. Transactional Records Aggregates
+    const records = await this.prisma.salesRecord.findMany({
+      where: { tenantId },
+      include: { categories: true },
+    });
+
+    const recordBuckets = this.salesMetrics.buildRecordAggregateBuckets(records);
+    await this.prisma.salesRecordAggregate.deleteMany({ where: { tenantId } });
+    for (const rb of recordBuckets) {
+      await this.prisma.salesRecordAggregate.create({
+        data: {
+          tenantId,
+          period: rb.period,
+          categoryName: rb.categoryName,
+          totalValue: rb.totalValue,
+          recordCount: rb.recordCount,
+          refreshedAt: new Date(),
+        },
+      });
+    }
+
+    this.logger.log(`Refreshed sales aggregates for tenant ${tenantId}: ${buckets.length} lead buckets, ${recordBuckets.length} record buckets.`);
+    return { refreshed: recordBuckets.length, sync, recordSync };
   }
 
   /**

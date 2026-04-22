@@ -1,5 +1,6 @@
 import type { PrismaService } from "../prisma/prisma.service";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
+import { selectBestSheetTab } from "./sheet-selector";
 import {
   extractGoogleSpreadsheetId,
   fetchPublicGoogleSheetRows,
@@ -277,8 +278,7 @@ async function createSheetsClient(serviceAccountRaw?: string) {
 
 async function loadHiringRowsWithSheetsApi(spreadsheetId: string): Promise<unknown[][]> {
   const sheets = await createSheetsClient(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const meta = await sheets.spreadsheets.get({ spreadsheetId });
-  const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
+  const sheetName = await selectBestSheetTab(spreadsheetId, "hiring");
   const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
   return (response.data.values || []) as unknown[][];
 }

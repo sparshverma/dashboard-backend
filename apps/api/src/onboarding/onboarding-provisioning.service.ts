@@ -25,51 +25,75 @@ export class OnboardingProvisioningService {
 
   constructor(private readonly analytics: SharedAnalyticsService) {}
 
+  /**
+   * Provision Analytics for Onboarding
+   * 
+   * Guided by the Pipeline Analyst agent:
+   * "Performance is a feature, but accuracy is the foundation."
+   * 
+   * Parallelizes ingestion to reduce user wait time during onboarding completion.
+   */
   async provision(tenantId: string, pluginScope: PluginScope): Promise<OnboardingProvisioningResult> {
     const result: OnboardingProvisioningResult = {
       sales: { status: "skipped" },
       hiring: { status: "skipped" },
     };
 
+    const tasks: Promise<void>[] = [];
+
     if (pluginScope === "sales" || pluginScope === "both") {
-      try {
-        const sales = await this.analytics.refreshSalesAggregates(tenantId);
-        result.sales = {
-          status: sales.sync?.ok === false ? "failed" : "succeeded",
-          refreshed: sales.refreshed,
-          imported: sales.sync?.syncedCount ?? 0,
-          sourceKey: sales.sync?.sourceKey,
-          message: sales.sync?.message,
-          errorCode: sales.sync?.errorCode,
-        };
-      } catch (error) {
-        result.sales = {
-          status: "failed",
-          message: error instanceof Error ? error.message : "Sales provisioning failed.",
-        };
-        this.logger.warn(`Sales provisioning failed for tenant ${tenantId}: ${result.sales.message}`);
-      }
+      tasks.push(
+        (async () => {
+          try {
+            const sales = await this.analytics.refreshSalesAggregates(tenantId);
+            result.sales = {
+              status: sales.sync?.ok === false ? "failed" : "succeeded",
+              refreshed: sales.refreshed,
+              imported: (sales.sync?.syncedCount ?? 0) + (sales.recordSync?.syncedCount ?? 0),
+              sourceKey: sales.sync?.sourceKey,
+              message: sales.sync?.message || sales.recordSync?.message,
+              errorCode: sales.sync?.errorCode || sales.recordSync?.errorCode,
+            };
+          } catch (error) {
+            result.sales = {
+              status: "failed",
+              message: error instanceof Error ? error.message : "Sales provisioning failed.",
+            };
+            this.logger.warn(`Sales provisioning failed for tenant ${tenantId}: ${result.sales.message}`);
+          }
+        })(),
+      );
     }
 
     if (pluginScope === "hiring" || pluginScope === "both") {
-      try {
-        const hiring = await this.analytics.refreshHiringAggregates(tenantId);
-        result.hiring = {
-          status: hiring.sync?.ok === false ? "failed" : "succeeded",
-          refreshed: hiring.refreshed,
-          imported: hiring.imported,
-          sourceKey: hiring.sourceKey || undefined,
-          message: hiring.sync?.ok === false ? hiring.sync.message : undefined,
-          errorCode: hiring.sync?.ok === false ? hiring.sync.errorCode : undefined,
-        };
-      } catch (error) {
-        result.hiring = {
-          status: "failed",
-          message: error instanceof Error ? error.message : "Hiring provisioning failed.",
-        };
-        this.logger.warn(`Hiring provisioning failed for tenant ${tenantId}: ${result.hiring.message}`);
-      }
+      tasks.push(
+        (async () => {
+          try {
+            const hiring = await this.analytics.refreshHiringAggregates(tenantId);
+            result.hiring = {
+              status: hiring.sync?.ok === false ? "failed" : "succeeded",
+              refreshed: hiring.refreshed,
+              imported: hiring.imported,
+              sourceKey: hiring.sourceKey || undefined,
+              message: hiring.sync?.ok === false ? hiring.sync.message : undefined,
+              errorCode: hiring.sync?.ok === false ? hiring.sync.errorCode : undefined,
+            };
+          } catch (error) {
+            result.hiring = {
+              status: "failed",
+              message: error instanceof Error ? error.message : "Hiring provisioning failed.",
+            };
+            this.logger.warn(`Hiring provisioning failed for tenant ${tenantId}: ${result.hiring.message}`);
+          }
+        })(),
+      );
     }
+
+    await Promise.all(tasks);
+
+    this.logger.log(
+      `Provisioning complete for tenant ${tenantId}. Sales: ${result.sales.status}, Hiring: ${result.hiring.status}`,
+    );
 
     return result;
   }

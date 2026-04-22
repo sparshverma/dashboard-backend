@@ -1,5 +1,6 @@
 import type { PrismaService } from "../prisma/prisma.service";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
+import { selectBestSheetTab } from "./sheet-selector";
 import {
   extractGoogleSpreadsheetId,
   fetchPublicGoogleSheetRows,
@@ -257,8 +258,7 @@ async function createSheetsClient(serviceAccountRaw?: string) {
 
 async function loadSalesRowsWithSheetsApi(spreadsheetId: string): Promise<unknown[][]> {
   const sheets = await createSheetsClient(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const meta = await sheets.spreadsheets.get({ spreadsheetId });
-  const sheetName = meta.data.sheets?.[0]?.properties?.title || "Sheet1";
+  const sheetName = await selectBestSheetTab(spreadsheetId, "sales");
   const response = await sheets.spreadsheets.values.get({ spreadsheetId, range: `${sheetName}!A:Z` });
   return (response.data.values || []) as unknown[][];
 }
@@ -355,14 +355,14 @@ export async function persistSalesRecords(
       update: {
         recordDate: record.recordDate,
         totalValue: record.totalValue,
-        metadata: record.rawRow as any,
+        metadata: sanitizeMetadata(record.rawRow),
       },
       create: {
         tenantId,
         externalId: record.externalId,
         recordDate: record.recordDate,
         totalValue: record.totalValue,
-        metadata: record.rawRow as any,
+        metadata: sanitizeMetadata(record.rawRow),
       },
     });
 
@@ -407,4 +407,20 @@ export async function syncSalesRecordsFromConfiguredGoogleSheet(
 
   const recordCount = await persistSalesRecords(prisma, tenantId, parsed);
   return { recordCount, categories: parsed.categories };
+}
+
+function sanitizeMetadata(data: unknown): any {
+  if (data === undefined) return null;
+  if (data === null) return null;
+  if (Array.isArray(data)) {
+    return data.map(sanitizeMetadata);
+  }
+  if (typeof data === "object") {
+    const obj: any = {};
+    for (const [key, value] of Object.entries(data)) {
+      obj[key] = sanitizeMetadata(value);
+    }
+    return obj;
+  }
+  return data;
 }

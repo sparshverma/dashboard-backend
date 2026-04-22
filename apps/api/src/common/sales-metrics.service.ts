@@ -129,6 +129,31 @@ export class SalesMetricsService {
     });
   }
 
+  buildRecordAggregateBuckets(records: SalesRecordMetric[]): Array<{ period: string; categoryName: string; totalValue: number; recordCount: number }> {
+    const buckets = new Map<string, { totalValue: number; recordCount: number }>();
+
+    for (const record of records) {
+      const period = record.recordDate.toISOString().slice(0, 7);
+      for (const cat of record.categories) {
+        const key = `${period}|${cat.categoryName}`;
+        const bucket = buckets.get(key) ?? { totalValue: 0, recordCount: 0 };
+        bucket.totalValue += cat.value;
+        bucket.recordCount++;
+        buckets.set(key, bucket);
+      }
+    }
+
+    return [...buckets.entries()].map(([key, data]) => {
+      const [period, categoryName] = key.split("|");
+      return {
+        period,
+        categoryName,
+        totalValue: data.totalValue,
+        recordCount: data.recordCount,
+      };
+    });
+  }
+
   // ── Transactional Sales Record Analytics ────────────────────────────
   // Guided by the Pipeline Analyst agent:
   //   "Segment metrics before drawing conclusions."
