@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { OnboardingProvisioningService } from "./onboarding-provisioning.service";
+import { OnboardingProvisioningResult, OnboardingProvisioningService } from "./onboarding-provisioning.service";
 
 type PluginScope = "sales" | "hiring" | "both";
 
@@ -214,7 +214,7 @@ export class OnboardingService {
       },
     });
 
-    let provisioning = null;
+    let provisioning: OnboardingProvisioningResult | null = null;
     try {
       provisioning = await this.provisioning.provision(tenantId, pluginScope);
     } catch (error) {
