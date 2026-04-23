@@ -47,11 +47,11 @@ type HiringGoogleSheetsConfig = {
 
 const HIRING_STAGES = new Set<HiringStage>(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 const HIRING_HEADER_GROUPS = {
-  source: ["source", "channel", "origin"],
-  externalId: ["externalid", "id", "applicantid", "candidateid", "jobid"],
+  source: ["source", "channel", "origin", "referral", "platform", "appliedfrom", "hiringchannel"],
+  externalId: ["externalid", "id", "applicantid", "candidateid", "jobid", "sno", "slno", "serialno", "srno", "serial"],
   fullName: ["fullname", "name", "candidate", "candidatename", "applicant", "applicantname"],
-  email: ["email", "candidateemail", "applicantemail", "contactemail"],
-  stage: ["stage", "status", "applicationstage", "pipeline"],
+  email: ["email", "candidateemail", "applicantemail", "contactemail", "emailid", "emailaddress"],
+  stage: ["stage", "status", "applicationstage", "pipeline", "stageround", "round", "currentstage", "hiringstate", "interviewstage", "decision"],
 } as const;
 
 type HeaderSelection = {
@@ -205,10 +205,21 @@ function findHeaderSelection(rows: unknown[][]): HeaderSelection {
 }
 
 function readCell(row: unknown[], headerMap: Map<string, number>, names: string[], fallbackIndex: number, hasHeaders: boolean): string {
+  // Try header-based lookup first
   for (const name of names) {
     const mappedIndex = headerMap.get(name);
     if (mappedIndex !== undefined) {
       return String(row[mappedIndex] || "");
+    }
+  }
+
+  // If no headers, try content-based heuristic for email (Code Reviewer: @ + . is reliable)
+  if (!hasHeaders && names.includes("email")) {
+    for (let i = 0; i < row.length; i++) {
+      const val = String(row[i] || "").trim();
+      if (val.includes("@") && val.includes(".")) {
+        return val;
+      }
     }
   }
 
@@ -217,9 +228,17 @@ function readCell(row: unknown[], headerMap: Map<string, number>, names: string[
 
 function normalizeHiringStage(stage: string): HiringStage {
   const normalized = stage.trim().toLowerCase();
+  
   if (HIRING_STAGES.has(normalized as HiringStage)) {
     return normalized as HiringStage;
   }
+
+  // Substring matches for common variations
+  if (normalized.includes("screen")) return "screening";
+  if (normalized.includes("interview") || normalized.includes("round")) return "interview";
+  if (normalized.includes("offer")) return "offer";
+  if (normalized.includes("hire") || normalized.includes("join")) return "hired";
+  if (normalized.includes("reject") || normalized.includes("decline") || normalized.includes("not fit")) return "rejected";
 
   return "applied";
 }
@@ -260,12 +279,49 @@ function parseHiringRow(
     readCell(row, headerMap, [...HIRING_HEADER_GROUPS.source], 4, hasHeaders).trim().toLowerCase() ||
     defaults.source;
 
+  // Content-sniffing overrides for headerless sheets (Pipeline Analyst: data quality first)
+  let resolvedSource = source;
+  let resolvedStage = stage;
+
+  if (!hasHeaders) {
+    const SOURCE_PATTERNS = ["linkedin", "naukri", "indeed", "walk-in", "walkin", "referral", "instagram", "glassdoor", "internshala"];
+    const STAGE_PATTERNS = [
+      "screening", "interview", "offer", "hired", "rejected", "applied",
+      "final round", "technical round", "hr round", "practical test",
+      "portfolio review", "document check", "screening call",
+      "offer extended", "offer accepted", "offer pending",
+      "shortlisted", "under evaluation", "on hold",
+    ];
+
+    for (let ci = 0; ci < row.length; ci++) {
+      const cellValue = String(row[ci] || "").trim().toLowerCase();
+      if (!cellValue) continue;
+
+      // Detect source by known hiring platform names
+      if (resolvedSource === defaults.source || resolvedSource === "google-sheets") {
+        const foundSource = SOURCE_PATTERNS.find((p) => cellValue === p || cellValue.includes(p));
+        if (foundSource) {
+          // Normalize source names (e.g. "walkin" -> "walk-in")
+          resolvedSource = foundSource === "walkin" ? "walk-in" : foundSource;
+        }
+      }
+
+      // Detect stage by known hiring stage keywords
+      if (resolvedStage === defaults.stage) {
+        const detectedStage = normalizeHiringStage(cellValue);
+        if (detectedStage !== "applied") {
+          resolvedStage = detectedStage;
+        }
+      }
+    }
+  }
+
   return {
-    source,
+    source: resolvedSource,
     externalId,
     fullName,
     email,
-    stage,
+    stage: resolvedStage,
   };
 }
 async function createSheetsClient(serviceAccountRaw?: string) {

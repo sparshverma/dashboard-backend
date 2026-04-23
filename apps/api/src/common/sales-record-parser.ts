@@ -77,6 +77,28 @@ const SKIP_ALIASES = new Set([
   "description",
   "remark",
   "remarks",
+  // Operational / non-revenue metrics (Pipeline Analyst: segment cleanly)
+  "covers",
+  "pax",
+  "guests",
+  "guestcount",
+  "headcount",
+  "avgspend",
+  "averagespend",
+  "avgcheck",
+  "averagecheck",
+  "foodcost",
+  "laborcost",
+  "costpercent",
+  "costpercentage",
+  "margin",
+  "marginpercent",
+  // Profit columns should be skipped — they are derived, not revenue
+  "netprofit",
+  "grossprofit",
+  "profit",
+  "ebitda",
+  "operatingprofit",
 ]);
 
 // ── Normalizer ────────────────────────────────────────────────────────
@@ -117,6 +139,9 @@ function classifyColumns(headerRow: unknown[]): ColumnClassification[] {
     } else if (TOTAL_ALIASES.has(normalized)) {
       role = "total";
     } else if (SKIP_ALIASES.has(normalized) || normalized.length === 0) {
+      role = "skip";
+    } else if (normalized.endsWith("percent") || original.endsWith("%")) {
+      // Auto-skip columns with percentage suffix (Data Engineer: cleanse at Silver layer)
       role = "skip";
     } else {
       role = "category";
@@ -336,9 +361,24 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
 
   const records: ParsedSalesRecord[] = [];
 
+  // Summary row keywords to filter out (Data Engineer: cleanse at Silver layer)
+  const SUMMARY_KEYWORDS = new Set([
+    "total", "avg", "average", "sum", "grandtotal", "subtotal",
+    "totalavg", "totalaverage", "summary",
+  ]);
+
   for (let i = 0; i < dataRows.length; i++) {
     const row = dataRows[i];
     if (!row || !row.some((cell) => String(cell ?? "").trim().length > 0)) continue;
+
+    // Skip summary/total rows
+    const anchorCol = dateCol ?? idCol;
+    if (anchorCol) {
+      const anchorValue = normalizeHeader(row[anchorCol.index]);
+      if (SUMMARY_KEYWORDS.has(anchorValue) || anchorValue.startsWith("total")) {
+        continue;
+      }
+    }
 
     const externalId = idCol
       ? String(row[idCol.index] ?? "").trim() || `row-${dataStartIndex + i + 1}`
