@@ -14,6 +14,7 @@ import {
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { formatCurrency } from "../lib/currency";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
@@ -43,6 +44,7 @@ type SalesAnalytics = {
   monthly: SalesMonthlyBreakdown[];
   categories: SalesCategoryDistribution[];
   trends: SalesCategoryTrend[];
+  currencyCode: string;
 };
 
 type HiringAnalytics = {
@@ -147,7 +149,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [hiringData, setHiringData] = useState<HiringAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [timePreset, setTimePreset] = useState<AnalyticsPreset>("7d");
+  const [timePreset, setTimePreset] = useState<AnalyticsPreset>("1m");
   const [statusFilter, setStatusFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
@@ -214,13 +216,14 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const query = params.toString();
         const qStr = query ? `?${query}` : "";
 
-        const [mRes, cRes, tRes] = await Promise.all([
+        const [mRes, cRes, tRes, schemaRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/sales/monthly${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories/trends${qStr}`, {}),
+          fetchWithAuth(`${API_BASE}/sales/schema`, {}),
         ]);
 
-        if ([mRes, cRes, tRes].some((r) => r.status === 401 || r.status === 403)) {
+        if ([mRes, cRes, tRes, schemaRes].some((r) => r.status === 401 || r.status === 403)) {
           clearSessionCache();
           window.location.replace("/");
           return;
@@ -229,12 +232,13 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const monthly = mRes.ok ? await mRes.json().catch(() => []) : [];
         const categories = cRes.ok ? await cRes.json().catch(() => []) : [];
         const trends = tRes.ok ? await tRes.json().catch(() => []) : [];
+        const schema = schemaRes.ok ? await schemaRes.json().catch(() => ({ currencyCode: "USD" })) : { currencyCode: "USD" };
 
         if (!mRes.ok && !cRes.ok && !tRes.ok) {
           throw new Error("Failed to load sales analytics. Please try again.");
         }
 
-        setSalesData({ monthly, categories, trends });
+        setSalesData({ monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() });
       }
     } catch (e) {
       setError((e as Error).message);
@@ -419,77 +423,86 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       {/* Sales Analytics */}
       {visibleTab === "sales" && salesData && (
         <>
-          <div className="metrics-grid">
-            <article className="card metric-card">
-              <h3>Total Revenue (Period)</h3>
-              <strong>${salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0).toLocaleString()}</strong>
-            </article>
-            <article className="card metric-card">
-              <h3>Records Processed</h3>
-              <strong>{salesData.monthly.reduce((sum, m) => sum + m.recordCount, 0)}</strong>
-            </article>
-            <article className="card metric-card">
-              <h3>Top Category</h3>
-              <strong>{salesData.categories.length > 0 ? salesData.categories[0].categoryName : "N/A"}</strong>
-            </article>
-          </div>
+          {salesData.monthly.length === 0 ? (
+            <div className="card empty-state-card">
+              <p>No sales records found for the selected period. Try selecting a wider date range or checking your sync configuration.</p>
+              <button className="btn-secondary" onClick={() => handlePresetSelect("1y")}>View Last 12 Months</button>
+            </div>
+          ) : (
+            <>
+              <div className="metrics-grid">
+                <article className="card metric-card">
+                  <h3>Total Revenue (Period)</h3>
+                  <strong>{formatCurrency(salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0), salesData.currencyCode)}</strong>
+                </article>
+                <article className="card metric-card">
+                  <h3>Records Processed</h3>
+                  <strong>{salesData.monthly.reduce((sum, m) => sum + m.recordCount, 0)}</strong>
+                </article>
+                <article className="card metric-card">
+                  <h3>Top Category</h3>
+                  <strong>{salesData.categories.length > 0 ? salesData.categories[0].categoryName : "N/A"}</strong>
+                </article>
+              </div>
 
-          <div className="chart-grid">
-            {salesCategoryDistributionChart && (
-              <article className="card">
-                <h3>Revenue by Category</h3>
-                <Doughnut data={salesCategoryDistributionChart} />
-              </article>
-            )}
-            {salesMonthlyChart && (
-              <article className="card">
-                <h3>Monthly Revenue (Stacked)</h3>
-                <Bar 
-                  data={salesMonthlyChart} 
-                  options={{
-                    scales: {
-                      x: { stacked: true },
-                      y: { stacked: true, title: { display: true, text: "Revenue ($)" } }
-                    }
-                  }}
-                />
-              </article>
-            )}
-          </div>
+              <div className="chart-grid">
+                {salesCategoryDistributionChart && (
+                  <article className="card">
+                    <h3>Revenue by Category</h3>
+                    <Doughnut data={salesCategoryDistributionChart} />
+                  </article>
+                )}
+                {salesMonthlyChart && (
+                  <article className="card">
+                    <h3>Monthly Revenue (Stacked)</h3>
+                    <Bar 
+                      data={salesMonthlyChart} 
+                      options={{
+                        scales: {
+                          x: { stacked: true },
+                          y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } }
+                        }
+                      }}
+                    />
+                  </article>
+                )}
+              </div>
 
-          {/* Drill-down table */}
-          <article className="card analytics-drilldown-card">
-            <h3>Category Performance Trends</h3>
-            <table className="invoice-table" role="table" aria-label="Sales category breakdown">
-              <thead>
-                <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col">Total Value</th>
-                  <th scope="col">% of Total</th>
-                  <th scope="col">Trend</th>
-                </tr>
-              </thead>
-              <tbody>
-                {salesData.categories.map((cat) => {
-                  const trendInfo = salesData.trends.find((t) => t.categoryName === cat.categoryName);
-                  const isUp = trendInfo?.trend === "up";
-                  const isDown = trendInfo?.trend === "down";
-                  const trendColor = isUp ? "#03624c" : isDown ? "#b64d1a" : "inherit";
-                  
-                  return (
-                    <tr key={cat.categoryName}>
-                      <td>{cat.categoryName}</td>
-                      <td>${cat.totalValue.toLocaleString()}</td>
-                      <td>{cat.percentage.toFixed(1)}%</td>
-                      <td style={{ color: trendColor }}>
-                        {trendInfo ? `${trendInfo.trendPercentage > 0 ? "+" : ""}${trendInfo.trendPercentage}%` : "N/A"}
-                      </td>
+              {/* Drill-down table */}
+              <article className="card analytics-drilldown-card">
+                <h3>Category Performance Trends</h3>
+                <table className="invoice-table" role="table" aria-label="Sales category breakdown">
+                  <thead>
+                    <tr>
+                      <th scope="col">Category</th>
+                      <th scope="col">Total Value</th>
+                      <th scope="col">% of Total</th>
+                      <th scope="col">Trend</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </article>
+                  </thead>
+                  <tbody>
+                    {salesData.categories.map((cat) => {
+                      const trendInfo = salesData.trends.find((t) => t.categoryName === cat.categoryName);
+                      const isUp = trendInfo?.trend === "up";
+                      const isDown = trendInfo?.trend === "down";
+                      const trendColor = isUp ? "#03624c" : isDown ? "#b64d1a" : "inherit";
+                      
+                      return (
+                        <tr key={cat.categoryName}>
+                          <td>{cat.categoryName}</td>
+                          <td>{formatCurrency(cat.totalValue, salesData.currencyCode)}</td>
+                          <td>{cat.percentage.toFixed(1)}%</td>
+                          <td style={{ color: trendColor }}>
+                            {trendInfo ? `${trendInfo.trendPercentage > 0 ? "+" : ""}${trendInfo.trendPercentage}%` : "N/A"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </article>
+            </>
+          )}
         </>
       )}
 

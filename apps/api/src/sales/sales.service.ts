@@ -192,10 +192,10 @@ export class SalesService {
   async schema(tenantId: string) {
     try {
       const outcome = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
-      return { categories: outcome.categories };
+      return { categories: outcome.categories, currencyCode: outcome.currencyCode };
     } catch (error) {
       console.error(`[SalesService] schema refresh failed for tenant ${tenantId}:`, error);
-      return { categories: [] };
+      return { categories: [], currencyCode: null };
     }
   }
 }

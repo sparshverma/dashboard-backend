@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { AnalyticsService as SharedAnalyticsService } from "../common/analytics.service";
+import { AnalyticsService as DashboardAnalyticsService } from "../analytics/analytics.service";
 
 type PluginScope = "sales" | "hiring" | "both";
 
@@ -23,7 +24,10 @@ export type OnboardingProvisioningResult = {
 export class OnboardingProvisioningService {
   private readonly logger = new Logger(OnboardingProvisioningService.name);
 
-  constructor(private readonly analytics: SharedAnalyticsService) {}
+  constructor(
+    private readonly analytics: SharedAnalyticsService,
+    private readonly dashboardAnalytics: DashboardAnalyticsService,
+  ) {}
 
   /**
    * Provision Analytics for Onboarding
@@ -90,6 +94,16 @@ export class OnboardingProvisioningService {
     }
 
     await Promise.all(tasks);
+
+    if (pluginScope === "sales" || pluginScope === "both") {
+      try {
+        await this.dashboardAnalytics.refreshDashboardAnalysis(tenantId);
+      } catch (error) {
+        this.logger.warn(
+          `Dashboard analysis warm-up failed for tenant ${tenantId}: ${error instanceof Error ? error.message : "unknown error"}`,
+        );
+      }
+    }
 
     this.logger.log(
       `Provisioning complete for tenant ${tenantId}. Sales: ${result.sales.status}, Hiring: ${result.hiring.status}`,

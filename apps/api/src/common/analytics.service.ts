@@ -6,6 +6,7 @@ import { SalesMetricsService } from "./sales-metrics.service";
 import { SalesForecastService } from "./sales-forecast.service";
 import { syncHiringApplicantsFromConfiguredCsvLink } from "./hiring-csv-link";
 import { HiringSyncIssue, syncHiringApplicantsFromConfiguredGoogleSheet } from "./hiring-google-sheets";
+import { normalizeSalesCurrencyCode } from "./sales-currency";
 
 @Injectable()
 export class AnalyticsService {
@@ -73,7 +74,7 @@ export class AnalyticsService {
     }
 
     this.logger.log(`Refreshed sales aggregates for tenant ${tenantId}: ${buckets.length} lead buckets, ${recordBuckets.length} record buckets.`);
-    return { refreshed: recordBuckets.length, sync, recordSync };
+    return { refreshed: recordBuckets.length, sync, recordSync, currencyCode: recordSync.currencyCode };
   }
 
   /**
@@ -191,6 +192,42 @@ export class AnalyticsService {
 
   async getSalesForecast(tenantId: string) {
     return this.salesForecast.buildForecast(tenantId);
+  }
+
+  async getSalesCurrency(tenantId: string): Promise<string | null> {
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { answers: true },
+    });
+
+    const answers =
+      session?.answers && typeof session.answers === "object" && !Array.isArray(session.answers)
+        ? (session.answers as Record<string, unknown>)
+        : null;
+
+    const salesStep =
+      answers?.["sales-required"] && typeof answers["sales-required"] === "object" && !Array.isArray(answers["sales-required"])
+        ? (answers["sales-required"] as Record<string, unknown>)
+        : null;
+
+    const onboardingCurrency = normalizeSalesCurrencyCode(salesStep?.currency);
+    if (onboardingCurrency) return onboardingCurrency;
+
+    const latestRecord = await this.prisma.salesRecord.findFirst({
+      where: { tenantId },
+      orderBy: { updatedAt: "desc" },
+      select: { metadata: true },
+    });
+
+    if (
+      latestRecord?.metadata &&
+      typeof latestRecord.metadata === "object" &&
+      !Array.isArray(latestRecord.metadata)
+    ) {
+      return normalizeSalesCurrencyCode((latestRecord.metadata as Record<string, unknown>).currencyCode);
+    }
+
+    return null;
   }
 
   /**

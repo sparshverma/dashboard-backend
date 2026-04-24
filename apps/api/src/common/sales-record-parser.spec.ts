@@ -73,6 +73,8 @@ describe("parseSalesSheet", () => {
     ];
     const result = parseSalesSheet(rows);
     expect(result.categories).toEqual(["Dine-In (₹)"]);
+    expect(result.currencyCode).toBe("INR");
+    expect(result.currencySymbol).toBe("₹");
     expect(result.records[0].categoryValues).not.toHaveProperty("Food Cost %");
   });
 
@@ -103,5 +105,18 @@ describe("parseSalesSheet", () => {
     const result = parseSalesSheet(rows);
     expect(result.records.length).toBe(1);
     expect(result.dateColumn).toBe("Date");
+  });
+
+  it("detects currency from row values even when the header is plain text", () => {
+    const rows = [
+      ["Date", "Revenue"],
+      ["2026-04-21", "Rs. 12,400"],
+      ["2026-04-22", "Rs. 15,900"],
+    ];
+
+    const result = parseSalesSheet(rows);
+
+    expect(result.currencyCode).toBe("INR");
+    expect(result.currencyDisplayName).toBe("Indian Rupees");
   });
 });

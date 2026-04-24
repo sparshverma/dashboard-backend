@@ -12,6 +12,7 @@ import {
   normalizeSalesValueEstimate,
   type SalesStatus,
 } from "./sales-normalization";
+import { getSalesCurrencyDescriptor, normalizeSalesCurrencyCode } from "./sales-currency";
 
 export type SalesSyncIssueCode =
   | "GOOGLE_SHEETS_LINK_INVALID"
@@ -355,14 +356,22 @@ export async function persistSalesRecords(
       update: {
         recordDate: record.recordDate,
         totalValue: record.totalValue,
-        metadata: sanitizeMetadata(record.rawRow),
+        metadata: sanitizeMetadata({
+          rawRow: record.rawRow,
+          currencyCode: parsed.currencyCode,
+          currencySymbol: parsed.currencySymbol,
+        }),
       },
       create: {
         tenantId,
         externalId: record.externalId,
         recordDate: record.recordDate,
         totalValue: record.totalValue,
-        metadata: sanitizeMetadata(record.rawRow),
+        metadata: sanitizeMetadata({
+          rawRow: record.rawRow,
+          currencyCode: parsed.currencyCode,
+          currencySymbol: parsed.currencySymbol,
+        }),
       },
     });
 
@@ -395,20 +404,84 @@ export async function persistSalesRecords(
 export async function syncSalesRecordsFromConfiguredGoogleSheet(
   prisma: PrismaService,
   tenantId: string,
-): Promise<{ recordCount: number; categories: string[] }> {
+): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }> {
   const link = await getConfiguredSalesGoogleSheetsLink(prisma, tenantId);
   if (!link) {
-    return { recordCount: 0, categories: [] };
+    return { recordCount: 0, categories: [], currencyCode: null };
   }
 
   const parsed = await loadSalesRecordsFromGoogleSheet(link);
 
   if (parsed.records.length === 0) {
-    return { recordCount: 0, categories: parsed.categories };
+    await persistInferredSalesCurrency(prisma, tenantId, parsed);
+    return { recordCount: 0, categories: parsed.categories, currencyCode: parsed.currencyCode };
   }
 
   const recordCount = await persistSalesRecords(prisma, tenantId, parsed);
-  return { recordCount, categories: parsed.categories };
+  await persistInferredSalesCurrency(prisma, tenantId, parsed);
+  return { recordCount, categories: parsed.categories, currencyCode: parsed.currencyCode };
+}
+
+async function persistInferredSalesCurrency(
+  prisma: PrismaService,
+  tenantId: string,
+  parsed: ParsedSalesSheet,
+) {
+  const currencyCode = normalizeSalesCurrencyCode(parsed.currencyCode);
+  if (!currencyCode) return;
+
+  const session = await prisma.onboardingSession.findUnique({
+    where: { tenantId },
+    select: { id: true, answers: true },
+  });
+
+  if (!session) return;
+
+  const answers =
+    session.answers && typeof session.answers === "object" && !Array.isArray(session.answers)
+      ? ({ ...(session.answers as Record<string, unknown>) } satisfies Record<string, unknown>)
+      : {};
+
+  const existingSalesPayload =
+    answers["sales-required"] && typeof answers["sales-required"] === "object" && !Array.isArray(answers["sales-required"])
+      ? ({ ...(answers["sales-required"] as Record<string, unknown>) } satisfies Record<string, unknown>)
+      : {};
+
+  const descriptor = getSalesCurrencyDescriptor(currencyCode);
+  const nextSalesPayload = {
+    ...existingSalesPayload,
+    currency: currencyCode,
+    currencySymbol: descriptor?.symbol ?? parsed.currencySymbol ?? null,
+    currencyDisplayName: descriptor?.displayName ?? parsed.currencyDisplayName ?? null,
+    currencySource: parsed.currencySource ?? "text",
+  };
+
+  await prisma.onboardingSession.update({
+    where: { id: session.id },
+    data: {
+      answers: {
+        ...answers,
+        "sales-required": nextSalesPayload,
+      },
+    },
+  });
+
+  await prisma.onboardingStep.upsert({
+    where: {
+      sessionId_stepKey: {
+        sessionId: session.id,
+        stepKey: "sales-required",
+      },
+    },
+    update: {
+      payload: nextSalesPayload,
+    },
+    create: {
+      sessionId: session.id,
+      stepKey: "sales-required",
+      payload: nextSalesPayload,
+    },
+  });
 }
 
 function sanitizeMetadata(data: unknown): any {

@@ -14,6 +14,8 @@
 
 // ── Public types ──────────────────────────────────────────────────────
 
+import { inferSalesCurrency } from "./sales-currency";
+
 export type ParsedSalesRecord = {
   externalId: string;
   recordDate: Date;
@@ -26,6 +28,10 @@ export type ParsedSalesSheet = {
   categories: string[];
   totalColumn: string | null;
   dateColumn: string | null;
+  currencyCode: string | null;
+  currencySymbol: string | null;
+  currencyDisplayName: string | null;
+  currencySource: "cell-value" | "header" | "text" | null;
   records: ParsedSalesRecord[];
 };
 
@@ -332,21 +338,41 @@ function parseRecordDate(value: unknown, rowIndex: number): Date {
 // ── Main parser ───────────────────────────────────────────────────────
 
 export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
+  const detectedCurrency = inferSalesCurrency(rows);
+
   if (!rows.length) {
-    return { categories: [], totalColumn: null, dateColumn: null, records: [] };
+    return {
+      categories: [],
+      totalColumn: null,
+      dateColumn: null,
+      currencyCode: detectedCurrency?.code ?? null,
+      currencySymbol: detectedCurrency?.symbol ?? null,
+      currencyDisplayName: detectedCurrency?.displayName ?? null,
+      currencySource: detectedCurrency?.source ?? null,
+      records: [],
+    };
   }
 
   const detection = detectHeaderRow(rows);
 
   if (!detection.hasHeaders) {
-    return parseFallbackSheet(rows);
+    return parseFallbackSheet(rows, detectedCurrency);
   }
 
   const dataStartIndex = detection.headerRowIndex + 1;
   const dataRows = rows.slice(dataStartIndex);
 
   if (!dataRows.length) {
-    return { categories: [], totalColumn: null, dateColumn: null, records: [] };
+    return {
+      categories: [],
+      totalColumn: null,
+      dateColumn: null,
+      currencyCode: detectedCurrency?.code ?? null,
+      currencySymbol: detectedCurrency?.symbol ?? null,
+      currencyDisplayName: detectedCurrency?.displayName ?? null,
+      currencySource: detectedCurrency?.source ?? null,
+      records: [],
+    };
   }
 
   // Re-validate category columns against actual data
@@ -423,13 +449,20 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       : categoryNames,
     totalColumn: totalCol?.originalName ?? null,
     dateColumn: dateCol?.originalName ?? null,
+    currencyCode: detectedCurrency?.code ?? null,
+    currencySymbol: detectedCurrency?.symbol ?? null,
+    currencyDisplayName: detectedCurrency?.displayName ?? null,
+    currencySource: detectedCurrency?.source ?? null,
     records,
   };
 }
 
 // ── Fallback parser (no clear headers) ────────────────────────────────
 
-function parseFallbackSheet(rows: unknown[][]): ParsedSalesSheet {
+function parseFallbackSheet(
+  rows: unknown[][],
+  detectedCurrency: ReturnType<typeof inferSalesCurrency>,
+): ParsedSalesSheet {
   const records: ParsedSalesRecord[] = [];
 
   for (let i = 0; i < rows.length; i++) {
@@ -466,6 +499,10 @@ function parseFallbackSheet(rows: unknown[][]): ParsedSalesSheet {
     categories: categoryNames,
     totalColumn: null,
     dateColumn: null,
+    currencyCode: detectedCurrency?.code ?? null,
+    currencySymbol: detectedCurrency?.symbol ?? null,
+    currencyDisplayName: detectedCurrency?.displayName ?? null,
+    currencySource: detectedCurrency?.source ?? null,
     records,
   };
 }

@@ -50,11 +50,13 @@ type OnboardingStatusResponse = {
 type SourceSummary = {
   salesSource: string;
   hiringSource: string;
+  salesCurrencyCode: string;
 };
 
 const DEFAULT_SOURCE_SUMMARY: SourceSummary = {
   salesSource: "Not configured",
   hiringSource: "Not configured",
+  salesCurrencyCode: "USD",
 };
 
 function getStepPayload(status: OnboardingStatusResponse | null, stepKey: string) {
@@ -72,6 +74,7 @@ function toSourceSummary(status: OnboardingStatusResponse | null): SourceSummary
   return {
     salesSource: typeof sales.source === "string" && sales.source.trim() ? sales.source.trim() : DEFAULT_SOURCE_SUMMARY.salesSource,
     hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_SUMMARY.hiringSource,
+    salesCurrencyCode: typeof sales.currency === "string" && sales.currency.trim() ? sales.currency.trim().toUpperCase() : DEFAULT_SOURCE_SUMMARY.salesCurrencyCode,
   };
 }
 
@@ -168,7 +171,23 @@ export function DashboardShell() {
 
         if (onboardingRes.ok) {
           const onboardingStatus = (await onboardingRes.json()) as OnboardingStatusResponse;
-          setSourceSummary(toSourceSummary(onboardingStatus));
+          const onboardingSummary = toSourceSummary(onboardingStatus);
+          setSourceSummary({
+            ...onboardingSummary,
+            salesCurrencyCode:
+              onboardingSummary.salesCurrencyCode ||
+              String(salesData?.currencyCode || forecastData?.currencyCode || recsData?.salesCurrencyCode || "USD")
+                .trim()
+                .toUpperCase(),
+          });
+        } else {
+          setSourceSummary((current) => ({
+            ...current,
+            salesCurrencyCode:
+              String(salesData?.currencyCode || forecastData?.currencyCode || recsData?.salesCurrencyCode || current.salesCurrencyCode || "USD")
+                .trim()
+                .toUpperCase(),
+          }));
         }
 
         setSalesTrend(salesData);
@@ -309,10 +328,14 @@ export function DashboardShell() {
                 <>
                   <div className="dashboard-source-summary" aria-label="Configured integration sources">
                     <span className="dashboard-source-pill">Sales source: {sourceSummary.salesSource}</span>
+                    <span className="dashboard-source-pill">
+                      Sales currency: {sourceSummary.salesSource === DEFAULT_SOURCE_SUMMARY.salesSource ? "Not detected yet" : sourceSummary.salesCurrencyCode}
+                    </span>
                     <span className="dashboard-source-pill">Hiring source: {sourceSummary.hiringSource}</span>
                   </div>
                   <DashboardWidgetRegistry
                     context={{
+                      salesCurrencyCode: sourceSummary.salesCurrencyCode,
                       salesTrend,
                       hiringFunnel,
                       salesForecast,

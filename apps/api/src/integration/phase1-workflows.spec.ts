@@ -114,6 +114,16 @@ describe("Phase 1 workflows (integration)", () => {
       topLeads: [{ id: "lead-1", score: 0.9, reason: "High conversion" }],
       topApplicants: [{ id: "app-1", score: 0.8, reason: "Role fit" }],
     }),
+    buildDashboardAnalysis: jest.fn().mockResolvedValue({
+      model: "heuristic-insight-v2",
+      summary: "Forecast is steady and confidence is healthy.",
+      highlights: ["Pipeline is active."],
+      actions: ["Review the top recommendations."],
+      riskLevel: "low",
+      source: "heuristic",
+      generatedAt: "2026-04-24T00:00:00.000Z",
+      salesCurrencyCode: "USD",
+    }),
   };
 
   beforeAll(async () => {

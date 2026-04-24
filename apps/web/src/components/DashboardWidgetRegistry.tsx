@@ -5,6 +5,7 @@ import { Chart, CategoryScale, LinearScale, BarElement, ArcElement, PointElement
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { TaskList } from "./TaskList";
 import { buildDashboardInsight } from "./DashboardInsightEngine";
+import { formatCurrency } from "../lib/currency";
 
 Chart.register(CategoryScale, LinearScale, BarElement, ArcElement, PointElement, LineElement, Tooltip, Legend);
 
@@ -38,12 +39,25 @@ type RecommendationSummary = {
   models?: {
     leads?: string;
     applicants?: string;
+    narrative?: string;
+  };
+  salesCurrencyCode?: string;
+  analysis?: {
+    model: string;
+    summary: string;
+    highlights: string[];
+    actions: string[];
+    riskLevel: "low" | "medium" | "high";
+    source?: "openai" | "heuristic";
+    generatedAt?: string;
+    salesCurrencyCode?: string;
   };
   topLeads?: RecommendationItem[];
   topApplicants?: RecommendationItem[];
 };
 
 type DashboardWidgetContext = {
+  salesCurrencyCode?: string;
   salesTrend: SalesTrend | null;
   hiringFunnel: HiringFunnel | null;
   salesForecast: SalesForecast | null;
@@ -56,14 +70,6 @@ type WidgetDefinition = {
   span?: "default" | "wide";
   render: () => React.ReactNode;
 };
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 function ConfidenceBar({ score }: { score: number }) {
   const percentage = Math.min(Math.max(score * 100, 0), 100);
@@ -102,7 +108,7 @@ function buildSalesData(salesTrend: SalesTrend | null) {
     labels: ["Pipeline", "Won"],
     datasets: [
       {
-        label: "Value ($)",
+        label: "Value",
         data: [salesTrend?.pipelineValue ?? 0, salesTrend?.wonValue ?? 0],
         backgroundColor: ["#14b8a6", "#8b5cf6"],
       },
@@ -143,6 +149,7 @@ function buildPerformanceData() {
 }
 
 function buildWidgets(context: DashboardWidgetContext): WidgetDefinition[] {
+  const salesCurrencyCode = context.recommendations?.salesCurrencyCode ?? context.salesCurrencyCode ?? "USD";
   const forecastRevenue = context.salesForecast?.forecastRevenue ?? 0;
   const weightedPipelineValue = context.salesForecast?.weightedPipelineValue ?? 0;
   const confidenceScore = (context.salesForecast?.confidenceScore ?? 0) / 100;
@@ -196,7 +203,7 @@ function buildWidgets(context: DashboardWidgetContext): WidgetDefinition[] {
             <TrendBadge value={12} label="vs last month" />
           </div>
           <strong className="dashboard-widget-value dashboard-widget-value--accent">{context.salesTrend?.totalLeads ?? 0}</strong>
-          <p className="empty-state">Pipeline value: {formatCurrency(context.salesTrend?.pipelineValue ?? 0)}</p>
+          <p className="empty-state">Pipeline value: {formatCurrency(context.salesTrend?.pipelineValue ?? 0, salesCurrencyCode)}</p>
         </div>
       ),
     },
@@ -212,14 +219,14 @@ function buildWidgets(context: DashboardWidgetContext): WidgetDefinition[] {
               label={forecastDirection === "up" ? "rising" : forecastDirection === "down" ? "falling" : "steady"}
             />
           </div>
-          <strong className="dashboard-widget-value dashboard-widget-value--violet">{formatCurrency(forecastRevenue)}</strong>
-          <p className="empty-state">Weighted pipeline: {formatCurrency(weightedPipelineValue)}</p>
+          <strong className="dashboard-widget-value dashboard-widget-value--violet">{formatCurrency(forecastRevenue, salesCurrencyCode)}</strong>
+          <p className="empty-state">Weighted pipeline: {formatCurrency(weightedPipelineValue, salesCurrencyCode)}</p>
           <ConfidenceBar score={confidenceScore} />
           <ul className="dashboard-insight-list" aria-label="Forecast signals">
             {(context.salesForecast?.winningSignals ?? []).map((signal) => (
               <li key={signal.label}>
                 <span>{signal.label}</span>
-                <strong>{formatCurrency(signal.value)}</strong>
+                <strong>{formatCurrency(signal.value, salesCurrencyCode)}</strong>
               </li>
             ))}
           </ul>

@@ -4,7 +4,8 @@ function normalizeApiOrigin(rawBase) {
   return trimmed.endsWith("/api") ? trimmed.slice(0, -4) : trimmed;
 }
 
-const apiOrigin = normalizeApiOrigin(process.env.NEXT_PUBLIC_API_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io");
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const apiOrigin = configuredApiUrl ? normalizeApiOrigin(configuredApiUrl) : null;
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -23,6 +24,10 @@ const nextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async rewrites() {
+    if (!apiOrigin) {
+      return [];
+    }
+
     return [
       { source: "/api", destination: `${apiOrigin}/api` },
       { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },

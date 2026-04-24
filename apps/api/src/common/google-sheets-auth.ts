@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import * as fs from "fs";
 import { google } from "googleapis";
 
 type GoogleIssueFactory<T extends Error> = (message: string) => T;

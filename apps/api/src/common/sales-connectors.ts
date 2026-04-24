@@ -5,7 +5,7 @@ import { syncSalesLeadsFromConfiguredGoogleSheet, syncSalesRecordsFromConfigured
 export interface SalesSourceConnector {
   readonly sourceKey: string;
   refresh(tenantId: string): Promise<number>;
-  refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[] }>;
+  refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }>;
 }
 
 @Injectable()
@@ -18,7 +18,7 @@ export class GoogleSheetsSalesConnector implements SalesSourceConnector {
     return syncSalesLeadsFromConfiguredGoogleSheet(this.prisma, tenantId);
   }
 
-  async refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[] }> {
+  async refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }> {
     return syncSalesRecordsFromConfiguredGoogleSheet(this.prisma, tenantId);
   }
 }

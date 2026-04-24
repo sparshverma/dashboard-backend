@@ -1,4 +1,5 @@
 export type DashboardInsightContext = {
+  salesCurrencyCode?: string;
   salesTrend: {
     totalLeads?: number;
     pipelineValue?: number;
@@ -14,6 +15,8 @@ export type DashboardInsightContext = {
     trendDirection?: "up" | "down" | "flat";
   } | null;
   recommendations: {
+    salesCurrencyCode?: string;
+    analysis?: DashboardInsight;
     topLeads?: Array<{ id: string; score: number; reason: string }>;
     topApplicants?: Array<{ id: string; score: number; reason: string }>;
   } | null;
@@ -27,20 +30,29 @@ export type DashboardInsight = {
   riskLevel: "low" | "medium" | "high";
 };
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
+function formatCurrency(value: number, currencyCode: string) {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currencyCode,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    return `${currencyCode} ${Math.round(value).toLocaleString("en-US")}`;
+  }
 }
 
 export function buildDashboardInsight(context: DashboardInsightContext): DashboardInsight {
+  if (context.recommendations?.analysis) {
+    return context.recommendations.analysis;
+  }
+
   const trend = context.salesTrend?.trendPercentage ?? 0;
   const forecastRevenue = context.salesForecast?.forecastRevenue ?? 0;
   const confidenceScore = context.salesForecast?.confidenceScore ?? 0;
   const topLead = context.recommendations?.topLeads?.[0];
   const topApplicant = context.recommendations?.topApplicants?.[0];
+  const salesCurrencyCode = context.recommendations?.salesCurrencyCode ?? context.salesCurrencyCode ?? "USD";
 
   const trendPhrase = trend > 0 ? "accelerating" : trend < 0 ? "cooling" : "stable";
   const momentumPhrase = context.salesForecast?.trendDirection === "up"
@@ -52,8 +64,8 @@ export function buildDashboardInsight(context: DashboardInsightContext): Dashboa
   const riskLevel = confidenceScore >= 70 && trend >= 0 ? "low" : confidenceScore >= 45 ? "medium" : "high";
 
   const highlights = [
-    `Pipeline value is ${formatCurrency(context.salesTrend?.pipelineValue ?? 0)} with ${formatCurrency(context.salesTrend?.wonValue ?? 0)} already won.`,
-    `Projected revenue is ${formatCurrency(forecastRevenue)} and ${momentumPhrase}.`,
+    `Pipeline value is ${formatCurrency(context.salesTrend?.pipelineValue ?? 0, salesCurrencyCode)} with ${formatCurrency(context.salesTrend?.wonValue ?? 0, salesCurrencyCode)} already won.`,
+    `Projected revenue is ${formatCurrency(forecastRevenue, salesCurrencyCode)} and ${momentumPhrase}.`,
     topLead ? `Top lead signal is ${topLead.id} at ${(topLead.score * 100).toFixed(0)}% relevance.` : "No lead ranking signal is available yet.",
     topApplicant ? `Top applicant signal is ${topApplicant.id} at ${(topApplicant.score * 100).toFixed(0)}% fit.` : "No applicant ranking signal is available yet.",
   ];
@@ -64,7 +76,7 @@ export function buildDashboardInsight(context: DashboardInsightContext): Dashboa
     "Review the top recommendations before assigning next-quarter priorities.",
   ];
 
-  const summary = `The sales picture is ${trendPhrase}: ${momentumPhrase}, with forecast revenue at ${formatCurrency(forecastRevenue)} and confidence at ${confidenceScore.toFixed(0)}%.`;
+  const summary = `The sales picture is ${trendPhrase}: ${momentumPhrase}, with forecast revenue at ${formatCurrency(forecastRevenue, salesCurrencyCode)} and confidence at ${confidenceScore.toFixed(0)}%.`;
 
   return {
     model: "heuristic-insight-v1",

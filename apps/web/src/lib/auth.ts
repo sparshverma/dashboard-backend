@@ -26,6 +26,8 @@ function normalizeApiBase(rawBase: string): string {
 }
 
 function resolveBrowserApiBase(): string {
+  const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
   if (typeof window !== "undefined") {
     const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
     const isFileProtocol = window.location.protocol === "file:";
@@ -35,7 +37,11 @@ function resolveBrowserApiBase(): string {
     }
   }
 
-  return normalizeApiBase(process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4000");
+  if (configuredApiUrl) {
+    return normalizeApiBase(configuredApiUrl);
+  }
+
+  return normalizeApiBase("/api");
 }
 
 export const API_BASE = resolveBrowserApiBase();

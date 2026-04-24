@@ -58,6 +58,26 @@ The synced Kubernetes secret name is:
 - `ML_SERVICE_URL`
 - `NEXT_PUBLIC_API_URL`
 - `NEXT_PUBLIC_DEFAULT_TENANT`
+- `FRONTEND_URL`
+- `DASHBOARD_URL`
+
+### OpenAI Dashboard Analysis
+- `OPENAI_API_KEY`
+- `OPENAI_BASE_URL`
+- `OPENAI_ANALYSIS_MODEL`
+- `OPENAI_ANALYSIS_TIMEOUT_MS`
+
+## Vercel
+For a Vercel frontend deployment, add environment variables in:
+- Vercel Dashboard -> Project -> Settings -> Environment Variables
+
+Minimum recommended Vercel variables:
+- `NEXT_PUBLIC_API_URL` = your deployed API origin
+- `FRONTEND_URL` = your Vercel app URL
+- `DASHBOARD_URL` = your Vercel app URL
+- `OPENAI_API_KEY` = your OpenAI secret key
+
+If you want OpenAI-powered dashboard narrative analysis, `OPENAI_API_KEY` must be available to the API runtime, not exposed in client-side code.
 
 ## Rotation Policy
 - Rotate any key immediately if it is exposed in chat, logs, screenshots, or commits.

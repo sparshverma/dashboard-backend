@@ -1,12 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { AnalyticsService as SharedAnalyticsService } from "../common/analytics.service";
+import { AiService } from "../ai/ai.service";
 
 @Injectable()
 export class AnalyticsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sharedAnalytics: SharedAnalyticsService,
+    private readonly ai: AiService,
   ) {}
 
   private calculateTrend(byMonth: Array<{ month: string; count: number }>) {
@@ -25,11 +27,27 @@ export class AnalyticsService {
   }
 
   async getSalesTrend(tenantId: string) {
-    return this.sharedAnalytics.getSalesTrend(tenantId);
+    const [trend, currencyCode] = await Promise.all([
+      this.sharedAnalytics.getSalesTrend(tenantId),
+      this.sharedAnalytics.getSalesCurrency(tenantId),
+    ]);
+
+    return {
+      ...trend,
+      currencyCode: currencyCode ?? "USD",
+    };
   }
 
   async getSalesForecast(tenantId: string) {
-    return this.sharedAnalytics.getSalesForecast(tenantId);
+    const [forecast, currencyCode] = await Promise.all([
+      this.sharedAnalytics.getSalesForecast(tenantId),
+      this.sharedAnalytics.getSalesCurrency(tenantId),
+    ]);
+
+    return {
+      ...forecast,
+      currencyCode: currencyCode ?? "USD",
+    };
   }
 
   async getHiringFunnel(tenantId: string) {
@@ -84,45 +102,113 @@ export class AnalyticsService {
   }
 
   async getRecommendations(tenantId: string) {
+    const [salesTrend, salesForecast, hiringFunnel, currencyCode, topLeads, topApplicants] = await Promise.all([
+      this.getSalesTrend(tenantId),
+      this.getSalesForecast(tenantId),
+      this.getHiringFunnel(tenantId),
+      this.sharedAnalytics.getSalesCurrency(tenantId),
+      this.getTopLeadRecommendations(tenantId),
+      this.getTopApplicantRecommendations(tenantId),
+    ]);
+
+    const analysis = await this.ai.buildDashboardAnalysis(
+      {
+        tenantId,
+        salesCurrencyCode: currencyCode ?? "USD",
+        salesTrend,
+        salesForecast,
+        hiringFunnel,
+        topLead: topLeads[0] ?? null,
+        topApplicant: topApplicants[0] ?? null,
+      },
+      { forceRefresh: false },
+    );
+
     return {
       models: {
-        leads: "heuristic-v2",
-        applicants: "heuristic-v2",
+        leads: "tenant-ranking-v1",
+        applicants: "tenant-ranking-v1",
+        narrative: analysis.model,
       },
-      topLeads: [
-        {
-          id: "lead-1",
-          score: 0.92,
-          reason: "High lead score with recent engagement and strong source quality.",
-        },
-        {
-          id: "lead-2",
-          score: 0.84,
-          reason: "Qualified pipeline entry with consistent conversion history.",
-        },
-        {
-          id: "lead-3",
-          score: 0.79,
-          reason: "Strong fit for current campaign and target segment.",
-        },
-      ],
-      topApplicants: [
-        {
-          id: "applicant-1",
-          score: 0.9,
-          reason: "Matches the hiring profile and advanced to interview quickly.",
-        },
-        {
-          id: "applicant-2",
-          score: 0.82,
-          reason: "Relevant experience and strong screening results.",
-        },
-        {
-          id: "applicant-3",
-          score: 0.76,
-          reason: "Solid role fit with good assessment performance.",
-        },
-      ],
+      salesCurrencyCode: currencyCode ?? "USD",
+      analysis,
+      topLeads,
+      topApplicants,
     };
+  }
+
+  async refreshDashboardAnalysis(tenantId: string) {
+    const [salesTrend, salesForecast, hiringFunnel, currencyCode, topLeads, topApplicants] = await Promise.all([
+      this.getSalesTrend(tenantId),
+      this.getSalesForecast(tenantId),
+      this.getHiringFunnel(tenantId),
+      this.sharedAnalytics.getSalesCurrency(tenantId),
+      this.getTopLeadRecommendations(tenantId),
+      this.getTopApplicantRecommendations(tenantId),
+    ]);
+
+    return this.ai.buildDashboardAnalysis(
+      {
+        tenantId,
+        salesCurrencyCode: currencyCode ?? "USD",
+        salesTrend,
+        salesForecast,
+        hiringFunnel,
+        topLead: topLeads[0] ?? null,
+        topApplicant: topApplicants[0] ?? null,
+      },
+      { forceRefresh: true },
+    );
+  }
+
+  private async getTopLeadRecommendations(tenantId: string) {
+    const leads = await this.prisma.salesLead.findMany({
+      where: { tenantId },
+      orderBy: [{ score: "desc" }, { valueEstimate: "desc" }, { updatedAt: "desc" }],
+      take: 3,
+      select: {
+        externalId: true,
+        companyName: true,
+        valueEstimate: true,
+        score: true,
+        status: true,
+        source: true,
+      },
+    });
+
+    return leads.map((lead, index) => ({
+      id: lead.externalId,
+      score: this.normalizeRecommendationScore(lead.score, index === 0 ? 0.88 : index === 1 ? 0.78 : 0.68),
+      reason: `${lead.companyName} is ${lead.status} via ${lead.source} with ${Math.round(lead.valueEstimate).toLocaleString("en-US")} in estimated value.`,
+    }));
+  }
+
+  private async getTopApplicantRecommendations(tenantId: string) {
+    const applicants = await this.prisma.applicant.findMany({
+      where: { tenantId },
+      orderBy: [{ score: "desc" }, { updatedAt: "desc" }],
+      take: 3,
+      select: {
+        externalId: true,
+        fullName: true,
+        stage: true,
+        source: true,
+        score: true,
+      },
+    });
+
+    return applicants.map((applicant, index) => ({
+      id: applicant.externalId,
+      score: this.normalizeRecommendationScore(applicant.score, index === 0 ? 0.84 : index === 1 ? 0.76 : 0.68),
+      reason: `${applicant.fullName} is currently in ${applicant.stage} from ${applicant.source}.`,
+    }));
+  }
+
+  private normalizeRecommendationScore(score: number | null, fallback: number) {
+    if (typeof score === "number" && Number.isFinite(score)) {
+      return Math.max(0, Math.min(1, score));
+    }
+
+    return fallback;
   }
 }

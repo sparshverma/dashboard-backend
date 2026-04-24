@@ -31,6 +31,7 @@ type OnboardingStatusResponse = {
 type SourceConfig = {
   salesSource: string;
   salesGoogleSheetsLink: string;
+  salesCurrencyCode: string;
   hiringSource: string;
   hiringCsvLink: string;
 };
@@ -38,6 +39,7 @@ type SourceConfig = {
 const DEFAULT_SOURCE_CONFIG: SourceConfig = {
   salesSource: "Not configured",
   salesGoogleSheetsLink: "",
+  salesCurrencyCode: "",
   hiringSource: "Not configured",
   hiringCsvLink: "",
 };
@@ -57,6 +59,7 @@ function toSourceConfig(status: OnboardingStatusResponse | null): SourceConfig {
   return {
     salesSource: typeof sales.source === "string" && sales.source.trim() ? sales.source.trim() : DEFAULT_SOURCE_CONFIG.salesSource,
     salesGoogleSheetsLink: typeof sales.googleSheetsLink === "string" ? sales.googleSheetsLink.trim() : "",
+    salesCurrencyCode: typeof sales.currency === "string" && sales.currency.trim() ? sales.currency.trim().toUpperCase() : DEFAULT_SOURCE_CONFIG.salesCurrencyCode,
     hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_CONFIG.hiringSource,
     hiringCsvLink: typeof hiring.csvLink === "string" ? hiring.csvLink.trim() : "",
   };
@@ -187,6 +190,7 @@ export function PluginSetup() {
             {plugin.key === "sales" && (
               <>
                 <p><strong>Configured source:</strong> {sourceConfig.salesSource}</p>
+                <p><strong>Detected currency:</strong> {sourceConfig.salesCurrencyCode || "Not detected yet"}</p>
                 {sourceConfig.salesSource === "google-sheets" && sourceConfig.salesGoogleSheetsLink && (
                   <p>
                     <strong>Sheet:</strong>{" "}

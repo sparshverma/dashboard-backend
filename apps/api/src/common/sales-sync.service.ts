@@ -15,6 +15,7 @@ export type SalesRecordsRefreshOutcome = {
   sourceKey: string;
   syncedCount: number;
   categories: string[];
+  currencyCode: string | null;
   errorCode?: SalesSyncIssueCode | "SALES_SYNC_UNKNOWN";
   message?: string;
 };
@@ -121,6 +122,7 @@ export class SalesSyncService {
         sourceKey: this.googleSheetsConnector.sourceKey,
         syncedCount: result.recordCount,
         categories: result.categories,
+        currencyCode: result.currencyCode,
       };
     } catch (error) {
       if (error instanceof SalesSyncIssue) {
@@ -133,6 +135,7 @@ export class SalesSyncService {
           sourceKey: this.googleSheetsConnector.sourceKey,
           syncedCount: 0,
           categories: [],
+          currencyCode: null,
           errorCode: error.code,
           message: error.message,
         };
@@ -148,6 +151,7 @@ export class SalesSyncService {
         sourceKey: this.googleSheetsConnector.sourceKey,
         syncedCount: 0,
         categories: [],
+        currencyCode: null,
         errorCode: "SALES_SYNC_UNKNOWN",
         message: "Sales record data sync failed due to an unexpected error.",
       };

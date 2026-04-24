@@ -21,6 +21,21 @@ Production-oriented SaaS dashboard with plugin architecture, AI recommendations,
 5. Start all services:
    - `pnpm dev` or `npm run dev`
 
+## Vercel Deployment
+- Set `NEXT_PUBLIC_API_URL` to your deployed API origin, for example `https://api.yourdomain.com`.
+- Set `FRONTEND_URL` and `DASHBOARD_URL` to your Vercel app URL, for example `https://your-dashboard-domain.vercel.app`.
+- Set `OPENAI_API_KEY` in Vercel Project Settings -> Environment Variables if you want OpenAI-backed dashboard analysis.
+- Optional OpenAI tuning vars:
+  - `OPENAI_ANALYSIS_MODEL`
+  - `OPENAI_BASE_URL`
+  - `OPENAI_ANALYSIS_TIMEOUT_MS`
+- If you use the ML endpoints, also set `ML_SERVICE_URL` to the deployed ML service origin.
+
+The frontend no longer relies on localhost fallbacks in production. On Vercel, the expected setup is:
+1. Frontend on Vercel
+2. API deployed at your API domain
+3. `NEXT_PUBLIC_API_URL` pointing to that API domain
+
 ## MVP Feature Map
 - Multi-tenant auth (`tenant_id` scoped)
 - Sales plugin (API/webhook ingestion)
