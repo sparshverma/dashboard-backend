@@ -226,13 +226,13 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           return;
         }
 
-        if (!mRes.ok || !cRes.ok || !tRes.ok) throw new Error("Failed to load sales analytics.");
+        const monthly = mRes.ok ? await mRes.json().catch(() => []) : [];
+        const categories = cRes.ok ? await cRes.json().catch(() => []) : [];
+        const trends = tRes.ok ? await tRes.json().catch(() => []) : [];
 
-        const [monthly, categories, trends] = await Promise.all([
-          mRes.json(),
-          cRes.json(),
-          tRes.json(),
-        ]);
+        if (!mRes.ok && !cRes.ok && !tRes.ok) {
+          throw new Error("Failed to load sales analytics. Please try again.");
+        }
 
         setSalesData({ monthly, categories, trends });
       }

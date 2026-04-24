@@ -119,10 +119,16 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    const records = await this.prisma.salesRecord.findMany({
-      where: where as Prisma.SalesRecordWhereInput,
-      include: { categories: true },
-    });
+    let records: any[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: where as Prisma.SalesRecordWhereInput,
+        include: { categories: true },
+      });
+    } catch (error) {
+      console.error(`[SalesService] monthly findMany failed for tenant ${tenantId}:`, error);
+      return [];
+    }
     
     return this.salesMetrics.buildMonthlyBreakdown(records);
   }
@@ -141,10 +147,16 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    const records = await this.prisma.salesRecord.findMany({
-      where: where as Prisma.SalesRecordWhereInput,
-      include: { categories: true },
-    });
+    let records: any[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: where as Prisma.SalesRecordWhereInput,
+        include: { categories: true },
+      });
+    } catch (error) {
+      console.error(`[SalesService] categoryDistribution findMany failed for tenant ${tenantId}:`, error);
+      return [];
+    }
     
     return this.salesMetrics.buildCategoryDistribution(records);
   }
@@ -163,16 +175,27 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    const records = await this.prisma.salesRecord.findMany({
-      where: where as Prisma.SalesRecordWhereInput,
-      include: { categories: true },
-    });
+    let records: any[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: where as Prisma.SalesRecordWhereInput,
+        include: { categories: true },
+      });
+    } catch (error) {
+      console.error(`[SalesService] categoryTrends findMany failed for tenant ${tenantId}:`, error);
+      return [];
+    }
     
     return this.salesMetrics.buildCategoryTrends(records);
   }
 
   async schema(tenantId: string) {
-    const outcome = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
-    return { categories: outcome.categories };
+    try {
+      const outcome = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
+      return { categories: outcome.categories };
+    } catch (error) {
+      console.error(`[SalesService] schema refresh failed for tenant ${tenantId}:`, error);
+      return { categories: [] };
+    }
   }
 }
