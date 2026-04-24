@@ -106,8 +106,12 @@ export class SalesService {
   // ── Transactional Sales Record Endpoints ──────────────────────────────
 
   async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    
+    try {
+      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    } catch {
+      // Sync failed — continue with whatever data exists in DB
+    }
+
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
@@ -124,8 +128,12 @@ export class SalesService {
   }
 
   async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    
+    try {
+      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    } catch {
+      // Sync failed — continue with whatever data exists in DB
+    }
+
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
@@ -142,8 +150,12 @@ export class SalesService {
   }
 
   async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    
+    try {
+      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    } catch {
+      // Sync failed — continue with whatever data exists in DB
+    }
+
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
