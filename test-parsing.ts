@@ -8,7 +8,7 @@ async function main() {
     const parsed = await loadSalesRecordsFromGoogleSheet(link);
     console.log("Parsed categories:", parsed.categories);
     console.log("Parsed record count:", parsed.records.length);
-    console.log("Sample record:", parsed.records[0]);
+    console.log("Last record:", parsed.records[parsed.records.length - 1]);
     console.log("Success!");
   } catch (err) {
     console.error("Error:", err);
