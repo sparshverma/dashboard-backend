@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
@@ -12,14 +12,33 @@ type IngestApplicantInput = {
   stage: "applied" | "screening" | "interview" | "offer" | "hired" | "rejected";
 };
 
+type HiringSyncResult = IngestionResult | { imported: number; source: string; message?: string; errorCode?: string };
+
 @Injectable()
 export class HiringService {
+  private readonly logger = new Logger(HiringService.name);
+  private readonly activeHiringSyncs = new Map<string, Promise<HiringSyncResult>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly ingestion: IngestionService,
   ) {}
 
-  async pullFromGoogleSheets(tenantId: string) {
+  async pullFromGoogleSheets(tenantId: string): Promise<HiringSyncResult> {
+    if (this.activeHiringSyncs.has(tenantId)) {
+      this.logger.debug(`Hiring sync already in progress for tenant ${tenantId}, waiting for it to finish...`);
+      return this.activeHiringSyncs.get(tenantId)!;
+    }
+
+    const syncPromise = this._doPullFromGoogleSheets(tenantId).finally(() => {
+      this.activeHiringSyncs.delete(tenantId);
+    });
+
+    this.activeHiringSyncs.set(tenantId, syncPromise);
+    return syncPromise;
+  }
+
+  private async _doPullFromGoogleSheets(tenantId: string): Promise<HiringSyncResult> {
     const configuredSheet = await getConfiguredHiringGoogleSheets(this.prisma, tenantId);
     if (!configuredSheet) {
       return { imported: 0, source: "google-sheets", message: "No tenant-specific hiring Google Sheets link is configured" };

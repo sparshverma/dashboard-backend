@@ -22,6 +22,8 @@ export type SalesRecordsRefreshOutcome = {
 @Injectable()
 export class SalesSyncService {
   private readonly logger = new Logger(SalesSyncService.name);
+  private readonly activeSourceSyncs = new Map<string, Promise<SalesRefreshOutcome>>();
+  private readonly activeRecordsSyncs = new Map<string, Promise<SalesRecordsRefreshOutcome>>();
 
   constructor(private readonly googleSheetsConnector: GoogleSheetsSalesConnector) {}
 
@@ -31,6 +33,20 @@ export class SalesSyncService {
   }
 
   async refreshConfiguredSalesSourceWithDiagnostics(tenantId: string): Promise<SalesRefreshOutcome> {
+    if (this.activeSourceSyncs.has(tenantId)) {
+      this.logger.debug(`Sales source sync already in progress for tenant ${tenantId}, waiting for it to finish...`);
+      return this.activeSourceSyncs.get(tenantId)!;
+    }
+
+    const syncPromise = this._doRefreshConfiguredSalesSourceWithDiagnostics(tenantId).finally(() => {
+      this.activeSourceSyncs.delete(tenantId);
+    });
+
+    this.activeSourceSyncs.set(tenantId, syncPromise);
+    return syncPromise;
+  }
+
+  private async _doRefreshConfiguredSalesSourceWithDiagnostics(tenantId: string): Promise<SalesRefreshOutcome> {
     try {
       const syncedCount = await this.googleSheetsConnector.refresh(tenantId);
 
@@ -79,6 +95,20 @@ export class SalesSyncService {
   }
 
   async refreshConfiguredSalesRecordsWithDiagnostics(tenantId: string): Promise<SalesRecordsRefreshOutcome> {
+    if (this.activeRecordsSyncs.has(tenantId)) {
+      this.logger.debug(`Sales records sync already in progress for tenant ${tenantId}, waiting for it to finish...`);
+      return this.activeRecordsSyncs.get(tenantId)!;
+    }
+
+    const syncPromise = this._doRefreshConfiguredSalesRecordsWithDiagnostics(tenantId).finally(() => {
+      this.activeRecordsSyncs.delete(tenantId);
+    });
+
+    this.activeRecordsSyncs.set(tenantId, syncPromise);
+    return syncPromise;
+  }
+
+  private async _doRefreshConfiguredSalesRecordsWithDiagnostics(tenantId: string): Promise<SalesRecordsRefreshOutcome> {
     try {
       const result = await this.googleSheetsConnector.refreshRecords(tenantId);
 

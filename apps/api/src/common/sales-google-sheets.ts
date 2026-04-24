@@ -366,23 +366,25 @@ export async function persistSalesRecords(
       },
     });
 
-    // Upsert categories for this record
-    for (const [categoryName, value] of Object.entries(record.categoryValues)) {
-      await prisma.salesRecordCategory.upsert({
-        where: {
-          salesRecordId_categoryName: {
+    // Upsert categories for this record in parallel
+    await Promise.all(
+      Object.entries(record.categoryValues).map(([categoryName, value]) =>
+        prisma.salesRecordCategory.upsert({
+          where: {
+            salesRecordId_categoryName: {
+              salesRecordId: upserted.id,
+              categoryName,
+            },
+          },
+          update: { value },
+          create: {
             salesRecordId: upserted.id,
             categoryName,
+            value,
           },
-        },
-        update: { value },
-        create: {
-          salesRecordId: upserted.id,
-          categoryName,
-          value,
-        },
-      });
-    }
+        }),
+      ),
+    );
 
     persisted++;
   }
