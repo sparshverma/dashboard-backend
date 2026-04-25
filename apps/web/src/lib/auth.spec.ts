@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { authHeaders, clearSessionCache, ensureSessionProfile, fetchWithAuth, rememberIssuedSession } from "./auth";
+import { authHeaders, clearSessionCache, ensureSessionProfile, fetchWithAuth, rememberIssuedSession, resolveApiBase } from "./auth";
 
 describe("auth", () => {
   beforeEach(() => {
@@ -10,6 +10,35 @@ describe("auth", () => {
   afterEach(() => {
     clearSessionCache();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("prefers the configured public API url in production browsers", () => {
+    const apiBase = resolveApiBase({
+      configuredApiUrl: "https://api.example.com/",
+      nodeEnv: "production",
+      windowLocation: { hostname: "app.example.com", protocol: "https:" },
+    });
+
+    expect(apiBase).toBe("https://api.example.com/api");
+  });
+
+  it("uses the same-origin proxy in production when running on a non-localhost origin without an override", () => {
+    const apiBase = resolveApiBase({
+      nodeEnv: "production",
+      windowLocation: { hostname: "app.example.com", protocol: "https:" },
+    });
+
+    expect(apiBase).toBe("/api");
+  });
+
+  it("falls back to the local API origin during localhost development when no override is set", () => {
+    const apiBase = resolveApiBase({
+      nodeEnv: "development",
+      windowLocation: { hostname: "localhost", protocol: "http:" },
+    });
+
+    expect(apiBase).toBe("http://127.0.0.1:4000/api");
   });
 
   it("returns tenant header even without token", () => {

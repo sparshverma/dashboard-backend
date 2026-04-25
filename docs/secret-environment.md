@@ -23,6 +23,9 @@ The synced Kubernetes secret name is:
 - `DATABASE_URL`
 - `JWT_SECRET`
 - `FRONTEND_URL`
+- `DASHBOARD_URL`
+- `AUTH_CALLBACK_API_BASE`
+- `SESSION_COOKIE_DOMAIN`
 
 ### OAuth Providers
 - `OAUTH_GOOGLE_CLIENT_ID`
@@ -60,6 +63,8 @@ The synced Kubernetes secret name is:
 - `NEXT_PUBLIC_DEFAULT_TENANT`
 - `FRONTEND_URL`
 - `DASHBOARD_URL`
+- `AUTH_CALLBACK_API_BASE`
+- `SESSION_COOKIE_DOMAIN`
 
 ### OpenAI Dashboard Analysis
 - `OPENAI_API_KEY`
@@ -75,9 +80,14 @@ Minimum recommended Vercel variables:
 - `NEXT_PUBLIC_API_URL` = your deployed API origin
 - `FRONTEND_URL` = your Vercel app URL
 - `DASHBOARD_URL` = your Vercel app URL
-- `OPENAI_API_KEY` = your OpenAI secret key
+- `AUTH_CALLBACK_API_BASE` = your dashboard callback proxy, usually `https://<your-vercel-app>/api`
 
 If you want OpenAI-powered dashboard narrative analysis, `OPENAI_API_KEY` must be available to the API runtime, not exposed in client-side code.
+
+### Auth Session Notes
+- Leave `SESSION_COOKIE_DOMAIN` blank for split-domain deployments such as Vercel plus Azure or preview URLs. This keeps cookies host-only.
+- Set `SESSION_COOKIE_DOMAIN` only when both apps share a parent domain and you explicitly want cross-subdomain cookies, for example `.zitboard.dev`.
+- Prefer provider callback URLs on the dashboard proxy path `https://<dashboard-domain>/api/auth/oauth/<provider>/callback` so cookies are issued on the dashboard origin by default.
 
 ## Rotation Policy
 - Rotate any key immediately if it is exposed in chat, logs, screenshots, or commits.

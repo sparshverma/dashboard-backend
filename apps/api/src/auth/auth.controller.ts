@@ -52,6 +52,11 @@ export class AuthController {
 
   constructor(private readonly auth: AuthService) {}
 
+  private getSessionCookieDomain() {
+    const configuredDomain = process.env.SESSION_COOKIE_DOMAIN?.trim();
+    return configuredDomain ? configuredDomain : undefined;
+  }
+
   @Get("public-config")
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   publicConfig() {
@@ -114,7 +119,7 @@ export class AuthController {
   private setSessionCookies(res: Response, accessToken: string, refreshToken: string) {
     const isProd = process.env.NODE_ENV === "production";
     const sameSite = isProd ? "none" : "lax";
-    const cookieDomain = isProd ? ".zitboard.dev" : undefined;
+    const cookieDomain = this.getSessionCookieDomain();
     const cookieHeaders = [
       ...ACCESS_COOKIE_NAMES.map((cookieName) =>
         this.serializeCookie(cookieName, accessToken, {
@@ -149,7 +154,7 @@ export class AuthController {
   private clearSessionCookies(res: Response) {
     const isProd = process.env.NODE_ENV === "production";
     const sameSite = isProd ? "none" : "lax";
-    const cookieDomain = isProd ? ".zitboard.dev" : undefined;
+    const cookieDomain = this.getSessionCookieDomain();
 
     const expiredCookies = [
       ...ACCESS_COOKIE_NAMES.map((cookieName) =>

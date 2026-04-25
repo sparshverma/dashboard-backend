@@ -37,16 +37,18 @@ type SupabaseBridgeConfig = {
 
 const DEFAULT_TENANT_ID = "app";
 
+function normalizeOrigin(rawValue: string) {
+  return rawValue.replace(/\/+$/, "");
+}
+
+function normalizeApiBase(rawValue: string) {
+  const normalized = normalizeOrigin(rawValue);
+  return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
+}
+
 @Injectable()
 export class AuthService {
   private readonly secret = process.env.JWT_SECRET || "replace_me";
-  private readonly dashboardUrl =
-    process.env.DASHBOARD_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://app.zitboard.dev";
-  private readonly callbackApiBase =
-    process.env.AUTH_CALLBACK_API_BASE || `${(process.env.DASHBOARD_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://app.zitboard.dev").replace(/\/+$/, "")}/api`;
-  private readonly backendUrl = process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
-  private readonly backendApiUrl =
-    process.env.BACKEND_API_URL || `${(process.env.BACKEND_URL || "https://api.jollyfield-1a95ff5f.centralindia.azurecontainerapps.io").replace(/\/+$/, "")}/api`;
   private readonly publicSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   private readonly publicSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
   private readonly supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -60,6 +62,49 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
   ) {}
+
+  private isProduction() {
+    return process.env.NODE_ENV === "production";
+  }
+
+  private resolveConfiguredUrl(...values: Array<string | undefined>) {
+    for (const value of values) {
+      const trimmed = String(value || "").trim();
+      if (trimmed) {
+        return trimmed;
+      }
+    }
+
+    return null;
+  }
+
+  private getDashboardUrl() {
+    const configuredUrl = this.resolveConfiguredUrl(
+      process.env.DASHBOARD_URL,
+      process.env.FRONTEND_URL,
+      process.env.APP_URL,
+      process.env.NEXT_PUBLIC_APP_URL,
+    );
+
+    if (configuredUrl) {
+      return normalizeOrigin(configuredUrl);
+    }
+
+    if (!this.isProduction()) {
+      return "http://localhost:3000";
+    }
+
+    throw new Error("DASHBOARD_URL or FRONTEND_URL must be configured in production.");
+  }
+
+  private getCallbackApiBase() {
+    const configuredUrl = this.resolveConfiguredUrl(process.env.AUTH_CALLBACK_API_BASE);
+    if (configuredUrl) {
+      return normalizeApiBase(configuredUrl);
+    }
+
+    return `${this.getDashboardUrl()}/api`;
+  }
 
   getPublicAuthConfig() {
     return {
@@ -79,7 +124,7 @@ export class AuthService {
   private oauthClient() {
     const clientId = process.env.OAUTH_GOOGLE_CLIENT_ID;
     const clientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET;
-    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.dashboardUrl}/api/auth/oauth/google/callback`;
+    const callbackUrl = process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/google/callback`;
 
     if (!clientId || !clientSecret) {
       throw new UnauthorizedException("Google OAuth is not configured");
@@ -123,7 +168,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_GOOGLE_CLIENT_ID,
         clientSecret: process.env.OAUTH_GOOGLE_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.dashboardUrl}/api/auth/oauth/google/callback`,
+        callbackUrl: process.env.OAUTH_GOOGLE_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/google/callback`,
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
         tokenUrl: "https://oauth2.googleapis.com/token",
         userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",
@@ -136,7 +181,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_MICROSOFT_CLIENT_ID,
         clientSecret: process.env.OAUTH_MICROSOFT_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/microsoft/callback`,
+        callbackUrl: process.env.OAUTH_MICROSOFT_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/microsoft/callback`,
         authorizeUrl: `${base}/authorize`,
         tokenUrl: `${base}/token`,
         userInfoUrl: "https://graph.microsoft.com/oidc/userinfo",
@@ -147,7 +192,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_TWITTER_CLIENT_ID,
         clientSecret: process.env.OAUTH_TWITTER_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_TWITTER_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/twitter/callback`,
+        callbackUrl: process.env.OAUTH_TWITTER_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/twitter/callback`,
         authorizeUrl: process.env.OAUTH_TWITTER_AUTHORIZE_URL || "https://twitter.com/i/oauth2/authorize",
         tokenUrl: process.env.OAUTH_TWITTER_TOKEN_URL || "https://api.twitter.com/2/oauth2/token",
         userInfoUrl:
@@ -161,7 +206,7 @@ export class AuthService {
       return {
         clientId: process.env.OAUTH_AUTH0_CLIENT_ID,
         clientSecret: process.env.OAUTH_AUTH0_CLIENT_SECRET,
-        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/auth0/callback`,
+        callbackUrl: process.env.OAUTH_AUTH0_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/auth0/callback`,
         authorizeUrl: domain ? `https://${domain}/authorize` : undefined,
         tokenUrl: domain ? `https://${domain}/oauth/token` : undefined,
         userInfoUrl: domain ? `https://${domain}/userinfo` : undefined,
@@ -171,7 +216,7 @@ export class AuthService {
     return {
       clientId: process.env.OAUTH_CLERK_CLIENT_ID,
       clientSecret: process.env.OAUTH_CLERK_CLIENT_SECRET,
-      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || `${this.backendApiUrl}/auth/oauth/clerk/callback`,
+      callbackUrl: process.env.OAUTH_CLERK_CALLBACK_URL || `${this.getCallbackApiBase()}/auth/oauth/clerk/callback`,
       authorizeUrl: process.env.OAUTH_CLERK_AUTHORIZE_URL,
       tokenUrl: process.env.OAUTH_CLERK_TOKEN_URL,
       userInfoUrl: process.env.OAUTH_CLERK_USERINFO_URL,
@@ -280,9 +325,9 @@ export class AuthService {
       details: `${provider} OAuth login success`,
     });
 
-    const redirectUrl = new URL(`${this.dashboardUrl}/auth/callback`);
-    // Use the dashboard API origin for callback exchange so cookies are issued on zitboard.dev.
-    redirectUrl.searchParams.set("apiBase", this.callbackApiBase);
+    const redirectUrl = new URL(`${this.getDashboardUrl()}/auth/callback`);
+    // Route post-auth token exchange through the dashboard /api proxy so host-only cookies bind to the dashboard origin by default.
+    redirectUrl.searchParams.set("apiBase", this.getCallbackApiBase());
     redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
 
     return {

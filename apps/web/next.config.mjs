@@ -1,11 +1,33 @@
 /** @type {import('next').NextConfig} */
-function normalizeApiOrigin(rawBase) {
+export function normalizeApiOrigin(rawBase) {
   const trimmed = String(rawBase || "").replace(/\/+$/, "");
   return trimmed.endsWith("/api") ? trimmed.slice(0, -4) : trimmed;
 }
 
-const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
-const apiOrigin = configuredApiUrl ? normalizeApiOrigin(configuredApiUrl) : null;
+export function resolveApiOrigin(env = process.env) {
+  const configuredApiUrl = String(env.NEXT_PUBLIC_API_URL || "").trim();
+  return configuredApiUrl ? normalizeApiOrigin(configuredApiUrl) : null;
+}
+
+export function assertProductionApiOrigin(apiOrigin, env = process.env) {
+  if (String(env.NODE_ENV || "").trim() === "production" && !apiOrigin) {
+    throw new Error("NEXT_PUBLIC_API_URL must be set for production builds so /api rewrites can target the deployed API.");
+  }
+}
+
+export function buildApiRewrites(apiOrigin) {
+  if (!apiOrigin) {
+    return [];
+  }
+
+  return [
+    { source: "/api", destination: `${apiOrigin}/api` },
+    { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+  ];
+}
+
+const apiOrigin = resolveApiOrigin(process.env);
+assertProductionApiOrigin(apiOrigin, process.env);
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -24,14 +46,7 @@ const nextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async rewrites() {
-    if (!apiOrigin) {
-      return [];
-    }
-
-    return [
-      { source: "/api", destination: `${apiOrigin}/api` },
-      { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
-    ];
+    return buildApiRewrites(apiOrigin);
   },
 };
 

@@ -24,17 +24,24 @@ Production-oriented SaaS dashboard with plugin architecture, AI recommendations,
 ## Vercel Deployment
 - Set `NEXT_PUBLIC_API_URL` to your deployed API origin, for example `https://api.yourdomain.com`.
 - Set `FRONTEND_URL` and `DASHBOARD_URL` to your Vercel app URL, for example `https://your-dashboard-domain.vercel.app`.
+- Set `AUTH_CALLBACK_API_BASE` to your dashboard callback proxy, for example `https://your-dashboard-domain.vercel.app/api`.
 - Set `OPENAI_API_KEY` in Vercel Project Settings -> Environment Variables if you want OpenAI-backed dashboard analysis.
 - Optional OpenAI tuning vars:
   - `OPENAI_ANALYSIS_MODEL`
   - `OPENAI_BASE_URL`
   - `OPENAI_ANALYSIS_TIMEOUT_MS`
 - If you use the ML endpoints, also set `ML_SERVICE_URL` to the deployed ML service origin.
+- Redeploy the frontend after changing `NEXT_PUBLIC_API_URL`; production builds now fail fast when it is missing.
 
 The frontend no longer relies on localhost fallbacks in production. On Vercel, the expected setup is:
 1. Frontend on Vercel
 2. API deployed at your API domain
 3. `NEXT_PUBLIC_API_URL` pointing to that API domain
+
+For auth/session behavior:
+- Leave `SESSION_COOKIE_DOMAIN` unset for split-domain deployments such as `*.vercel.app` plus Azure/API hosts. This keeps cookies host-only.
+- Set `SESSION_COOKIE_DOMAIN` only when the dashboard and API intentionally share a parent domain, for example `.zitboard.dev`.
+- Prefer OAuth callback URLs on the dashboard `/api/auth/.../callback` proxy so session cookies bind to the dashboard origin by default.
 
 ## MVP Feature Map
 - Multi-tenant auth (`tenant_id` scoped)

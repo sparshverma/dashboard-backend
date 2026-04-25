@@ -5,6 +5,8 @@ import type { TenantRequest } from "../common/tenant-context";
 
 describe("AuthController", () => {
   type AuthServiceMock = Pick<AuthService, "devLogin" | "loginWithSupabaseToken" | "refresh" | "validate">;
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalSessionCookieDomain = process.env.SESSION_COOKIE_DOMAIN;
 
   const authMock = {
     devLogin: jest.fn(),
@@ -34,6 +36,8 @@ describe("AuthController", () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+    process.env.NODE_ENV = originalNodeEnv;
+    process.env.SESSION_COOKIE_DOMAIN = originalSessionCookieDomain;
   });
 
   it("sets session cookies on dev-login", async () => {
@@ -104,6 +108,57 @@ describe("AuthController", () => {
       ]),
     );
     expect(response.status).toHaveBeenCalledWith(201);
+  });
+
+  it("uses host-only secure cookies by default in production", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.SESSION_COOKIE_DOMAIN;
+
+    const { response, headers } = createResponseMock();
+    (authMock.devLogin as jest.Mock).mockResolvedValue({
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+      tokenType: "Bearer",
+    });
+
+    await controller.devLogin(
+      {
+        email: "cookie-test@example.com",
+        fullName: "Cookie Tester",
+        tenantId: "tenant-cookie",
+        role: "admin",
+      },
+      response,
+    );
+
+    const cookies = headers.get("Set-Cookie") as string[];
+    expect(cookies).toEqual(expect.arrayContaining([expect.stringContaining("Secure"), expect.stringContaining("SameSite=None")]));
+    expect(cookies.every((cookie) => !cookie.includes("Domain="))).toBe(true);
+  });
+
+  it("applies a configured shared cookie domain in production", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.SESSION_COOKIE_DOMAIN = ".example.com";
+
+    const { response, headers } = createResponseMock();
+    (authMock.devLogin as jest.Mock).mockResolvedValue({
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+      tokenType: "Bearer",
+    });
+
+    await controller.devLogin(
+      {
+        email: "cookie-test@example.com",
+        fullName: "Cookie Tester",
+        tenantId: "tenant-cookie",
+        role: "admin",
+      },
+      response,
+    );
+
+    const cookies = headers.get("Set-Cookie") as string[];
+    expect(cookies).toEqual(expect.arrayContaining([expect.stringContaining("Domain=.example.com")]));
   });
 
   it("accepts legacy refresh cookie names during refresh", async () => {

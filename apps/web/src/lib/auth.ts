@@ -19,32 +19,46 @@ export type IssuedSession = {
 };
 
 const SESSION_STORAGE_KEY = "dashboard_issued_session";
+const DEFAULT_LOCAL_API_ORIGIN = "http://127.0.0.1:4000";
 
 function normalizeApiBase(rawBase: string): string {
   const trimmed = rawBase.replace(/\/+$/, "");
   return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
 }
 
-function resolveBrowserApiBase(): string {
-  const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+type ResolveApiBaseOptions = {
+  configuredApiUrl?: string | null;
+  nodeEnv?: string;
+  windowLocation?: Pick<Location, "hostname" | "protocol"> | null;
+};
 
-  if (typeof window !== "undefined") {
-    const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    const isFileProtocol = window.location.protocol === "file:";
+export function resolveApiBase(options: ResolveApiBaseOptions = {}): string {
+  const configuredApiUrl = options.configuredApiUrl?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
+  const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
+  const windowLocation =
+    options.windowLocation === undefined ? (typeof window !== "undefined" ? window.location : null) : options.windowLocation;
+
+  if (configuredApiUrl) {
+    return normalizeApiBase(configuredApiUrl);
+  }
+
+  if (windowLocation) {
+    const isLocalHost = windowLocation.hostname === "localhost" || windowLocation.hostname === "127.0.0.1";
+    const isFileProtocol = windowLocation.protocol === "file:";
 
     if (!isLocalHost && !isFileProtocol) {
       return normalizeApiBase("/api");
     }
   }
 
-  if (configuredApiUrl) {
-    return normalizeApiBase(configuredApiUrl);
+  if (nodeEnv === "production") {
+    return normalizeApiBase("/api");
   }
 
-  return normalizeApiBase("/api");
+  return normalizeApiBase(DEFAULT_LOCAL_API_ORIGIN);
 }
 
-export const API_BASE = resolveBrowserApiBase();
+export const API_BASE = resolveApiBase();
 
 let cachedSessionProfile: SessionProfile | null = null;
 let sessionProfilePromise: Promise<SessionProfile | null> | null = null;

@@ -200,6 +200,33 @@ describe("AuthService", () => {
     }
   });
 
+  it("defaults OAuth callbacks to the dashboard /api proxy when an explicit callback is not configured", () => {
+    const prevDashboardUrl = process.env.DASHBOARD_URL;
+    const prevClientId = process.env.OAUTH_MICROSOFT_CLIENT_ID;
+    const prevClientSecret = process.env.OAUTH_MICROSOFT_CLIENT_SECRET;
+    const prevCallback = process.env.OAUTH_MICROSOFT_CALLBACK_URL;
+    const prevTenant = process.env.OAUTH_MICROSOFT_TENANT_ID;
+
+    process.env.DASHBOARD_URL = "https://app.example.com";
+    process.env.OAUTH_MICROSOFT_CLIENT_ID = "ms-client";
+    process.env.OAUTH_MICROSOFT_CLIENT_SECRET = "ms-secret";
+    delete process.env.OAUTH_MICROSOFT_CALLBACK_URL;
+    process.env.OAUTH_MICROSOFT_TENANT_ID = "common";
+
+    try {
+      const started = service.startOAuth("microsoft", "tenant-ms", "admin", "/dashboard");
+      const url = new URL(started.url);
+
+      expect(url.searchParams.get("redirect_uri")).toBe("https://app.example.com/api/auth/oauth/microsoft/callback");
+    } finally {
+      process.env.DASHBOARD_URL = prevDashboardUrl;
+      process.env.OAUTH_MICROSOFT_CLIENT_ID = prevClientId;
+      process.env.OAUTH_MICROSOFT_CLIENT_SECRET = prevClientSecret;
+      process.env.OAUTH_MICROSOFT_CALLBACK_URL = prevCallback;
+      process.env.OAUTH_MICROSOFT_TENANT_ID = prevTenant;
+    }
+  });
+
   it("builds Twitter OAuth start url when configured", () => {
     const prevClientId = process.env.OAUTH_TWITTER_CLIENT_ID;
     const prevClientSecret = process.env.OAUTH_TWITTER_CLIENT_SECRET;

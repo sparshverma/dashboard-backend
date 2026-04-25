@@ -5,6 +5,7 @@ jest.mock("axios");
 
 describe("AiService", () => {
   const post = axios.post as jest.Mock;
+  const originalMlServiceUrl = process.env.ML_SERVICE_URL;
   const prismaMock = {
     onboardingSession: {
       findUnique: jest.fn(),
@@ -12,18 +13,19 @@ describe("AiService", () => {
     },
   };
 
-  const service = new AiService(prismaMock as never);
-
   afterEach(() => {
     jest.clearAllMocks();
     delete process.env.OPENAI_API_KEY;
+    process.env.ML_SERVICE_URL = originalMlServiceUrl;
   });
 
   it("returns lead and applicant recommendations", async () => {
+    process.env.ML_SERVICE_URL = "https://ml.example.com";
     post
       .mockResolvedValueOnce({ data: { top: [{ id: "lead-1", score: 0.8 }] } })
       .mockResolvedValueOnce({ data: { top: [{ id: "app-1", score: 0.7 }] } });
 
+    const service = new AiService(prismaMock as never);
     const result = await service.recommend("tenant-a");
 
     expect(post).toHaveBeenCalledTimes(2);
@@ -38,6 +40,7 @@ describe("AiService", () => {
       answers: {},
     });
 
+    const service = new AiService(prismaMock as never);
     const result = await service.buildDashboardAnalysis(
       {
         tenantId: "tenant-a",
