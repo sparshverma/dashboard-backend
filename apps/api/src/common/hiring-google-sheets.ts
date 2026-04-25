@@ -9,6 +9,7 @@ import {
 import {
   type HiringApplicantRecord,
   type HiringStage,
+  parseHiringAppliedAt,
   persistHiringApplicants,
 } from "./hiring-csv-link";
 
@@ -52,6 +53,7 @@ const HIRING_HEADER_GROUPS = {
   fullName: ["fullname", "name", "candidate", "candidatename", "applicant", "applicantname"],
   email: ["email", "candidateemail", "applicantemail", "contactemail", "emailid", "emailaddress"],
   stage: ["stage", "status", "applicationstage", "pipeline", "stageround", "round", "currentstage", "hiringstate", "interviewstage", "decision"],
+  appliedAt: ["appliedat", "applieddate", "applicationdate", "submittedat", "submitteddate", "dateapplied", "timestamp", "createdat", "date"],
 } as const;
 
 type HeaderSelection = {
@@ -278,6 +280,7 @@ function parseHiringRow(
   const source =
     readCell(row, headerMap, [...HIRING_HEADER_GROUPS.source], 4, hasHeaders).trim().toLowerCase() ||
     defaults.source;
+  let appliedAt = parseHiringAppliedAt(readCell(row, headerMap, [...HIRING_HEADER_GROUPS.appliedAt], 5, hasHeaders).trim());
 
   // Content-sniffing overrides for headerless sheets (Pipeline Analyst: data quality first)
   let resolvedSource = source;
@@ -313,6 +316,10 @@ function parseHiringRow(
           resolvedStage = detectedStage;
         }
       }
+
+      if (!appliedAt) {
+        appliedAt = parseHiringAppliedAt(String(row[ci] || "").trim());
+      }
     }
   }
 
@@ -322,6 +329,7 @@ function parseHiringRow(
     fullName,
     email,
     stage: resolvedStage,
+    appliedAt,
   };
 }
 async function createSheetsClient(serviceAccountRaw?: string) {

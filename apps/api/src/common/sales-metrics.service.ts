@@ -21,6 +21,7 @@ type SalesBreakdownSummary = SalesSummary & {
 };
 
 type SalesTrendSummary = {
+  totalLeads: number;
   pipelineValue: number;
   wonValue: number;
   trendPercentage: number;
@@ -89,6 +90,7 @@ export class SalesMetricsService {
     }
 
     const periods = [...monthlyTotals.keys()].sort();
+    const totalLeads = leads.length;
     const pipelineValue = leads.reduce((sum, lead) => sum + lead.valueEstimate, 0);
     const wonValue = leads.filter((lead) => lead.status === "won").reduce((sum, lead) => sum + lead.valueEstimate, 0);
     const lastMonthValue = periods.length > 0 ? monthlyTotals.get(periods[periods.length - 1]) ?? 0 : 0;
@@ -96,8 +98,35 @@ export class SalesMetricsService {
     const trendPercentage = previousMonthValue > 0 ? ((lastMonthValue - previousMonthValue) / previousMonthValue) * 100 : 0;
 
     return {
+      totalLeads,
       pipelineValue,
       wonValue,
+      trendPercentage,
+      trendDirection: trendPercentage > 0 ? "up" : trendPercentage < 0 ? "down" : "flat",
+      lastMonthValue,
+    };
+  }
+
+  buildRecordTrend(records: SalesRecordMetric[]): SalesTrendSummary {
+    const monthlyTotals = new Map<string, number>();
+
+    for (const record of records) {
+      const period = record.recordDate.toISOString().slice(0, 7);
+      monthlyTotals.set(period, (monthlyTotals.get(period) ?? 0) + record.totalValue);
+    }
+
+    const periods = [...monthlyTotals.keys()].sort();
+    const totalLeads = records.length;
+    const pipelineValue = records.reduce((sum, record) => sum + record.totalValue, 0);
+    const lastMonthValue = periods.length > 0 ? monthlyTotals.get(periods[periods.length - 1]) ?? 0 : 0;
+    const previousMonthValue = periods.length > 1 ? monthlyTotals.get(periods[periods.length - 2]) ?? 0 : 0;
+    const trendPercentage = previousMonthValue > 0 ? ((lastMonthValue - previousMonthValue) / previousMonthValue) * 100 : 0;
+
+    return {
+      totalLeads,
+      pipelineValue,
+      // Use the latest completed period as the closest realized-value proxy for transaction data.
+      wonValue: lastMonthValue,
       trendPercentage,
       trendDirection: trendPercentage > 0 ? "up" : trendPercentage < 0 ? "down" : "flat",
       lastMonthValue,
@@ -293,4 +322,4 @@ function computeTrend(months: Array<{ month: string; value: number }>): { trend:
     trend: trendPercentage > 1 ? "up" : trendPercentage < -1 ? "down" : "flat",
     trendPercentage: Number(trendPercentage.toFixed(1)),
   };
-}
+}

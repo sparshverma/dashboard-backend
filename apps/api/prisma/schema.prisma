@@ -211,11 +211,13 @@ model Applicant {
   email      String
   stage      String
   score      Float?
+  appliedAt  DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@unique([tenantId, externalId])
   @@index([tenantId, stage])
+  @@index([tenantId, appliedAt])
 }
 
 model AuditLog {

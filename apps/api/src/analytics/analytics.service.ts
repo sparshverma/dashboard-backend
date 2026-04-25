@@ -56,6 +56,7 @@ export class AnalyticsService {
       select: {
         stage: true,
         source: true,
+        appliedAt: true,
         createdAt: true,
       },
     });
@@ -71,7 +72,8 @@ export class AnalyticsService {
       const source = applicant.source?.trim().toLowerCase() || "unknown";
       bySource[source] = (bySource[source] ?? 0) + 1;
 
-      const month = applicant.createdAt.toISOString().slice(0, 7);
+      const effectiveDate = applicant.appliedAt ?? applicant.createdAt;
+      const month = effectiveDate.toISOString().slice(0, 7);
       byMonthMap[month] = (byMonthMap[month] ?? 0) + 1;
     }
 

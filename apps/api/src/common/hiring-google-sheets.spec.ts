@@ -56,4 +56,17 @@ describe("loadHiringApplicantsFromGoogleSheet", () => {
     expect(result[0].stage).toBe("screening");
     expect(result[1].stage).toBe("offer");
   });
+
+  it("should parse application dates when a date column is present", async () => {
+    const rows = [
+      ["Applicant ID", "Name", "Email", "Applied At", "Stage"],
+      ["1", "John Doe", "john@example.com", "2026-01-05", "Interview"],
+    ];
+
+    (fetchPublicGoogleSheetRows as jest.Mock).mockResolvedValue(rows);
+
+    const result = await loadHiringApplicantsFromGoogleSheet("https://docs.google.com/spreadsheets/d/mock-id/edit", mockDefaults);
+
+    expect(result[0].appliedAt?.toISOString()).toBe("2026-01-05T00:00:00.000Z");
+  });
 });

@@ -156,21 +156,35 @@ export function DashboardShell() {
           return;
         }
 
-        if (!salesRes.ok || !forecastRes.ok || !hiringRes.ok || !recsRes.ok) {
-          setError("One or more dashboard requests failed. Please check connectivity.");
+        if (!salesRes.ok && !forecastRes.ok && !hiringRes.ok && !recsRes.ok) {
+          setError("Dashboard data could not be loaded. Please check connectivity.");
           setLoading(false);
           return;
         }
 
-        const [salesData, forecastData, hiringData, recsData] = await Promise.all([
-          salesRes.json(),
-          forecastRes.json(),
-          hiringRes.json(),
-          recsRes.json(),
+        const safeJson = async <T,>(response: { ok?: boolean; json?: () => Promise<T> } | null | undefined) => {
+          if (!response?.ok || typeof response.json !== "function") {
+            return null;
+          }
+
+          try {
+            return await response.json();
+          } catch {
+            return null;
+          }
+        };
+
+        const [salesData, forecastData, hiringData, recsData, onboardingStatus] = await Promise.all([
+          safeJson(salesRes),
+          safeJson(forecastRes),
+          safeJson(hiringRes),
+          safeJson(recsRes),
+          safeJson<OnboardingStatusResponse>(onboardingRes),
         ]);
 
-        if (onboardingRes.ok) {
-          const onboardingStatus = (await onboardingRes.json()) as OnboardingStatusResponse;
+        setError(null);
+
+        if (onboardingStatus) {
           const onboardingSummary = toSourceSummary(onboardingStatus);
           setSourceSummary({
             ...onboardingSummary,

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
 import { getConfiguredHiringGoogleSheets, HiringSyncIssue, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
+import { parseHiringAppliedAt } from "../common/hiring-csv-link";
 
 type IngestApplicantInput = {
   source: string;
@@ -10,6 +11,7 @@ type IngestApplicantInput = {
   fullName: string;
   email: string;
   stage: "applied" | "screening" | "interview" | "offer" | "hired" | "rejected";
+  appliedAt?: Date | string | null;
 };
 
 type HiringSyncResult = IngestionResult | { imported: number; source: string; message?: string; errorCode?: string };
@@ -72,10 +74,11 @@ export class HiringService {
       applicants.map((a) => ({ ...a })),
       async (tid, item) => {
         const applicant = item as unknown as IngestApplicantInput;
+        const appliedAt = normalizeAppliedAt(applicant.appliedAt);
         await this.prisma.applicant.upsert({
           where: { tenantId_externalId: { tenantId: tid, externalId: applicant.externalId } },
-          create: { tenantId: tid, ...applicant },
-          update: { ...applicant },
+          create: { tenantId: tid, ...applicant, appliedAt },
+          update: { ...applicant, appliedAt },
         });
       },
     );
@@ -93,24 +96,28 @@ export class HiringService {
   topApplicants(tenantId: string) {
     return this.prisma.applicant.findMany({
       where: { tenantId },
-      orderBy: [{ score: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ score: "desc" }, { appliedAt: "desc" }, { createdAt: "desc" }],
       take: 5,
     });
   }
 
   async analytics(tenantId: string, filters: { dateFrom?: string; dateTo?: string; stage?: string; source?: string }) {
-    const where: Record<string, unknown> = { tenantId };
+    const where: Prisma.ApplicantWhereInput = { tenantId };
 
     if (filters.dateFrom || filters.dateTo) {
-      where.createdAt = {};
-      if (filters.dateFrom) (where.createdAt as Record<string, unknown>).gte = new Date(filters.dateFrom);
-      if (filters.dateTo) (where.createdAt as Record<string, unknown>).lte = new Date(filters.dateTo);
+      const effectiveDateFilter: Prisma.DateTimeFilter = {};
+      if (filters.dateFrom) effectiveDateFilter.gte = new Date(filters.dateFrom);
+      if (filters.dateTo) effectiveDateFilter.lte = new Date(filters.dateTo);
+      where.OR = [
+        { appliedAt: effectiveDateFilter },
+        { appliedAt: null, createdAt: effectiveDateFilter },
+      ];
     }
     if (filters.stage) where.stage = filters.stage;
     if (filters.source) where.source = filters.source;
 
-    const applicants = await this.prisma.applicant.findMany({ where: where as Prisma.ApplicantWhereInput }) as Array<{
-      stage: string; source: string; createdAt: Date;
+    const applicants = await this.prisma.applicant.findMany({ where }) as Array<{
+      stage: string; source: string; appliedAt: Date | null; createdAt: Date;
     }>;
 
     const total = applicants.length;
@@ -130,7 +137,8 @@ export class HiringService {
     // Time series
     const byMonth: Record<string, number> = {};
     for (const a of applicants) {
-      const month = a.createdAt.toISOString().slice(0, 7);
+      const effectiveDate = a.appliedAt ?? a.createdAt;
+      const month = effectiveDate.toISOString().slice(0, 7);
       byMonth[month] = (byMonth[month] ?? 0) + 1;
     }
 
@@ -152,13 +160,35 @@ export class HiringService {
     });
 
     if (format === "csv") {
-      const header = "id,source,externalId,fullName,email,stage,score,createdAt";
+      const header = "id,source,externalId,fullName,email,stage,score,appliedAt,createdAt";
       const rows = applicants.map((a) =>
-        [a.id, a.source, a.externalId, `"${a.fullName}"`, a.email, a.stage, a.score ?? "", a.createdAt.toISOString()].join(","),
+        [
+          a.id,
+          a.source,
+          a.externalId,
+          `"${a.fullName}"`,
+          a.email,
+          a.stage,
+          a.score ?? "",
+          a.appliedAt?.toISOString() ?? "",
+          a.createdAt.toISOString(),
+        ].join(","),
       );
       return { contentType: "text/csv", data: [header, ...rows].join("\n") };
     }
 
     return { contentType: "application/json", data: JSON.stringify(applicants, null, 2) };
   }
+}
+
+function normalizeAppliedAt(value: Date | string | null | undefined): Date | null {
+  if (!value) {
+    return null;
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  return parseHiringAppliedAt(value);
 }

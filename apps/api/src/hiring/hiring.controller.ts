@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
-import { IsArray, IsString, ValidateNested } from "class-validator";
+import { IsArray, IsOptional, IsString, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import { Response } from "express";
 import { TenantRequest } from "../common/tenant-context";
@@ -24,6 +24,10 @@ class ApplicantDto {
 
   @IsString()
   stage!: "applied" | "screening" | "interview" | "offer" | "hired" | "rejected";
+
+  @IsOptional()
+  @IsString()
+  appliedAt?: string;
 }
 
 class IngestHiringDto {

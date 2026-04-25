@@ -30,6 +30,7 @@ describe("HiringService", () => {
         fullName: "Jane",
         email: "jane@example.com",
         stage: "applied",
+        appliedAt: "2026-02-12T10:00:00.000Z",
       },
     ]);
 
@@ -47,6 +48,7 @@ describe("HiringService", () => {
         fullName: "Jane",
         email: "jane@example.com",
         stage: "applied",
+        appliedAt: new Date("2026-02-12T10:00:00.000Z"),
       },
       update: {
         source: "google-form",
@@ -54,6 +56,7 @@ describe("HiringService", () => {
         fullName: "Jane",
         email: "jane@example.com",
         stage: "applied",
+        appliedAt: new Date("2026-02-12T10:00:00.000Z"),
       },
     });
     expect(result).toEqual({ jobId: "job-1", status: "completed", totalItems: 1, processed: 1, failed: 0, duplicates: 0 });
@@ -69,5 +72,50 @@ describe("HiringService", () => {
     const funnel = await service.funnel("tenant-a");
     expect(funnel.totalApplicants).toBe(3);
     expect(funnel.stageCounts.interview).toBe(2);
+  });
+
+  it("filters and buckets analytics by appliedAt when available", async () => {
+    prismaMock.applicant.findMany.mockResolvedValue([
+      {
+        stage: "hired",
+        source: "linkedin",
+        appliedAt: new Date("2026-01-15T00:00:00.000Z"),
+        createdAt: new Date("2026-04-15T00:00:00.000Z"),
+      },
+      {
+        stage: "interview",
+        source: "referral",
+        appliedAt: null,
+        createdAt: new Date("2026-01-20T00:00:00.000Z"),
+      },
+    ]);
+
+    const result = await service.analytics("tenant-a", {
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      dateTo: "2026-01-31T23:59:59.999Z",
+    });
+
+    expect(prismaMock.applicant.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: "tenant-a",
+        OR: [
+          {
+            appliedAt: {
+              gte: new Date("2026-01-01T00:00:00.000Z"),
+              lte: new Date("2026-01-31T23:59:59.999Z"),
+            },
+          },
+          {
+            appliedAt: null,
+            createdAt: {
+              gte: new Date("2026-01-01T00:00:00.000Z"),
+              lte: new Date("2026-01-31T23:59:59.999Z"),
+            },
+          },
+        ],
+      },
+    });
+    expect(result.totalApplicants).toBe(2);
+    expect(result.byMonth).toEqual([{ month: "2026-01", count: 2 }]);
   });
 });

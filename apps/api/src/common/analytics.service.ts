@@ -133,13 +133,14 @@ export class AnalyticsService {
 
     const applicants = await this.prisma.applicant.findMany({
       where: { tenantId },
-      select: { stage: true, source: true, createdAt: true },
+      select: { stage: true, source: true, appliedAt: true, createdAt: true },
     });
 
     const buckets = new Map<string, number>();
 
     for (const a of applicants) {
-      const period = a.createdAt.toISOString().slice(0, 7);
+      const effectiveDate = a.appliedAt ?? a.createdAt;
+      const period = effectiveDate.toISOString().slice(0, 7);
       const key = `${period}|${a.stage}|${a.source}`;
       buckets.set(key, (buckets.get(key) ?? 0) + 1);
     }
@@ -176,17 +177,35 @@ export class AnalyticsService {
 
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
-      select: { valueEstimate: true, status: true, createdAt: true },
+      select: { valueEstimate: true, status: true, source: true, createdAt: true },
     });
 
-    const trend = this.salesMetrics.buildTrend(leads as Array<{ valueEstimate: number; status: string; source: string; createdAt: Date }>);
+    if (leads.length > 0) {
+      return this.salesMetrics.buildTrend(leads as Array<{ valueEstimate: number; status: string; source: string; createdAt: Date }>);
+    }
+
+    try {
+      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    } catch {
+      // Continue with whatever transaction data is already stored locally.
+    }
+
+    const records = await this.prisma.salesRecord.findMany({
+      where: { tenantId },
+      include: { categories: true },
+    });
+
+    if (records.length > 0) {
+      return this.salesMetrics.buildRecordTrend(records);
+    }
 
     return {
-      pipelineValue: trend.pipelineValue,
-      wonValue: trend.wonValue,
-      trendPercentage: trend.trendPercentage,
-      trendDirection: trend.trendDirection,
-      lastMonthValue: trend.lastMonthValue,
+      totalLeads: 0,
+      pipelineValue: 0,
+      wonValue: 0,
+      trendPercentage: 0,
+      trendDirection: "flat" as const,
+      lastMonthValue: 0,
     };
   }
 

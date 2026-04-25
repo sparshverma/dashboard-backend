@@ -23,6 +23,7 @@ export type HiringApplicantRecord = {
   fullName: string;
   email: string;
   stage: HiringStage;
+  appliedAt?: Date | null;
 };
 
 const HIRING_STAGES = new Set<HiringStage>(["applied", "screening", "interview", "offer", "hired", "rejected"]);
@@ -98,6 +99,7 @@ export async function persistHiringApplicants(prisma: PrismaService, tenantId: s
   const rows = applicants.map((applicant) => ({
     tenantId,
     ...applicant,
+    appliedAt: applicant.appliedAt ?? null,
   }));
 
   const chunkSize = 100;
@@ -154,6 +156,7 @@ function parseHiringApplicantsFromCsv(
 
     const emailCell = readCell(row, headerMap, ["email", "candidateemail", "contactemail"], 2).trim().toLowerCase();
     const email = emailCell || `candidate-${sanitizeForEmail(externalId)}@import.local`;
+    const appliedAt = resolveAppliedAt(row, headerMap, hasHeaders);
 
     applicants.push({
       source: defaults.source,
@@ -161,6 +164,7 @@ function parseHiringApplicantsFromCsv(
       fullName,
       email,
       stage: defaults.stage,
+      appliedAt,
     });
   }
 
@@ -180,6 +184,14 @@ function detectHeaderRow(row: string[]): boolean {
     "designation",
     "title",
     "email",
+    "appliedat",
+    "applieddate",
+    "applicationdate",
+    "submittedat",
+    "submitteddate",
+    "dateapplied",
+    "timestamp",
+    "createdat",
   ]);
 
   return normalized.some((name) => knownHeaders.has(name));
@@ -266,4 +278,85 @@ function parseCsvRows(csvText: string): string[][] {
 function sanitizeForEmail(value: string): string {
   const normalized = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return normalized || "applicant";
+}
+
+function resolveAppliedAt(row: string[], headerMap: Map<string, number>, hasHeaders: boolean): Date | null {
+  const directValue = readCell(
+    row,
+    headerMap,
+    ["appliedat", "applieddate", "applicationdate", "submittedat", "submitteddate", "dateapplied", "timestamp", "createdat"],
+    -1,
+  ).trim();
+  const directDate = parseHiringAppliedAt(directValue);
+  if (directDate) {
+    return directDate;
+  }
+
+  if (hasHeaders) {
+    return null;
+  }
+
+  for (const cell of row) {
+    const parsed = parseHiringAppliedAt(cell);
+    if (parsed) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+export function parseHiringAppliedAt(value: string | null | undefined): Date | null {
+  const raw = String(value || "").trim();
+  if (!raw) {
+    return null;
+  }
+
+  const numericTimestamp = Number(raw);
+  if (Number.isFinite(numericTimestamp) && raw.length >= 10) {
+    const millis = raw.length === 10 ? numericTimestamp * 1000 : numericTimestamp;
+    const parsed = new Date(millis);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  const isoCandidate = new Date(raw);
+  if (!Number.isNaN(isoCandidate.getTime())) {
+    return isoCandidate;
+  }
+
+  const slashOrDashMatch = raw.match(/^(\d{1,4})[\/-](\d{1,2})[\/-](\d{1,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (!slashOrDashMatch) {
+    return null;
+  }
+
+  const [, first, second, third, hour = "0", minute = "0", secondValue = "0"] = slashOrDashMatch;
+  let year = 0;
+  let month = 0;
+  let day = 0;
+
+  if (first.length === 4) {
+    year = Number(first);
+    month = Number(second);
+    day = Number(third);
+  } else if (third.length === 4) {
+    year = Number(third);
+
+    if (Number(first) > 12) {
+      day = Number(first);
+      month = Number(second);
+    } else if (Number(second) > 12) {
+      month = Number(first);
+      day = Number(second);
+    } else {
+      day = Number(first);
+      month = Number(second);
+    }
+  } else {
+    return null;
+  }
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, Number(hour), Number(minute), Number(secondValue)));
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
