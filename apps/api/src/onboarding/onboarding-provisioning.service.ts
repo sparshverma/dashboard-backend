@@ -4,7 +4,8 @@ import { AnalyticsService as DashboardAnalyticsService } from "../analytics/anal
 
 type PluginScope = "sales" | "hiring" | "both";
 
-type ProvisioningStatus = "succeeded" | "failed" | "skipped";
+type ProvisioningStatus = "succeeded" | "failed" | "skipped" | "pending";
+const PROVISIONING_TIMEOUT_MS = 8000;
 
 export type OnboardingProvisioningStepResult = {
   status: ProvisioningStatus;
@@ -93,20 +94,48 @@ export class OnboardingProvisioningService {
       );
     }
 
-    await Promise.all(tasks);
+    const completedWithinBudget = await Promise.race([
+      Promise.all(tasks).then(() => true),
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => {
+          this.logger.warn(
+            `Provisioning timeout (${PROVISIONING_TIMEOUT_MS}ms) hit for tenant ${tenantId}, continuing the sync flow in the background.`,
+          );
+          resolve(false);
+        }, PROVISIONING_TIMEOUT_MS);
+      }),
+    ]);
 
-    if (pluginScope === "sales" || pluginScope === "both") {
-      try {
-        await this.dashboardAnalytics.refreshDashboardAnalysis(tenantId);
-      } catch (error) {
-        this.logger.warn(
-          `Dashboard analysis warm-up failed for tenant ${tenantId}: ${error instanceof Error ? error.message : "unknown error"}`,
-        );
+    if (!completedWithinBudget) {
+      if ((pluginScope === "sales" || pluginScope === "both") && result.sales.status === "skipped") {
+        result.sales = {
+          status: "pending",
+          message: "Sales provisioning is still running in the background.",
+        };
+      }
+
+      if ((pluginScope === "hiring" || pluginScope === "both") && result.hiring.status === "skipped") {
+        result.hiring = {
+          status: "pending",
+          message: "Hiring provisioning is still running in the background.",
+        };
       }
     }
 
+    // Warm the dashboard analysis cache only after the initial sales provisioning step settles.
+    if (
+      (pluginScope === "sales" || pluginScope === "both") &&
+      result.sales.status !== "pending"
+    ) {
+      this.dashboardAnalytics.refreshDashboardAnalysis(tenantId).catch(error => {
+        this.logger.warn(
+          `Dashboard analysis warm-up failed for tenant ${tenantId}: ${error instanceof Error ? error.message : "unknown error"}`,
+        );
+      });
+    }
+
     this.logger.log(
-      `Provisioning complete for tenant ${tenantId}. Sales: ${result.sales.status}, Hiring: ${result.hiring.status}`,
+      `Provisioning summary for tenant ${tenantId}. Sales: ${result.sales.status}, Hiring: ${result.hiring.status}`,
     );
 
     return result;

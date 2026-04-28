@@ -55,6 +55,13 @@ type HiringAnalytics = {
   byMonth: Array<{ month: string; count: number }>;
 };
 
+type AnalyticsDiagnostic = {
+  ok?: boolean;
+  partial?: boolean;
+  errorCode?: string;
+  message?: string;
+};
+
 const COLORS = ["#03624c", "#87d9c7", "#b64d1a", "#f1b876", "#2f4858", "#8a9a5b", "#e07c24", "#4a90d9"];
 
 type AnalyticsPreset = "24h" | "7d" | "3w" | "1m" | "1y" | "custom";
@@ -140,6 +147,10 @@ function buildRequestUrl(target: AnalyticsTarget, filters: AnalyticsFilters) {
   return `${API_BASE}/hiring/analytics${query ? `?${query}` : ""}`;
 }
 
+function isAnalyticsDiagnostic(value: unknown): value is AnalyticsDiagnostic {
+  return typeof value === "object" && value !== null;
+}
+
 type AdvancedAnalyticsProps = {
   mode?: "sales" | "hiring" | "both";
 };
@@ -205,7 +216,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           return;
         }
         if (!res.ok) throw new Error("Failed to load hiring analytics.");
-        setHiringData(await res.json());
+        const payload = await res.json();
+        if (isAnalyticsDiagnostic(payload) && (payload.ok === false || payload.partial === true || payload.errorCode || payload.message)) {
+          throw new Error(payload.message || payload.errorCode || "Hiring analytics are temporarily unavailable.");
+        }
+        setHiringData(payload as HiringAnalytics);
       }
 
       if (targets.includes("sales")) {

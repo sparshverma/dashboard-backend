@@ -3,10 +3,58 @@ import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
+import { PrismaService } from "./prisma/prisma.service";
+
+const REQUIRED_SCHEMA_COLUMNS: Record<string, string[]> = {
+  Applicant: ["appliedAt"],
+  SalesRecord: ["id"],
+  SalesRecordAggregate: ["id"],
+};
+
+type SchemaColumnRow = {
+  table_name: string;
+  column_name: string;
+};
+
+async function assertSchemaCompatibility(prisma: PrismaService) {
+  const rows = await prisma.$queryRaw<SchemaColumnRow[]>`
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND (
+        (table_name = 'Applicant' AND column_name IN ('appliedAt'))
+        OR (table_name = 'SalesRecord' AND column_name IN ('id'))
+        OR (table_name = 'SalesRecordAggregate' AND column_name IN ('id'))
+      )
+  `;
+
+  const available = new Set(rows.map((row) => `${row.table_name}.${row.column_name}`));
+  const missing = Object.entries(REQUIRED_SCHEMA_COLUMNS).flatMap(([tableName, columns]) =>
+    columns
+      .filter((columnName) => !available.has(`${tableName}.${columnName}`))
+      .map((columnName) => `${tableName}.${columnName}`),
+  );
+
+  if (missing.length > 0) {
+    throw new Error(`Schema compatibility check failed. Missing required columns: ${missing.join(", ")}`);
+  }
+}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   
+  const prisma = app.get(PrismaService);
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    await assertSchemaCompatibility(prisma);
+  } catch (error) {
+    console.error(
+      "CRITICAL ERROR: Failed startup schema compatibility guard. Refusing to serve traffic with a mismatched database schema.",
+      error,
+    );
+    process.exit(1);
+  }
+
   app.setGlobalPrefix("api");
 
   const defaultOrigins = [

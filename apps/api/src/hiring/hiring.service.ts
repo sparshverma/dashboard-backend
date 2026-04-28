@@ -43,7 +43,9 @@ export class HiringService {
   private async _doPullFromGoogleSheets(tenantId: string): Promise<HiringSyncResult> {
     const configuredSheet = await getConfiguredHiringGoogleSheets(this.prisma, tenantId);
     if (!configuredSheet) {
-      return { imported: 0, source: "google-sheets", message: "No tenant-specific hiring Google Sheets link is configured" };
+      const msg = "No tenant-specific hiring Google Sheets link is configured";
+      await this.ingestion.logSyncError(tenantId, "hiring", "SYNC_NO_CONFIG", msg);
+      return { imported: 0, source: "google-sheets", message: msg, errorCode: "SYNC_NO_CONFIG" };
     }
 
     try {
@@ -55,6 +57,7 @@ export class HiringService {
       return this.ingestFromGoogleSheet(tenantId, applicants);
     } catch (error) {
       if (error instanceof HiringSyncIssue) {
+        await this.ingestion.logSyncError(tenantId, "hiring", error.code, error.message);
         return {
           imported: 0,
           source: "google-sheets",
@@ -63,6 +66,7 @@ export class HiringService {
         };
       }
 
+      await this.ingestion.logSyncError(tenantId, "hiring", "SYNC_UNKNOWN_ERROR", error instanceof Error ? error.message : "Unknown error");
       throw error;
     }
   }

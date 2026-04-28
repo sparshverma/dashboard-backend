@@ -11,6 +11,8 @@ import { normalizeSalesCurrencyCode } from "./sales-currency";
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
+  private readonly activeSalesRefresh = new Map<string, Promise<any>>();
+  private readonly activeHiringRefresh = new Map<string, Promise<any>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -24,6 +26,20 @@ export class AnalyticsService {
    * Uses optimized batching for high performance during onboarding.
    */
   async refreshSalesAggregates(tenantId: string) {
+    if (this.activeSalesRefresh.has(tenantId)) {
+      this.logger.debug(`Sales refresh already in progress for tenant ${tenantId}, waiting for it to finish...`);
+      return this.activeSalesRefresh.get(tenantId)!;
+    }
+
+    const refreshPromise = this._doRefreshSalesAggregates(tenantId).finally(() => {
+      this.activeSalesRefresh.delete(tenantId);
+    });
+
+    this.activeSalesRefresh.set(tenantId, refreshPromise);
+    return refreshPromise;
+  }
+
+  private async _doRefreshSalesAggregates(tenantId: string) {
     const sync = await this.salesSync.refreshConfiguredSalesSourceWithDiagnostics(tenantId);
     const recordSync = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
 
@@ -81,6 +97,20 @@ export class AnalyticsService {
    * Refresh hiring aggregate table from raw data.
    */
   async refreshHiringAggregates(tenantId: string) {
+    if (this.activeHiringRefresh.has(tenantId)) {
+      this.logger.debug(`Hiring refresh already in progress for tenant ${tenantId}, waiting for it to finish...`);
+      return this.activeHiringRefresh.get(tenantId)!;
+    }
+
+    const refreshPromise = this._doRefreshHiringAggregates(tenantId).finally(() => {
+      this.activeHiringRefresh.delete(tenantId);
+    });
+
+    this.activeHiringRefresh.set(tenantId, refreshPromise);
+    return refreshPromise;
+  }
+
+  private async _doRefreshHiringAggregates(tenantId: string) {
     let importedFromGoogleSheets = 0;
     let importedFromCsvLink = 0;
     let sync:

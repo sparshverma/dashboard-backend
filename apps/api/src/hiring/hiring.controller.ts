@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Req, Res, UseGuards, Logger } from "@nestjs/common";
 import { IsArray, IsOptional, IsString, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import { Response } from "express";
@@ -8,6 +8,7 @@ import { IngestionService } from "../common/ingestion.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/roles.decorator";
+import { v4 as uuidv4 } from "uuid";
 
 class ApplicantDto {
   @IsString()
@@ -40,6 +41,8 @@ class IngestHiringDto {
 @Controller("hiring")
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class HiringController {
+  private readonly logger = new Logger(HiringController.name);
+
   constructor(
     private readonly hiring: HiringService,
     private readonly ingestion: IngestionService,
@@ -71,14 +74,27 @@ export class HiringController {
 
   @Get("analytics")
   @Roles("owner", "admin", "member")
-  analytics(
+  async analytics(
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
     @Query("stage") stage?: string,
     @Query("source") source?: string,
   ) {
-    return this.hiring.analytics(req.tenantId, { dateFrom, dateTo, stage, source });
+    const reqId = uuidv4();
+    try {
+      this.logger.log(`[${reqId}] GET hiring analytics for ${req.tenantId}`);
+      return await this.hiring.analytics(req.tenantId, { dateFrom, dateTo, stage, source });
+    } catch (e: any) {
+      this.logger.error(`[${reqId}] Failed Hiring Analytics | Code: ${e.code} | Msg: ${e.message}`, e.stack);
+      return { 
+        ok: false, 
+        partial: true, 
+        sourceKey: "hiring-analytics",
+        errorCode: "DATA_UNAVAILABLE",
+        message: e.message || "Failed to fetch hiring analytics" 
+      };
+    }
   }
 
   @Get("jobs")

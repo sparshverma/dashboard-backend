@@ -9,6 +9,7 @@ type Plugin = {
   status: string;
   description?: string;
   configurable?: boolean;
+  syncStatus?: PluginSyncStatus | null;
 };
 
 type IngestionStats = {
@@ -33,7 +34,23 @@ type SourceConfig = {
   salesGoogleSheetsLink: string;
   salesCurrencyCode: string;
   hiringSource: string;
+  hiringSyncMode: string;
+  hiringGoogleSheetsLink: string;
   hiringCsvLink: string;
+};
+
+type PluginSyncStatus = {
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  errorCode: string | null;
+  message: string | null;
+  importedCount: number;
+};
+
+type RefreshFeedback = {
+  plugin: string;
+  tone: "success" | "warning" | "error";
+  message: string;
 };
 
 const DEFAULT_SOURCE_CONFIG: SourceConfig = {
@@ -41,6 +58,8 @@ const DEFAULT_SOURCE_CONFIG: SourceConfig = {
   salesGoogleSheetsLink: "",
   salesCurrencyCode: "",
   hiringSource: "Not configured",
+  hiringSyncMode: "",
+  hiringGoogleSheetsLink: "",
   hiringCsvLink: "",
 };
 
@@ -61,6 +80,8 @@ function toSourceConfig(status: OnboardingStatusResponse | null): SourceConfig {
     salesGoogleSheetsLink: typeof sales.googleSheetsLink === "string" ? sales.googleSheetsLink.trim() : "",
     salesCurrencyCode: typeof sales.currency === "string" && sales.currency.trim() ? sales.currency.trim().toUpperCase() : DEFAULT_SOURCE_CONFIG.salesCurrencyCode,
     hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_CONFIG.hiringSource,
+    hiringSyncMode: typeof hiring.syncMode === "string" ? hiring.syncMode.trim() : "",
+    hiringGoogleSheetsLink: typeof hiring.googleSheetsLink === "string" ? hiring.googleSheetsLink.trim() : "",
     hiringCsvLink: typeof hiring.csvLink === "string" ? hiring.csvLink.trim() : "",
   };
 }
@@ -68,6 +89,24 @@ function toSourceConfig(status: OnboardingStatusResponse | null): SourceConfig {
 function truncateLink(value: string, max = 48) {
   if (value.length <= max) return value;
   return `${value.slice(0, max - 1)}...`;
+}
+
+function formatTimestamp(value: string | null | undefined) {
+  if (!value) return "Never";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function isStructuredSyncFailure(payload: unknown): payload is {
+  ok?: boolean;
+  message?: string;
+  errorCode?: string;
+  sync?: { ok?: boolean; message?: string; errorCode?: string };
+  recordSync?: { ok?: boolean; message?: string; errorCode?: string };
+} {
+  return typeof payload === "object" && payload !== null;
 }
 
 export function PluginSetup() {
@@ -79,6 +118,7 @@ export function PluginSetup() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [refreshFeedback, setRefreshFeedback] = useState<RefreshFeedback | null>(null);
 
   async function load() {
     setLoading(true);
@@ -128,8 +168,42 @@ export function PluginSetup() {
 
   async function refreshAggregates(plugin: string) {
     setRefreshing(true);
+    setRefreshFeedback(null);
     try {
-      await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/${plugin}`, { method: "POST" });
+      const response = await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/${plugin}`, { method: "POST" });
+      const payload = response.ok ? await response.json().catch(() => null) : null;
+
+      if (response.ok && isStructuredSyncFailure(payload)) {
+        const syncFailure =
+          payload.ok === false
+            ? payload
+            : payload.sync?.ok === false
+              ? payload.sync
+              : payload.recordSync?.ok === false
+                ? payload.recordSync
+                : null;
+
+        if (syncFailure) {
+          setRefreshFeedback({
+            plugin,
+            tone: "warning",
+            message: syncFailure.message || syncFailure.errorCode || "Refresh completed with diagnostics.",
+          });
+        } else {
+          setRefreshFeedback({
+            plugin,
+            tone: "success",
+            message: "Refresh completed successfully.",
+          });
+        }
+      } else if (!response.ok) {
+        setRefreshFeedback({
+          plugin,
+          tone: "error",
+          message: "Refresh request failed before a sync result could be returned.",
+        });
+      }
+
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -174,6 +248,26 @@ export function PluginSetup() {
     );
   }
 
+  function renderSyncStatus(plugin: Plugin) {
+    if (!plugin.syncStatus) {
+      return <p className="empty-state">No connector status has been recorded yet.</p>;
+    }
+
+    const { syncStatus } = plugin;
+    const tone = syncStatus.errorCode ? "error" : "success";
+
+    return (
+      <div className={`card ${tone === "error" ? "error-card" : ""}`}>
+        <h4>Latest Connector Status</h4>
+        <p><strong>Last attempt:</strong> {formatTimestamp(syncStatus.lastAttemptAt)}</p>
+        <p><strong>Last success:</strong> {formatTimestamp(syncStatus.lastSuccessAt)}</p>
+        <p><strong>Imported rows:</strong> {syncStatus.importedCount}</p>
+        {syncStatus.errorCode ? <p><strong>Error code:</strong> {syncStatus.errorCode}</p> : null}
+        {syncStatus.message ? <p>{syncStatus.message}</p> : <p className="empty-state">No connector errors recorded.</p>}
+      </div>
+    );
+  }
+
   return (
     <section aria-label="Plugin configuration">
       <h2>Plugin Configuration</h2>
@@ -186,6 +280,14 @@ export function PluginSetup() {
             </h3>
             <p>{plugin.description || "No description"}</p>
             <p><strong>Status:</strong> {plugin.status}</p>
+            {refreshFeedback?.plugin === plugin.key ? (
+              <p
+                role="status"
+                className={refreshFeedback.tone === "error" ? "error-text" : refreshFeedback.tone === "warning" ? "warning-text" : "success-text"}
+              >
+                {refreshFeedback.message}
+              </p>
+            ) : null}
 
             {plugin.key === "sales" && (
               <>
@@ -199,6 +301,7 @@ export function PluginSetup() {
                     </a>
                   </p>
                 )}
+                {renderSyncStatus(plugin)}
                 <h4>Ingestion Stats</h4>
                 {renderStats("Sales", salesStats)}
                 <div className="plugin-actions-row">
@@ -215,7 +318,16 @@ export function PluginSetup() {
             {plugin.key === "hiring" && (
               <>
                 <p><strong>Configured source:</strong> {sourceConfig.hiringSource}</p>
-                {sourceConfig.hiringSource === "csv-excel" && sourceConfig.hiringCsvLink && (
+                {sourceConfig.hiringSyncMode ? <p><strong>Sync mode:</strong> {sourceConfig.hiringSyncMode}</p> : null}
+                {sourceConfig.hiringSyncMode === "google-sheets" && sourceConfig.hiringGoogleSheetsLink && (
+                  <p>
+                    <strong>Sheet:</strong>{" "}
+                    <a href={sourceConfig.hiringGoogleSheetsLink} target="_blank" rel="noopener noreferrer">
+                      {truncateLink(sourceConfig.hiringGoogleSheetsLink)}
+                    </a>
+                  </p>
+                )}
+                {sourceConfig.hiringSyncMode === "csv-link" && sourceConfig.hiringCsvLink && (
                   <p>
                     <strong>CSV:</strong>{" "}
                     <a href={sourceConfig.hiringCsvLink} target="_blank" rel="noopener noreferrer">
@@ -223,6 +335,7 @@ export function PluginSetup() {
                     </a>
                   </p>
                 )}
+                {renderSyncStatus(plugin)}
                 <h4>Ingestion Stats</h4>
                 {renderStats("Hiring", hiringStats)}
                 <div className="plugin-actions-row">

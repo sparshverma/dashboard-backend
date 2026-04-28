@@ -118,6 +118,63 @@ export class IngestionService {
     return { jobId: job.id, status: finalStatus, totalItems: items.length, processed, failed, duplicates };
   }
 
+  /**
+   * Log an isolated sync error (e.g. config issue, auth error) when no items are processed.
+   * This ensures we have a footprint of the failure per plugin.
+   */
+  async logSyncError(tenantId: string, plugin: string, errorCode: string, message: string): Promise<void> {
+    await this.prisma.ingestionJob.create({
+      data: {
+        tenantId,
+        plugin,
+        status: "failed",
+        totalItems: 0,
+        processed: 0,
+        failed: 0,
+        startedAt: new Date(),
+        completedAt: new Date(), // It essentially aborted immediately
+        maxAttempts: 1,
+        errorMessage: `${errorCode}|${message}`,
+      },
+    });
+
+    await this.audit.log({
+      tenantId,
+      action: `ingestion.${plugin}.failed`,
+      resource: "ingestion",
+      outcome: "failure",
+      details: `${errorCode} - ${message}`,
+    });
+  }
+
+  /**
+   * Log an isolated sync success when items were processed completely outside the queue (e.g. native prisma inserts point to point).
+   * This ensures we have a footprint of the success per plugin.
+   */
+  async logSyncSuccess(tenantId: string, plugin: string, importedCount: number): Promise<void> {
+    await this.prisma.ingestionJob.create({
+      data: {
+        tenantId,
+        plugin,
+        status: "completed",
+        totalItems: importedCount,
+        processed: importedCount,
+        failed: 0,
+        startedAt: new Date(),
+        completedAt: new Date(), 
+        maxAttempts: 1,
+      },
+    });
+
+    await this.audit.log({
+      tenantId,
+      action: `ingestion.${plugin}.success`,
+      resource: "ingestion",
+      outcome: "success",
+      details: `processed=${importedCount}`,
+    });
+  }
+
   async getJobs(tenantId: string, plugin?: string) {
     return this.prisma.ingestionJob.findMany({
       where: { tenantId, ...(plugin ? { plugin } : {}) },

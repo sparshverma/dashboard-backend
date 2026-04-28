@@ -8,10 +8,12 @@ import { SalesMetricsService } from "../common/sales-metrics.service";
 import { SalesForecastService } from "../common/sales-forecast.service";
 import { AnalyticsService as SharedAnalyticsService } from "../common/analytics.service";
 import { AiModule } from "../ai/ai.module";
+import { AuditModule } from "../audit/audit.module";
+import { IngestionService } from "../common/ingestion.service";
 
 @Module({
-  imports: [PrismaModule, AiModule],
-  providers: [AnalyticsService, SharedAnalyticsService, SalesSyncService, GoogleSheetsSalesConnector, SalesMetricsService, SalesForecastService],
+  imports: [PrismaModule, AiModule, AuditModule],
+  providers: [AnalyticsService, SharedAnalyticsService, SalesSyncService, GoogleSheetsSalesConnector, SalesMetricsService, SalesForecastService, IngestionService],
   controllers: [AnalyticsController],
   exports: [AnalyticsService, SharedAnalyticsService],
 })

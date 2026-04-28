@@ -1,0 +1,6 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "dashboard", schema "public" at "localhost:5432"
+
+Migration 20260319164225_init_crm_models marked as applied.
+

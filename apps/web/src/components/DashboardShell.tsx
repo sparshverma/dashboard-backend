@@ -47,6 +47,20 @@ type OnboardingStatusResponse = {
   steps?: Array<{ stepKey: string; payload: Record<string, unknown> }>;
 };
 
+type AnalyticsDiagnostic = {
+  ok?: boolean;
+  partial?: boolean;
+  errorCode?: string;
+  message?: string;
+  sourceKey?: string;
+};
+
+type DashboardWarning = {
+  label: string;
+  errorCode?: string;
+  message?: string;
+};
+
 type SourceSummary = {
   salesSource: string;
   hiringSource: string;
@@ -76,6 +90,24 @@ function toSourceSummary(status: OnboardingStatusResponse | null): SourceSummary
     hiringSource: typeof hiring.source === "string" && hiring.source.trim() ? hiring.source.trim() : DEFAULT_SOURCE_SUMMARY.hiringSource,
     salesCurrencyCode: typeof sales.currency === "string" && sales.currency.trim() ? sales.currency.trim().toUpperCase() : DEFAULT_SOURCE_SUMMARY.salesCurrencyCode,
   };
+}
+
+function isAnalyticsDiagnostic(value: unknown): value is AnalyticsDiagnostic {
+  return typeof value === "object" && value !== null;
+}
+
+function toDashboardWarning(label: string, value: unknown): DashboardWarning | null {
+  if (!isAnalyticsDiagnostic(value)) return null;
+
+  if (value.ok === false || value.partial === true || value.errorCode || value.message) {
+    return {
+      label,
+      errorCode: value.errorCode,
+      message: value.message,
+    };
+  }
+
+  return null;
 }
 
 export function DashboardShell() {
@@ -112,6 +144,7 @@ export function DashboardShell() {
   const [sourceSummary, setSourceSummary] = useState<SourceSummary>(DEFAULT_SOURCE_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<DashboardWarning[]>([]);
   const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "plugins" | "organization">("home");
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
@@ -184,6 +217,14 @@ export function DashboardShell() {
 
         setError(null);
 
+        const nextWarnings = [
+          toDashboardWarning("Sales trend", salesData),
+          toDashboardWarning("Sales forecast", forecastData),
+          toDashboardWarning("Hiring funnel", hiringData),
+          toDashboardWarning("Recommendations", recsData),
+        ].filter((warning): warning is DashboardWarning => Boolean(warning));
+        setWarnings(nextWarnings);
+
         if (onboardingStatus) {
           const onboardingSummary = toSourceSummary(onboardingStatus);
           setSourceSummary({
@@ -204,10 +245,10 @@ export function DashboardShell() {
           }));
         }
 
-        setSalesTrend(salesData);
-        setSalesForecast(forecastData);
-        setHiringFunnel(hiringData);
-        setRecommendations(recsData);
+        setSalesTrend(toDashboardWarning("Sales trend", salesData) ? null : salesData);
+        setSalesForecast(toDashboardWarning("Sales forecast", forecastData) ? null : forecastData);
+        setHiringFunnel(toDashboardWarning("Hiring funnel", hiringData) ? null : hiringData);
+        setRecommendations(toDashboardWarning("Recommendations", recsData) ? null : recsData);
       } catch (err) {
         setError("Failed to load dashboard data. Is the API running?");
       } finally {
@@ -340,6 +381,19 @@ export function DashboardShell() {
                 </section>
               ) : (
                 <>
+                  {warnings.length > 0 && (
+                    <section className="card error-card" role="status" aria-live="polite">
+                      <h2>Partial Dashboard Availability</h2>
+                      <p>Some dashboard widgets are temporarily degraded, but the rest of the workspace is still usable.</p>
+                      <ul className="dashboard-insight-list dashboard-insight-list--compact">
+                        {warnings.map((warning) => (
+                          <li key={`${warning.label}:${warning.errorCode || warning.message || "warning"}`}>
+                            <strong>{warning.label}:</strong> {warning.message || warning.errorCode || "Temporarily unavailable"}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                   <div className="dashboard-source-summary" aria-label="Configured integration sources">
                     <span className="dashboard-source-pill">Sales source: {sourceSummary.salesSource}</span>
                     <span className="dashboard-source-pill">
