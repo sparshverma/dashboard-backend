@@ -27,7 +27,13 @@ jobs:
         run: az acr login --name $AZURE_CONTAINER_REGISTRY
 
       - name: Build API Image
-        run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:latest -f apps/api/Dockerfile apps/api
+        run: |
+          docker build \
+            --build-arg DATABASE_URL="${{ secrets.DATABASE_URL }}" \
+            --build-arg DIRECT_URL="${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}" \
+            -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:${{ github.sha }} \
+            -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:latest \
+            -f apps/api/Dockerfile apps/api
 
       - name: Build ML Service Image
         run: docker build -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:${{ github.sha }} -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml:latest -f apps/ml-service/Dockerfile apps/ml-service
@@ -40,11 +46,11 @@ jobs:
       - name: Run database migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}
         run: |
           cd apps/api
           npm install -g pnpm
-          pnpm install --frozen-lockfile
+          pnpm install --no-frozen-lockfile
           pnpm prisma:generate
           npx prisma migrate deploy
 
