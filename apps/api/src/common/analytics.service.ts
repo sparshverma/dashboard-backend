@@ -202,7 +202,7 @@ export class AnalyticsService {
   }
 
   async getSalesTrend(tenantId: string) {
-    await this.salesSync.refreshConfiguredSalesSource(tenantId);
+    try { await this.salesSync.refreshConfiguredSalesSource(tenantId); } catch { /* sync errors are non-fatal for reads */ }
 
     const leads = await this.prisma.salesLead.findMany({
       where: { tenantId },
@@ -239,7 +239,11 @@ export class AnalyticsService {
   }
 
   async getSalesForecast(tenantId: string) {
-    return this.salesForecast.buildForecast(tenantId);
+    try {
+      return await this.salesForecast.buildForecast(tenantId);
+    } catch {
+      return { forecastRevenue: 0, weightedPipelineValue: 0, confidenceScore: 0, trendPercentage: 0, trendDirection: "flat" as const, winningSignals: [] };
+    }
   }
 
   async getSalesCurrency(tenantId: string): Promise<string | null> {

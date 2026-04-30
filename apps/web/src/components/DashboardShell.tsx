@@ -189,31 +189,43 @@ export function DashboardShell() {
           return;
         }
 
-        if (!salesRes.ok && !forecastRes.ok && !hiringRes.ok && !recsRes.ok) {
+        // Treat every non-200 analytics response as a degraded envelope so the
+        // dashboard renders with per-widget warnings instead of a fatal error card.
+        // Only surface a fatal error if the onboarding endpoint is also down.
+        const safeAnalyticsJson = async (response: Response): Promise<unknown> => {
+          try {
+            const data: unknown = await response.json();
+            if (!response.ok) {
+              const msg = isAnalyticsDiagnostic(data) ? (data.message ?? `HTTP ${response.status}`) : `HTTP ${response.status}`;
+              return { ok: false, partial: true, errorCode: "DATA_UNAVAILABLE", message: msg } satisfies AnalyticsDiagnostic;
+            }
+            return data;
+          } catch {
+            return { ok: false, partial: true, errorCode: "DATA_UNAVAILABLE", message: `HTTP ${response.status}` } satisfies AnalyticsDiagnostic;
+          }
+        };
+
+        const safeOnboardingJson = async (response: Response): Promise<OnboardingStatusResponse | null> => {
+          if (!response.ok) return null;
+          try { return await response.json() as OnboardingStatusResponse; } catch { return null; }
+        };
+
+        const [salesData, forecastData, hiringData, recsData, onboardingStatus] = await Promise.all([
+          safeAnalyticsJson(salesRes),
+          safeAnalyticsJson(forecastRes),
+          safeAnalyticsJson(hiringRes),
+          safeAnalyticsJson(recsRes),
+          safeOnboardingJson(onboardingRes),
+        ]);
+
+        const allAnalyticsFailed = [salesData, forecastData, hiringData, recsData].every(
+          (d) => isAnalyticsDiagnostic(d) && d.ok === false,
+        );
+        if (allAnalyticsFailed && !onboardingStatus) {
           setError("Dashboard data could not be loaded. Please check connectivity.");
           setLoading(false);
           return;
         }
-
-        const safeJson = async <T,>(response: { ok?: boolean; json?: () => Promise<T> } | null | undefined) => {
-          if (!response?.ok || typeof response.json !== "function") {
-            return null;
-          }
-
-          try {
-            return await response.json();
-          } catch {
-            return null;
-          }
-        };
-
-        const [salesData, forecastData, hiringData, recsData, onboardingStatus] = await Promise.all([
-          safeJson(salesRes),
-          safeJson(forecastRes),
-          safeJson(hiringRes),
-          safeJson(recsRes),
-          safeJson<OnboardingStatusResponse>(onboardingRes),
-        ]);
 
         setError(null);
 
@@ -225,23 +237,26 @@ export function DashboardShell() {
         ].filter((warning): warning is DashboardWarning => Boolean(warning));
         setWarnings(nextWarnings);
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const anyField = (data: unknown, ...fields: string[]): string => {
+          if (!data || typeof data !== "object") return "";
+          for (const f of fields) { const v = (data as Record<string, unknown>)[f]; if (typeof v === "string" && v) return v; }
+          return "";
+        };
+
         if (onboardingStatus) {
           const onboardingSummary = toSourceSummary(onboardingStatus);
           setSourceSummary({
             ...onboardingSummary,
             salesCurrencyCode:
               onboardingSummary.salesCurrencyCode ||
-              String(salesData?.currencyCode || forecastData?.currencyCode || recsData?.salesCurrencyCode || "USD")
-                .trim()
-                .toUpperCase(),
+              (anyField(salesData, "currencyCode") || anyField(forecastData, "currencyCode") || anyField(recsData, "salesCurrencyCode") || "USD").toUpperCase(),
           });
         } else {
           setSourceSummary((current) => ({
             ...current,
             salesCurrencyCode:
-              String(salesData?.currencyCode || forecastData?.currencyCode || recsData?.salesCurrencyCode || current.salesCurrencyCode || "USD")
-                .trim()
-                .toUpperCase(),
+              (anyField(salesData, "currencyCode") || anyField(forecastData, "currencyCode") || anyField(recsData, "salesCurrencyCode") || current.salesCurrencyCode || "USD").toUpperCase(),
           }));
         }
 

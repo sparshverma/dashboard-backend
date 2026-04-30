@@ -232,8 +232,9 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           window.location.replace("/");
           return;
         }
-        if (!res.ok) throw new Error("Failed to load hiring analytics.");
-        const payload = await res.json();
+        const payload: unknown = res.ok
+          ? await res.json().catch(() => null)
+          : { ok: false, partial: true, errorCode: "DATA_UNAVAILABLE", message: `Hiring analytics unavailable (HTTP ${res.status})` } satisfies AnalyticsDiagnostic;
         if (isAnalyticsDiagnostic(payload) && isFatalDiagnostic(payload)) {
           // Backend reported an explicit failure (ok: false or errorCode). Render an
           // empty hiring view with a warning banner instead of blocking the whole page.
@@ -275,7 +276,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const schema = schemaRes.ok ? await schemaRes.json().catch(() => ({ currencyCode: "USD" })) : { currencyCode: "USD" };
 
         if (!mRes.ok && !cRes.ok && !tRes.ok) {
-          throw new Error("Failed to load sales analytics. Please try again.");
+          warnings.push(`Sales analytics unavailable (HTTP ${mRes.status}). Displaying cached data if available.`);
         }
 
         const isSalesDiagnostic = (v: unknown) => isAnalyticsDiagnostic(v) && (v.ok === false || v.partial === true);
