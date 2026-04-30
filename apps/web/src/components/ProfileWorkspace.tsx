@@ -84,8 +84,10 @@ type RefreshSyncPayload = {
 };
 
 type RefreshEndpointResponse = {
+  ok?: boolean;
   refreshed?: number;
   sync?: RefreshSyncPayload;
+  errorCode?: string;
   message?: string | string[];
 };
 
@@ -685,6 +687,16 @@ export function ProfileWorkspace() {
 
     try {
       const body = (await response.json()) as RefreshEndpointResponse;
+      // Top-level envelope: { ok: false, message } — returned by plugins controller on sync failure.
+      if (body.ok === false) {
+        const detail = typeof body.message === "string" && body.message.trim().length > 0
+          ? body.message.trim()
+          : typeof body.errorCode === "string" && body.errorCode.trim().length > 0
+            ? body.errorCode
+            : "configuration requires attention.";
+        return `${label} needs attention: ${detail}`;
+      }
+      // Nested envelope: { sync: { ok: false, message } } — returned by refreshSalesAggregates.
       if (body.sync?.ok === false) {
         const detail = typeof body.sync.message === "string" && body.sync.message.trim().length > 0
           ? body.sync.message.trim()

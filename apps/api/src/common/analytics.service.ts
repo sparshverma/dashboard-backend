@@ -148,17 +148,16 @@ export class AnalyticsService {
         };
       }
     } catch (error) {
-      if (error instanceof HiringSyncIssue) {
-        sync = {
-          ok: false,
-          sourceKey: "google-sheets",
-          imported: 0,
-          errorCode: error.code,
-          message: error.message,
-        };
-      } else {
-        throw error;
-      }
+      const errorCode = error instanceof HiringSyncIssue ? error.code : "HIRING_SYNC_UNKNOWN";
+      const message = error instanceof Error ? error.message : "Hiring data sync failed due to an unexpected error.";
+      this.logger.warn(`Hiring sync error for tenant ${tenantId} [${errorCode}]: ${message}`);
+      sync = {
+        ok: false,
+        sourceKey: "google-sheets",
+        imported: 0,
+        errorCode,
+        message,
+      };
     }
 
     const applicants = await this.prisma.applicant.findMany({
