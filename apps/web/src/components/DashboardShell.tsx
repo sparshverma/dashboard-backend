@@ -237,7 +237,6 @@ export function DashboardShell() {
         ].filter((warning): warning is DashboardWarning => Boolean(warning));
         setWarnings(nextWarnings);
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const anyField = (data: unknown, ...fields: string[]): string => {
           if (!data || typeof data !== "object") return "";
           for (const f of fields) { const v = (data as Record<string, unknown>)[f]; if (typeof v === "string" && v) return v; }
