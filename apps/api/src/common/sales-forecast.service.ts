@@ -84,10 +84,15 @@ export class SalesForecastService {
       // Continue with whatever transaction data is already stored locally.
     }
 
-    const records = await this.prisma.salesRecord.findMany({
-      where: { tenantId },
-      select: { recordDate: true, totalValue: true },
-    }) as SalesForecastRecord[];
+    let records: SalesForecastRecord[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: { tenantId },
+        select: { recordDate: true, totalValue: true },
+      }) as SalesForecastRecord[];
+    } catch {
+      // SalesRecord table not yet migrated — return empty forecast
+    }
 
     return this.buildRecordForecast(records);
   }

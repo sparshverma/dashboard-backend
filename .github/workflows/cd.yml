@@ -38,22 +38,15 @@ jobs:
           docker push -a $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml
 
       - name: Run database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: |
-          REPLICA=$(az containerapp replica list \
-            --name "${{ env.API_CONTAINER_APP_NAME }}" \
-            --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
-            --query "[0].name" -o tsv 2>/dev/null || echo "")
-          if [ -n "$REPLICA" ]; then
-            echo "Running prisma migrate deploy on replica: $REPLICA"
-            az containerapp exec \
-              --name "${{ env.API_CONTAINER_APP_NAME }}" \
-              --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
-              --replica "$REPLICA" \
-              --command "npx prisma migrate deploy" \
-              2>&1 || echo "Migration exec returned non-zero (may already be applied or exec unavailable — continuing)"
-          else
-            echo "No running replica found — migrations will run via Dockerfile CMD on first start"
-          fi
+          cd apps/api
+          npm install -g pnpm
+          pnpm install --frozen-lockfile
+          pnpm prisma:generate
+          npx prisma migrate deploy
 
       - name: Deploy API to Azure Container Apps
         uses: azure/container-apps-deploy-action@v2

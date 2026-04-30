@@ -11,8 +11,8 @@ import { normalizeSalesCurrencyCode } from "./sales-currency";
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
-  private readonly activeSalesRefresh = new Map<string, Promise<any>>();
-  private readonly activeHiringRefresh = new Map<string, Promise<any>>();
+  private readonly activeSalesRefresh = new Map<string, Promise<unknown>>();
+  private readonly activeHiringRefresh = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -54,7 +54,7 @@ export class AnalyticsService {
 
     await this.prisma.salesAggregate.deleteMany({ where: { tenantId } });
     if (buckets.length > 0) {
-      await (this.prisma.salesAggregate as any).createMany({
+      await this.prisma.salesAggregate.createMany({
         data: buckets.map((b) => ({
           tenantId,
           period: b.period,
@@ -69,15 +69,24 @@ export class AnalyticsService {
     }
 
     // 2. Transactional Records Aggregates
-    const records = await this.prisma.salesRecord.findMany({
-      where: { tenantId },
-      include: { categories: true },
-    });
+    let records: Array<{ recordDate: Date; totalValue: number; categories: Array<{ categoryName: string; value: number }> }> = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: { tenantId },
+        include: { categories: true },
+      });
+    } catch {
+      this.logger.warn(`SalesRecord table not yet available for tenant ${tenantId} — skipping record aggregate refresh`);
+    }
 
     const recordBuckets = this.salesMetrics.buildRecordAggregateBuckets(records);
-    await this.prisma.salesRecordAggregate.deleteMany({ where: { tenantId } });
+    try {
+      await this.prisma.salesRecordAggregate.deleteMany({ where: { tenantId } });
+    } catch {
+      this.logger.warn(`SalesRecordAggregate table not yet available for tenant ${tenantId} — skipping aggregate cleanup`);
+    }
     if (recordBuckets.length > 0) {
-      await (this.prisma.salesRecordAggregate as any).createMany({
+      await this.prisma.salesRecordAggregate.createMany({
         data: recordBuckets.map((rb) => ({
           tenantId,
           period: rb.period,
@@ -160,10 +169,24 @@ export class AnalyticsService {
       };
     }
 
-    const applicants = await this.prisma.applicant.findMany({
-      where: { tenantId },
-      select: { stage: true, source: true, appliedAt: true, createdAt: true },
-    });
+    let applicants: Array<{ stage: string; source: string; appliedAt: Date | null; createdAt: Date }> = [];
+    try {
+      applicants = await this.prisma.applicant.findMany({
+        where: { tenantId },
+        select: { stage: true, source: true, appliedAt: true, createdAt: true },
+      });
+    } catch {
+      // appliedAt column may not exist yet — fall back without it
+      try {
+        const rows = await this.prisma.applicant.findMany({
+          where: { tenantId },
+          select: { stage: true, source: true, createdAt: true },
+        });
+        applicants = rows.map((r) => ({ ...r, appliedAt: null }));
+      } catch (fallbackErr) {
+        this.logger.warn(`Applicant table unavailable for tenant ${tenantId}: ${fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)}`);
+      }
+    }
 
     const buckets = new Map<string, number>();
 
@@ -189,7 +212,7 @@ export class AnalyticsService {
           refreshedAt,
         };
       });
-      await (this.prisma.hiringAggregate as any).createMany({ data });
+      await this.prisma.hiringAggregate.createMany({ data });
     }
 
     this.logger.log(`Refreshed ${buckets.size} hiring aggregate buckets for tenant ${tenantId}`);
@@ -219,13 +242,18 @@ export class AnalyticsService {
       // Continue with whatever transaction data is already stored locally.
     }
 
-    const records = await this.prisma.salesRecord.findMany({
-      where: { tenantId },
-      include: { categories: true },
-    });
+    let txRecords: Array<{ recordDate: Date; totalValue: number; categories: Array<{ categoryName: string; value: number }> }> = [];
+    try {
+      txRecords = await this.prisma.salesRecord.findMany({
+        where: { tenantId },
+        include: { categories: true },
+      });
+    } catch {
+      // SalesRecord table not yet migrated — return empty trend
+    }
 
-    if (records.length > 0) {
-      return this.salesMetrics.buildRecordTrend(records);
+    if (txRecords.length > 0) {
+      return this.salesMetrics.buildRecordTrend(txRecords);
     }
 
     return {
@@ -265,18 +293,22 @@ export class AnalyticsService {
     const onboardingCurrency = normalizeSalesCurrencyCode(salesStep?.currency);
     if (onboardingCurrency) return onboardingCurrency;
 
-    const latestRecord = await this.prisma.salesRecord.findFirst({
-      where: { tenantId },
-      orderBy: { updatedAt: "desc" },
-      select: { metadata: true },
-    });
+    try {
+      const latestRecord = await this.prisma.salesRecord.findFirst({
+        where: { tenantId },
+        orderBy: { updatedAt: "desc" },
+        select: { metadata: true },
+      });
 
-    if (
-      latestRecord?.metadata &&
-      typeof latestRecord.metadata === "object" &&
-      !Array.isArray(latestRecord.metadata)
-    ) {
-      return normalizeSalesCurrencyCode((latestRecord.metadata as Record<string, unknown>).currencyCode);
+      if (
+        latestRecord?.metadata &&
+        typeof latestRecord.metadata === "object" &&
+        !Array.isArray(latestRecord.metadata)
+      ) {
+        return normalizeSalesCurrencyCode((latestRecord.metadata as Record<string, unknown>).currencyCode);
+      }
+    } catch {
+      // SalesRecord table not yet migrated — currency falls back to null
     }
 
     return null;

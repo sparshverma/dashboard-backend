@@ -97,12 +97,21 @@ export class HiringService {
     return { totalApplicants: applicants.length, stageCounts };
   }
 
-  topApplicants(tenantId: string) {
-    return this.prisma.applicant.findMany({
-      where: { tenantId },
-      orderBy: [{ score: "desc" }, { appliedAt: "desc" }, { createdAt: "desc" }],
-      take: 5,
-    });
+  async topApplicants(tenantId: string) {
+    try {
+      return await this.prisma.applicant.findMany({
+        where: { tenantId },
+        orderBy: [{ score: "desc" }, { appliedAt: "desc" }, { createdAt: "desc" }],
+        take: 5,
+      });
+    } catch {
+      // appliedAt column may not exist yet — fall back to ordering without it
+      return this.prisma.applicant.findMany({
+        where: { tenantId },
+        orderBy: [{ score: "desc" }, { createdAt: "desc" }],
+        take: 5,
+      });
+    }
   }
 
   async analytics(tenantId: string, filters: { dateFrom?: string; dateTo?: string; stage?: string; source?: string }) {
