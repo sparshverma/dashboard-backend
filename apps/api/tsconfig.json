@@ -20,5 +20,6 @@
     "paths": {
       "@dashboard/shared": ["../../packages/shared/src"]
     }
-  }
+  },
+  "exclude": ["src/test-monthly-service.ts", "node_modules", "dist"]
 }

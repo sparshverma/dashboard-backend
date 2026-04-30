@@ -129,7 +129,16 @@ export class AnalyticsService {
         { forceRefresh: false },
       );
     } catch {
-      analysis = { narrative: "AI analysis temporarily unavailable.", model: "fallback", cached: false } as DashboardAnalysis;
+      analysis = {
+        model: "fallback",
+        summary: "AI analysis temporarily unavailable.",
+        highlights: [],
+        actions: [],
+        riskLevel: "medium" as const,
+        source: "heuristic" as const,
+        generatedAt: new Date().toISOString(),
+        salesCurrencyCode: currencyCode ?? "USD",
+      } as DashboardAnalysis;
     }
 
     return {
