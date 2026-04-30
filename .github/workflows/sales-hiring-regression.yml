@@ -59,7 +59,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Skip if secrets are absent
+        id: secrets-check
+        run: |
+          if [ -z "$AUTH_SMOKE_ACCESS_TOKEN" ] || [ -z "$AUTH_SMOKE_TENANT_ID" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "::warning::AUTH_SMOKE_ACCESS_TOKEN or AUTH_SMOKE_TENANT_ID secret not configured — skipping live smoke."
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+        env:
+          AUTH_SMOKE_ACCESS_TOKEN: ${{ secrets.AUTH_SMOKE_ACCESS_TOKEN }}
+          AUTH_SMOKE_TENANT_ID: ${{ secrets.AUTH_SMOKE_TENANT_ID }}
       - name: Sales + Hiring regression smoke
+        if: steps.secrets-check.outputs.skip == 'false'
         env:
           AUTH_SMOKE_API_BASE: ${{ secrets.AUTH_SMOKE_API_BASE }}
           AUTH_SMOKE_ACCESS_TOKEN: ${{ secrets.AUTH_SMOKE_ACCESS_TOKEN }}
@@ -76,11 +89,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install Playwright
+      - name: Skip if secrets are absent
+        id: secrets-check
         run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
+          if [ -z "$AUTH_SMOKE_ACCESS_TOKEN" ] || [ -z "$AUTH_SMOKE_TENANT_ID" ] || [ -z "$E2E_BASE_URL" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "::warning::E2E secrets not configured — skipping Playwright suite."
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+        env:
+          AUTH_SMOKE_ACCESS_TOKEN: ${{ secrets.AUTH_SMOKE_ACCESS_TOKEN }}
+          AUTH_SMOKE_TENANT_ID: ${{ secrets.AUTH_SMOKE_TENANT_ID }}
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+      - name: Install Playwright deps
+        if: steps.secrets-check.outputs.skip == 'false'
+        run: |
+          npm install --no-save @playwright/test@1.44.1
+          npx playwright install chromium
       - name: Run Playwright regression suite
+        if: steps.secrets-check.outputs.skip == 'false'
         env:
           E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
           E2E_API_BASE: ${{ secrets.E2E_API_BASE }}
@@ -89,7 +117,7 @@ jobs:
           E2E_ROLE: ${{ secrets.AUTH_SMOKE_ROLE }}
         run: npx playwright test --config tests/e2e/playwright.config.ts
       - name: Upload Playwright report
-        if: always()
+        if: steps.secrets-check.outputs.skip == 'false' && always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
