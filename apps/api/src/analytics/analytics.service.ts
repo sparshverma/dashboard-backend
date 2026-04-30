@@ -51,15 +51,20 @@ export class AnalyticsService {
   }
 
   async getHiringFunnel(tenantId: string) {
-    const applicants = await this.prisma.applicant.findMany({
-      where: { tenantId },
-      select: {
-        stage: true,
-        source: true,
-        appliedAt: true,
-        createdAt: true,
-      },
-    });
+    let applicants: Array<{ stage: string; source: string; appliedAt: Date | null; createdAt: Date }>;
+    try {
+      applicants = await this.prisma.applicant.findMany({
+        where: { tenantId },
+        select: { stage: true, source: true, appliedAt: true, createdAt: true },
+      });
+    } catch {
+      // appliedAt column may not exist yet if the migration is pending — fall back without it
+      const rows = await this.prisma.applicant.findMany({
+        where: { tenantId },
+        select: { stage: true, source: true, createdAt: true },
+      });
+      applicants = rows.map((r) => ({ ...r, appliedAt: null }));
+    }
 
     const byStage: Record<string, number> = {};
     const bySource: Record<string, number> = {};

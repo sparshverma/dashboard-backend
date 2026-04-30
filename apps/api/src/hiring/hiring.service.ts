@@ -120,9 +120,27 @@ export class HiringService {
     if (filters.stage) where.stage = filters.stage;
     if (filters.source) where.source = filters.source;
 
-    const applicants = await this.prisma.applicant.findMany({ where }) as Array<{
-      stage: string; source: string; appliedAt: Date | null; createdAt: Date;
-    }>;
+    let applicants: Array<{ stage: string; source: string; appliedAt: Date | null; createdAt: Date }>;
+    try {
+      applicants = await this.prisma.applicant.findMany({ where }) as Array<{
+        stage: string; source: string; appliedAt: Date | null; createdAt: Date;
+      }>;
+    } catch {
+      // appliedAt column may not exist yet — retry without date filter referencing that column
+      const safeWhere: Prisma.ApplicantWhereInput = { tenantId };
+      if (filters.stage) safeWhere.stage = filters.stage;
+      if (filters.source) safeWhere.source = filters.source;
+      if (filters.dateFrom || filters.dateTo) {
+        const createdFilter: Prisma.DateTimeFilter = {};
+        if (filters.dateFrom) createdFilter.gte = new Date(filters.dateFrom);
+        if (filters.dateTo) createdFilter.lte = new Date(filters.dateTo);
+        safeWhere.createdAt = createdFilter;
+      }
+      const rows = await this.prisma.applicant.findMany({ where: safeWhere }) as Array<{
+        stage: string; source: string; createdAt: Date;
+      }>;
+      applicants = rows.map((r) => ({ ...r, appliedAt: null }));
+    }
 
     const total = applicants.length;
 
