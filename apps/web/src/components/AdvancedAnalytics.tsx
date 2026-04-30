@@ -269,14 +269,24 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           return;
         }
 
-        const monthly = mRes.ok ? await mRes.json().catch(() => []) : [];
-        const categories = cRes.ok ? await cRes.json().catch(() => []) : [];
-        const trends = tRes.ok ? await tRes.json().catch(() => []) : [];
+        const monthlyRaw = mRes.ok ? await mRes.json().catch(() => []) : [];
+        const categoriesRaw = cRes.ok ? await cRes.json().catch(() => []) : [];
+        const trendsRaw = tRes.ok ? await tRes.json().catch(() => []) : [];
         const schema = schemaRes.ok ? await schemaRes.json().catch(() => ({ currencyCode: "USD" })) : { currencyCode: "USD" };
 
         if (!mRes.ok && !cRes.ok && !tRes.ok) {
           throw new Error("Failed to load sales analytics. Please try again.");
         }
+
+        const isSalesDiagnostic = (v: unknown) => isAnalyticsDiagnostic(v) && (v.ok === false || v.partial === true);
+        if (isSalesDiagnostic(monthlyRaw) || isSalesDiagnostic(categoriesRaw) || isSalesDiagnostic(trendsRaw)) {
+          const firstDiag = [monthlyRaw, categoriesRaw, trendsRaw].find(isSalesDiagnostic) as AnalyticsDiagnostic;
+          warnings.push(firstDiag.message || firstDiag.errorCode || "Sales data is temporarily unavailable.");
+        }
+
+        const monthly = isSalesDiagnostic(monthlyRaw) ? [] : monthlyRaw;
+        const categories = isSalesDiagnostic(categoriesRaw) ? [] : categoriesRaw;
+        const trends = isSalesDiagnostic(trendsRaw) ? [] : trendsRaw;
 
         setSalesData({ monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() });
       }

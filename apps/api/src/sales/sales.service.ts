@@ -108,8 +108,9 @@ export class SalesService {
   async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
     try {
       await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch {
-      // Sync failed — continue with whatever data exists in DB
+    } catch (syncErr: unknown) {
+      const e = syncErr as { code?: string; message?: string };
+      return { ok: false, partial: true, sourceKey: "sales-monthly", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
     }
 
     const where: Record<string, unknown> = { tenantId };
@@ -136,8 +137,9 @@ export class SalesService {
   async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
     try {
       await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch {
-      // Sync failed — continue with whatever data exists in DB
+    } catch (syncErr: unknown) {
+      const e = syncErr as { code?: string; message?: string };
+      return { ok: false, partial: true, sourceKey: "sales-categories", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
     }
 
     const where: Record<string, unknown> = { tenantId };
@@ -164,8 +166,9 @@ export class SalesService {
   async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
     try {
       await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch {
-      // Sync failed — continue with whatever data exists in DB
+    } catch (syncErr: unknown) {
+      const e = syncErr as { code?: string; message?: string };
+      return { ok: false, partial: true, sourceKey: "sales-trends", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
     }
 
     const where: Record<string, unknown> = { tenantId };

@@ -113,18 +113,24 @@ export class AnalyticsService {
       this.getTopApplicantRecommendations(tenantId),
     ]);
 
-    const analysis = await this.ai.buildDashboardAnalysis(
-      {
-        tenantId,
-        salesCurrencyCode: currencyCode ?? "USD",
-        salesTrend,
-        salesForecast,
-        hiringFunnel,
-        topLead: topLeads[0] ?? null,
-        topApplicant: topApplicants[0] ?? null,
-      },
-      { forceRefresh: false },
-    );
+    type DashboardAnalysis = Awaited<ReturnType<typeof this.ai.buildDashboardAnalysis>>;
+    let analysis: DashboardAnalysis;
+    try {
+      analysis = await this.ai.buildDashboardAnalysis(
+        {
+          tenantId,
+          salesCurrencyCode: currencyCode ?? "USD",
+          salesTrend,
+          salesForecast,
+          hiringFunnel,
+          topLead: topLeads[0] ?? null,
+          topApplicant: topApplicants[0] ?? null,
+        },
+        { forceRefresh: false },
+      );
+    } catch {
+      analysis = { narrative: "AI analysis temporarily unavailable.", model: "fallback", cached: false } as DashboardAnalysis;
+    }
 
     return {
       models: {
