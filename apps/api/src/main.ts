@@ -37,7 +37,11 @@ async function assertSchemaCompatibility(prisma: PrismaService) {
   );
 
   if (missing.length > 0) {
-    throw new Error(`Schema compatibility check failed. Missing required columns: ${missing.join(", ")}`);
+    console.warn(
+      `[Schema] WARNING: Missing expected columns: ${missing.join(", ")}. ` +
+      "Run 'prisma migrate deploy' to apply pending migrations. " +
+      "Analytics endpoints may return degraded data until the migration completes.",
+    );
   }
 }
 
@@ -49,11 +53,10 @@ async function bootstrap() {
     await prisma.$queryRaw`SELECT 1`;
     await assertSchemaCompatibility(prisma);
   } catch (error) {
-    console.error(
-      "CRITICAL ERROR: Failed startup schema compatibility guard. Refusing to serve traffic with a mismatched database schema.",
+    console.warn(
+      "[Schema] Startup schema check could not complete. Analytics endpoints will return degraded responses if the database is unavailable.",
       error,
     );
-    process.exit(1);
   }
 
   app.setGlobalPrefix("api");

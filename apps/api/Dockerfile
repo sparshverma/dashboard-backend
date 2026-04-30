@@ -8,4 +8,4 @@ RUN npm install -g pnpm && pnpm install --no-frozen-lockfile
 RUN pnpm prisma:generate && pnpm build
 
 EXPOSE ${PORT:-4000}
-CMD ["node", "dist/main.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
