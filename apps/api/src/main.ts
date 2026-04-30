@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma/prisma.service";
+import { AnalyticsResilienceFilter } from "./common/analytics-resilience.filter";
 
 const REQUIRED_SCHEMA_COLUMNS: Record<string, string[]> = {
   Applicant: ["appliedAt"],
@@ -94,6 +95,12 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  // Analytics, hiring, sales and plugin-refresh routes must never return raw 5xx
+  // pages. The resilience filter converts uncaught failures (including those
+  // thrown by guards / interceptors / pipes) into typed JSON envelopes so the
+  // dashboard can render warnings inline instead of a hard error card.
+  app.useGlobalFilters(new AnalyticsResilienceFilter());
 
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set("trust proxy", 1);

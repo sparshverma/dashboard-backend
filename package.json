@@ -14,6 +14,8 @@
     "test": "pnpm -r test",
     "format": "pnpm -r format",
     "typecheck": "pnpm -r typecheck",
-    "smoke:auth-signup": "node ./scripts/auth-signup-onboarding-smoke.mjs"
+    "smoke:auth-signup": "node ./scripts/auth-signup-onboarding-smoke.mjs",
+    "smoke:sales-hiring": "node ./scripts/sales-hiring-regression-smoke.mjs",
+    "test:e2e": "npx playwright test --config tests/e2e/playwright.config.ts"
   }
 }

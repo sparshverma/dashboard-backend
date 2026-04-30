@@ -56,7 +56,20 @@ export class AiService {
   private readonly mlBaseUrl = process.env.ML_SERVICE_URL?.trim() || null;
   private readonly logger = new Logger(AiService.name);
   private readonly openAiBaseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  private readonly openAiModel = process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini";
+  // Default to a real, currently-released model. The previous default ("gpt-5.4-mini")
+  // is not a valid OpenAI model identifier, which silently forced every call to fall
+  // back to the heuristic dashboard analysis.
+  private readonly openAiModel = process.env.OPENAI_ANALYSIS_MODEL || "gpt-4o-mini";
+
+  /** Exposes whether OpenAI is configured for diagnostic / health endpoints. */
+  get isOpenAiConfigured(): boolean {
+    return Boolean(process.env.OPENAI_API_KEY?.trim());
+  }
+
+  /** Currently-resolved model identifier (env-var if set, otherwise default). */
+  get openAiModelName(): string {
+    return this.openAiModel;
+  }
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -195,7 +208,16 @@ export class AiService {
 
   private async generateOpenAiDashboardAnalysis(input: DashboardAnalysisInput): Promise<DashboardAnalysisResult | null> {
     const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey) return null;
+    if (!apiKey) {
+      this.logger.debug(
+        `OpenAI dashboard analysis skipped for tenant ${input.tenantId}: OPENAI_API_KEY is not configured.`,
+      );
+      return null;
+    }
+
+    this.logger.log(
+      `OpenAI dashboard analysis requested for tenant ${input.tenantId} | model=${this.openAiModel}`,
+    );
 
     try {
       const response = await axios.post(
@@ -250,6 +272,9 @@ export class AiService {
         return null;
       }
 
+      this.logger.log(
+        `OpenAI dashboard analysis succeeded for tenant ${input.tenantId} | model=${this.openAiModel}`,
+      );
       return {
         model: this.openAiModel,
         summary,
@@ -261,7 +286,9 @@ export class AiService {
         salesCurrencyCode: input.salesCurrencyCode,
       };
     } catch (error) {
-      this.logger.warn(`OpenAI dashboard analysis fell back to heuristics: ${(error as Error).message}`);
+      this.logger.warn(
+        `OpenAI dashboard analysis fell back to heuristics for tenant ${input.tenantId} | model=${this.openAiModel} | ${(error as Error).message}`,
+      );
       return null;
     }
   }

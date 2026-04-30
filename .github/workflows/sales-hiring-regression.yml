@@ -1,0 +1,97 @@
+name: sales-hiring-regression
+
+on:
+  pull_request:
+    paths:
+      - "apps/api/src/sales/**"
+      - "apps/api/src/hiring/**"
+      - "apps/api/src/analytics/**"
+      - "apps/api/src/onboarding/**"
+      - "apps/api/src/plugins/**"
+      - "apps/api/src/common/**"
+      - "apps/api/src/ai/**"
+      - "apps/api/src/health/**"
+      - "apps/web/src/components/DashboardShell.tsx"
+      - "apps/web/src/components/AdvancedAnalytics.tsx"
+      - "apps/web/src/components/PluginSetup.tsx"
+      - "scripts/sales-hiring-regression-smoke.mjs"
+      - "tests/e2e/**"
+      - ".github/workflows/sales-hiring-regression.yml"
+  schedule:
+    # Nightly run against the live deployed environment.
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  api-unit:
+    name: API resilience unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+          run_install: false
+      - name: Install API deps
+        working-directory: apps/api
+        run: pnpm install --frozen-lockfile=false
+      - name: Run targeted resilience + analytics tests
+        working-directory: apps/api
+        run: |
+          npx jest --no-coverage --runInBand \
+            src/common/analytics-resilience.filter.spec.ts \
+            src/common/analytics.service.spec.ts \
+            src/common/sales-record-parser.spec.ts \
+            src/common/hiring-google-sheets.spec.ts \
+            src/ai/ai.service.spec.ts
+
+  live-smoke:
+    name: Live API smoke (zero 5xx + typed envelopes)
+    runs-on: ubuntu-latest
+    # Only run live smoke on schedule and workflow_dispatch — PRs do not have
+    # access to the production tenant credentials.
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Sales + Hiring regression smoke
+        env:
+          AUTH_SMOKE_API_BASE: ${{ secrets.AUTH_SMOKE_API_BASE }}
+          AUTH_SMOKE_ACCESS_TOKEN: ${{ secrets.AUTH_SMOKE_ACCESS_TOKEN }}
+          AUTH_SMOKE_TENANT_ID: ${{ secrets.AUTH_SMOKE_TENANT_ID }}
+          AUTH_SMOKE_ROLE: ${{ secrets.AUTH_SMOKE_ROLE }}
+        run: node ./scripts/sales-hiring-regression-smoke.mjs
+
+  e2e-playwright:
+    name: Playwright e2e against live deployment
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run Playwright regression suite
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_API_BASE: ${{ secrets.E2E_API_BASE }}
+          E2E_ACCESS_TOKEN: ${{ secrets.AUTH_SMOKE_ACCESS_TOKEN }}
+          E2E_TENANT_ID: ${{ secrets.AUTH_SMOKE_TENANT_ID }}
+          E2E_ROLE: ${{ secrets.AUTH_SMOKE_ROLE }}
+        run: npx playwright test --config tests/e2e/playwright.config.ts
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14

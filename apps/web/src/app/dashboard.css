@@ -3053,6 +3053,21 @@ button {
 /* ── Error card ── */
 .error-card { border-color: var(--warn); background: rgba(239, 68, 68, 0.05); }
 
+/* Non-blocking warning banner used by AdvancedAnalytics for partial responses */
+.analytics-warning-card {
+  border-color: #f1b876;
+  background: rgba(241, 184, 118, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.analytics-warning-retry {
+  margin-left: auto;
+}
+
 /* Empty state */
 .empty-state { color: #5f6470; font-style: italic; }
 

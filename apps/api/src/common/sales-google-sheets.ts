@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { PrismaService } from "../prisma/prisma.service";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
 import { selectBestSheetTab } from "./sheet-selector";
@@ -14,6 +15,8 @@ import {
 } from "./sales-normalization";
 import { getSalesCurrencyDescriptor, normalizeSalesCurrencyCode } from "./sales-currency";
 
+const salesSheetLogger = new Logger("SalesGoogleSheets");
+
 export type SalesSyncIssueCode =
   | "GOOGLE_SHEETS_LINK_INVALID"
   | "GOOGLE_SERVICE_ACCOUNT_MISSING"
@@ -21,7 +24,8 @@ export type SalesSyncIssueCode =
   | "GOOGLE_ADC_AUTH_FAILED"
   | "GOOGLE_SHEETS_PERMISSION_DENIED"
   | "GOOGLE_SHEETS_READ_FAILED"
-  | "GOOGLE_SHEETS_EMPTY";
+  | "GOOGLE_SHEETS_EMPTY"
+  | "SHEET_UNRECOGNIZED_SCHEMA";
 
 export class SalesSyncIssue extends Error {
   constructor(
@@ -413,8 +417,17 @@ export async function syncSalesRecordsFromConfiguredGoogleSheet(
   const parsed = await loadSalesRecordsFromGoogleSheet(link);
 
   if (parsed.records.length === 0) {
+    // Persist any currency we did manage to infer, then raise a typed issue so
+    // operators see exactly which headers were detected and can extend the
+    // alias sets in sales-record-parser.ts.
     await persistInferredSalesCurrency(prisma, tenantId, parsed);
-    return { recordCount: 0, categories: parsed.categories, currencyCode: parsed.currencyCode };
+    salesSheetLogger.warn(
+      `Sales sheet for tenant ${tenantId} parsed 0 records | dateColumn=${parsed.dateColumn ?? "<none>"} totalColumn=${parsed.totalColumn ?? "<none>"} categories=[${parsed.categories.join(", ")}] currency=${parsed.currencyCode ?? "<none>"}`,
+    );
+    throw new SalesSyncIssue(
+      "SHEET_UNRECOGNIZED_SCHEMA",
+      `The configured sales Google Sheet was read but no records could be parsed. Detected date column: ${parsed.dateColumn ?? "none"}, total column: ${parsed.totalColumn ?? "none"}, categories: ${parsed.categories.length}. Check that the sheet has a recognised date column and at least one numeric revenue column.`,
+    );
   }
 
   const recordCount = await persistSalesRecords(prisma, tenantId, parsed);

@@ -151,6 +151,20 @@ function isAnalyticsDiagnostic(value: unknown): value is AnalyticsDiagnostic {
   return typeof value === "object" && value !== null;
 }
 
+const EMPTY_HIRING_ANALYTICS: HiringAnalytics = {
+  totalApplicants: 0,
+  hireRate: 0,
+  byStage: {},
+  bySource: {},
+  byMonth: [],
+};
+
+function isFatalDiagnostic(payload: AnalyticsDiagnostic): boolean {
+  // Treat only explicit failures as fatal. `partial: true` means the API responded
+  // with a typed degraded payload that the UI should render as a warning, not an error.
+  return payload.ok === false || Boolean(payload.errorCode);
+}
+
 type AdvancedAnalyticsProps = {
   mode?: "sales" | "hiring" | "both";
 };
@@ -160,6 +174,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [hiringData, setHiringData] = useState<HiringAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [timePreset, setTimePreset] = useState<AnalyticsPreset>("1m");
   const [statusFilter, setStatusFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
@@ -203,8 +218,10 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
 
     setLoading(true);
     setError(null);
+    setWarning(null);
 
     const targets = mode === "both" ? ["sales", "hiring"] : [mode];
+    const warnings: string[] = [];
 
     try {
       if (targets.includes("hiring")) {
@@ -217,10 +234,18 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         }
         if (!res.ok) throw new Error("Failed to load hiring analytics.");
         const payload = await res.json();
-        if (isAnalyticsDiagnostic(payload) && (payload.ok === false || payload.partial === true || payload.errorCode || payload.message)) {
-          throw new Error(payload.message || payload.errorCode || "Hiring analytics are temporarily unavailable.");
+        if (isAnalyticsDiagnostic(payload) && isFatalDiagnostic(payload)) {
+          // Backend reported an explicit failure (ok: false or errorCode). Render an
+          // empty hiring view with a warning banner instead of blocking the whole page.
+          warnings.push(payload.message || payload.errorCode || "Hiring analytics are temporarily unavailable.");
+          setHiringData(EMPTY_HIRING_ANALYTICS);
+        } else if (isAnalyticsDiagnostic(payload) && payload.partial === true) {
+          // Partial degraded payload: render whatever fields are present, surface a warning.
+          if (payload.message) warnings.push(`Hiring analytics: ${payload.message}`);
+          setHiringData({ ...EMPTY_HIRING_ANALYTICS, ...(payload as Partial<HiringAnalytics>) });
+        } else {
+          setHiringData(payload as HiringAnalytics);
         }
-        setHiringData(payload as HiringAnalytics);
       }
 
       if (targets.includes("sales")) {
@@ -255,6 +280,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
 
         setSalesData({ monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() });
       }
+      if (warnings.length > 0) setWarning(warnings.join(" \u2022 "));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -359,6 +385,19 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   return (
     <section aria-label="Advanced analytics">
       <h2>Advanced Analytics</h2>
+
+      {warning && (
+        <div className="card analytics-warning-card" role="status" aria-live="polite">
+          <strong>Heads up:</strong> {warning}
+          <button
+            type="button"
+            className="btn-secondary analytics-warning-retry"
+            onClick={() => setRefreshToken((value) => value + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="card analytics-filter-panel" role="search" aria-label="Analytics filters">
         <div className="analytics-preset-row" role="group" aria-label="Time period presets">
