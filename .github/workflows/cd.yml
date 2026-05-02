@@ -29,8 +29,6 @@ jobs:
       - name: Build API Image
         run: |
           docker build \
-            --build-arg DATABASE_URL="${{ secrets.DATABASE_URL }}" \
-            --build-arg DIRECT_URL="${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}" \
             -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:${{ github.sha }} \
             -t $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api:latest \
             -f apps/api/Dockerfile apps/api
@@ -51,7 +49,9 @@ jobs:
           cd apps/api
           npm install -g pnpm
           pnpm install --no-frozen-lockfile
-          pnpm prisma:generate
+          DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
+          DIRECT_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
+            npx prisma generate
           npx prisma migrate deploy
 
       - name: Verify migrations applied (Tier 6)
