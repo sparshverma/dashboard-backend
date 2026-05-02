@@ -256,9 +256,14 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           window.location.replace("/");
           return;
         }
-        const payload: unknown = res.ok
+        const raw: unknown = res.ok
           ? await res.json().catch(() => null)
           : { ok: false, partial: true, errorCode: "DATA_UNAVAILABLE", message: `Hiring analytics unavailable (HTTP ${res.status})` } satisfies AnalyticsDiagnostic;
+        // Tier-3: unwrap typed envelope { ok: true, sourceKey, data: T }
+        const payload: unknown =
+          raw !== null && typeof raw === "object" && "ok" in raw && (raw as { ok: unknown }).ok === true && "data" in raw
+            ? (raw as { data: unknown }).data
+            : raw;
         if (isAnalyticsDiagnostic(payload) && isFatalDiagnostic(payload)) {
           // Backend reported an explicit failure (ok: false or errorCode). Render an
           // empty hiring view with a warning banner instead of blocking the whole page.

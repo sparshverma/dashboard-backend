@@ -6,6 +6,7 @@ import { TenantRequest } from "../common/tenant-context";
 import { HiringService } from "./hiring.service";
 import { IngestionService } from "../common/ingestion.service";
 import { DiagnosticsService } from "../common/diagnostics.service";
+import { okEnvelope, errEnvelope } from "../common/analytics-envelope";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/roles.decorator";
@@ -92,16 +93,11 @@ export class HiringController {
     const reqId = uuidv4();
     try {
       this.logger.log(`[${reqId}] GET hiring analytics for ${req.tenantId}`);
-      return await this.hiring.analytics(req.tenantId, { dateFrom, dateTo, stage, source });
-    } catch (e: any) {
-      this.logger.error(`[${reqId}] Failed Hiring Analytics | Code: ${e.code} | Msg: ${e.message}`, e.stack);
-      return { 
-        ok: false, 
-        partial: true, 
-        sourceKey: "hiring-analytics",
-        errorCode: "DATA_UNAVAILABLE",
-        message: e.message || "Failed to fetch hiring analytics" 
-      };
+      return okEnvelope("hiring-analytics", await this.hiring.analytics(req.tenantId, { dateFrom, dateTo, stage, source }));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to fetch hiring analytics";
+      this.logger.error(`[${reqId}] Failed Hiring Analytics | ${msg}`, e instanceof Error ? e.stack : undefined);
+      return errEnvelope("hiring-analytics", "DATA_UNAVAILABLE", msg, reqId);
     }
   }
 
