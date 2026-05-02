@@ -89,6 +89,7 @@ export class HiringService {
   }
 
   async funnel(tenantId: string) {
+    await this._syncIgnoreErrors(tenantId);
     const applicants = (await this.prisma.applicant.findMany({ where: { tenantId } })) as Array<{ stage: string }>;
     const stageCounts = applicants.reduce((acc: Record<string, number>, item: { stage: string }) => {
       acc[item.stage] = (acc[item.stage] ?? 0) + 1;
@@ -98,6 +99,7 @@ export class HiringService {
   }
 
   async topApplicants(tenantId: string) {
+    await this._syncIgnoreErrors(tenantId);
     try {
       return await this.prisma.applicant.findMany({
         where: { tenantId },
@@ -114,7 +116,19 @@ export class HiringService {
     }
   }
 
+  private async _syncIgnoreErrors(tenantId: string): Promise<void> {
+    try {
+      await this.pullFromGoogleSheets(tenantId);
+    } catch (err) {
+      this.logger.warn(
+        `Auto-sync before read failed for tenant ${tenantId} (non-fatal): ` +
+        `${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
   async analytics(tenantId: string, filters: { dateFrom?: string; dateTo?: string; stage?: string; source?: string }) {
+    await this._syncIgnoreErrors(tenantId);
     const where: Prisma.ApplicantWhereInput = { tenantId };
 
     if (filters.dateFrom || filters.dateTo) {
@@ -130,7 +144,7 @@ export class HiringService {
     if (filters.source) where.source = filters.source;
 
     let applicants: Array<{ stage: string; source: string; appliedAt: Date | null; createdAt: Date }>;
-    try {
+    try {  // appliedAt guard
       applicants = await this.prisma.applicant.findMany({ where }) as Array<{
         stage: string; source: string; appliedAt: Date | null; createdAt: Date;
       }>;
@@ -185,6 +199,7 @@ export class HiringService {
   }
 
   async exportData(tenantId: string, format: "csv" | "json"): Promise<{ contentType: string; data: string }> {
+    await this._syncIgnoreErrors(tenantId);
     const applicants = await this.prisma.applicant.findMany({
       where: { tenantId },
       orderBy: { createdAt: "desc" },

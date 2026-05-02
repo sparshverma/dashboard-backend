@@ -18,8 +18,14 @@ describe("HiringService", () => {
   };
   const service = new HiringService(prismaMock as never, ingestionMock as never);
 
+  let pullSpy: jest.SpyInstance;
+  beforeEach(() => {
+    pullSpy = jest.spyOn(service, "pullFromGoogleSheets").mockResolvedValue({ imported: 0, source: "google-sheets" });
+  });
+
   afterEach(() => {
     jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   it("upserts applicants scoped by tenant", async () => {
@@ -72,6 +78,38 @@ describe("HiringService", () => {
     const funnel = await service.funnel("tenant-a");
     expect(funnel.totalApplicants).toBe(3);
     expect(funnel.stageCounts.interview).toBe(2);
+  });
+
+  it("auto-syncs before funnel", async () => {
+    prismaMock.applicant.findMany.mockResolvedValue([]);
+    await service.funnel("tenant-b");
+    expect(pullSpy).toHaveBeenCalledWith("tenant-b");
+  });
+
+  it("auto-syncs before analytics", async () => {
+    prismaMock.applicant.findMany.mockResolvedValue([]);
+    await service.analytics("tenant-b", {});
+    expect(pullSpy).toHaveBeenCalledWith("tenant-b");
+  });
+
+  it("auto-syncs before topApplicants", async () => {
+    prismaMock.applicant.findMany.mockResolvedValue([]);
+    await service.topApplicants("tenant-b");
+    expect(pullSpy).toHaveBeenCalledWith("tenant-b");
+  });
+
+  it("auto-syncs before exportData", async () => {
+    prismaMock.applicant.findMany.mockResolvedValue([]);
+    await service.exportData("tenant-b", "json");
+    expect(pullSpy).toHaveBeenCalledWith("tenant-b");
+  });
+
+  it("does not throw when auto-sync fails — DB read still proceeds", async () => {
+    pullSpy.mockRejectedValueOnce(new Error("sheet unreachable"));
+    prismaMock.applicant.findMany.mockResolvedValue([]);
+    const result = await service.analytics("tenant-b", {});
+    expect(result.totalApplicants).toBe(0);
+    expect(prismaMock.applicant.findMany).toHaveBeenCalled();
   });
 
   it("filters and buckets analytics by appliedAt when available", async () => {
