@@ -17,6 +17,7 @@ import { CrmModule } from "./crm/crm.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { OnboardingModule } from "./onboarding/onboarding.module";
 import { HealthModule } from "./health/health.module";
+import { AdminModule } from "./admin/admin.module";
 import { OrganizationController } from "./common/organization.controller";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
@@ -44,6 +45,7 @@ import { RolesGuard } from "./common/guards/roles.guard";
     AnalyticsModule,
     OnboardingModule,
     HealthModule,
+    AdminModule,
   ],
   controllers: [OrganizationController],
   providers: [
