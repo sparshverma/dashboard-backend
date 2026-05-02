@@ -41,10 +41,20 @@ jobs:
           docker push -a $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-api
           docker push -a $AZURE_CONTAINER_REGISTRY.azurecr.io/dashboard-ml
 
+      - name: Pre-flight secrets check
+        run: |
+          if [ -z "${{ secrets.DATABASE_URL }}" ]; then
+            echo "FATAL: DATABASE_URL secret is not set in GitHub Actions."
+            echo "Go to: Settings → Secrets and variables → Actions → New repository secret"
+            echo "Add DATABASE_URL with your Supabase pooled connection string (port 6543)."
+            exit 1
+          fi
+          echo "DATABASE_URL secret is present."
+
       - name: Run database migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: |
           cd apps/api
           npm install -g pnpm
@@ -52,14 +62,16 @@ jobs:
           DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
           DIRECT_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
             npx prisma generate
+          export DIRECT_URL="${DIRECT_URL:-${DATABASE_URL}}"
           npx prisma migrate deploy
 
       - name: Verify migrations applied (Tier 6)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: |
           cd apps/api
+          export DIRECT_URL="${DIRECT_URL:-${DATABASE_URL}}"
           STATUS=$(npx prisma migrate status 2>&1)
           echo "$STATUS"
           if echo "$STATUS" | grep -q "following migration(s) have not yet been applied"; then
