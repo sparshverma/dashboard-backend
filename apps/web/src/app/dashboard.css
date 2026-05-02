@@ -413,6 +413,90 @@ body {
   margin-top: 1rem;
 }
 
+/* ── Diagnostics empty-state card ── */
+.empty-state-card {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.empty-state-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.empty-state-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.empty-state-card--warn {
+  border-color: rgba(246, 173, 85, 0.55);
+  background: color-mix(in srgb, rgba(251, 191, 36, 0.07) 100%, var(--card-bg));
+}
+
+[data-theme="dark"] .empty-state-card--warn {
+  border-color: rgba(251, 191, 36, 0.3);
+  background: color-mix(in srgb, rgba(251, 191, 36, 0.06) 100%, rgba(19, 24, 33, 0.7));
+}
+
+.empty-state-card--info {
+  border-color: rgba(20, 184, 166, 0.4);
+  background: color-mix(in srgb, rgba(20, 184, 166, 0.06) 100%, var(--card-bg));
+}
+
+.empty-state-card__recommendation {
+  font-size: 0.875rem !important;
+  color: var(--ink) !important;
+  opacity: 0.9;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 18%, transparent);
+}
+
+.empty-state-card--warn .empty-state-card__recommendation {
+  border-left-color: #f59e0b;
+  background: color-mix(in srgb, rgba(245, 158, 11, 0.1) 100%, transparent);
+}
+
+.empty-state-card__facts {
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card-bg) 60%, transparent);
+}
+
+.empty-state-card__facts > div {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.empty-state-card__facts dt {
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  padding-top: 0.1rem;
+}
+
+.empty-state-card__facts dd {
+  margin: 0;
+  color: var(--ink);
+  word-break: break-all;
+  line-height: 1.45;
+}
+
 .theme-toggle {
   display: flex;
   align-items: center;

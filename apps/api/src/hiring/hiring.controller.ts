@@ -5,6 +5,7 @@ import { Response } from "express";
 import { TenantRequest } from "../common/tenant-context";
 import { HiringService } from "./hiring.service";
 import { IngestionService } from "../common/ingestion.service";
+import { DiagnosticsService } from "../common/diagnostics.service";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/roles.decorator";
@@ -46,7 +47,14 @@ export class HiringController {
   constructor(
     private readonly hiring: HiringService,
     private readonly ingestion: IngestionService,
+    private readonly diagnostics: DiagnosticsService,
   ) {}
+
+  @Get("diagnostics")
+  @Roles("owner", "admin", "member")
+  diagnose(@Req() req: TenantRequest) {
+    return this.diagnostics.buildReport(req.tenantId, "hiring");
+  }
 
   @Post("sync")
   @Roles("owner", "admin")

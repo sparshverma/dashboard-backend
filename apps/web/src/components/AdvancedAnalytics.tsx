@@ -62,6 +62,28 @@ type AnalyticsDiagnostic = {
   message?: string;
 };
 
+type DiagnosticsReport = {
+  plugin: "sales" | "hiring";
+  tenantId: string;
+  onboarding: {
+    configured: boolean;
+    source: string | null;
+    googleSheetsLinkPresent: boolean;
+    googleSheetsLinkRedacted: string | null;
+  };
+  database: { rowCount: number; rowCountTable: string; queryError: string | null };
+  lastSync: {
+    status: "completed" | "failed" | "partial" | "running" | "pending" | "never";
+    errorCode: string | null;
+    errorMessage: string | null;
+    importedCount: number;
+    startedAt: string | null;
+    completedAt: string | null;
+  };
+  credentials: { googleServiceAccountAvailable: boolean; publishedCsvSupported: boolean };
+  recommendation: { code: string; message: string; actionable: boolean };
+};
+
 const COLORS = ["#03624c", "#87d9c7", "#b64d1a", "#f1b876", "#2f4858", "#8a9a5b", "#e07c24", "#4a90d9"];
 
 type AnalyticsPreset = "24h" | "7d" | "3w" | "1m" | "1y" | "custom";
@@ -172,6 +194,8 @@ type AdvancedAnalyticsProps = {
 export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [salesData, setSalesData] = useState<SalesAnalytics | null>(null);
   const [hiringData, setHiringData] = useState<HiringAnalytics | null>(null);
+  const [salesDiagnostics, setSalesDiagnostics] = useState<DiagnosticsReport | null>(null);
+  const [hiringDiagnostics, setHiringDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -302,6 +326,47 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   useEffect(() => {
     void load(buildFilters());
   }, [load, buildFilters, refreshToken]);
+
+  // Tier-1 diagnostics: when analytics come back empty, fetch the structured
+  // diagnostics report so the user can see WHY (no onboarding link, sync
+  // failed with code X, sheet empty, etc.) instead of a silent zero.
+  useEffect(() => {
+    const isSalesEmpty = visibleTab === "sales" && salesData && salesData.monthly.length === 0;
+    if (!isSalesEmpty) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchWithAuth(`${API_BASE}/sales/diagnostics`, {});
+        if (!res.ok || cancelled) return;
+        const json = (await res.json().catch(() => null)) as DiagnosticsReport | null;
+        if (json && !cancelled) setSalesDiagnostics(json);
+      } catch {
+        // Diagnostics is a best-effort overlay; ignore failures.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleTab, salesData]);
+
+  useEffect(() => {
+    const isHiringEmpty = visibleTab === "hiring" && hiringData && hiringData.totalApplicants === 0;
+    if (!isHiringEmpty) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchWithAuth(`${API_BASE}/hiring/diagnostics`, {});
+        if (!res.ok || cancelled) return;
+        const json = (await res.json().catch(() => null)) as DiagnosticsReport | null;
+        if (json && !cancelled) setHiringDiagnostics(json);
+      } catch {
+        // Diagnostics is a best-effort overlay; ignore failures.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleTab, hiringData]);
 
   const handlePresetSelect = (preset: AnalyticsPreset) => {
     if (preset === "custom") {
@@ -489,10 +554,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       {visibleTab === "sales" && salesData && (
         <>
           {salesData.monthly.length === 0 ? (
-            <div className="card empty-state-card">
-              <p>No sales records found for the selected period. Try selecting a wider date range or checking your sync configuration.</p>
-              <button className="btn-secondary" onClick={() => handlePresetSelect("1y")}>View Last 12 Months</button>
-            </div>
+            <DiagnosticsEmptyState
+              plugin="sales"
+              report={salesDiagnostics}
+              onWidenRange={() => handlePresetSelect("1y")}
+            />
           ) : (
             <>
               <div className="metrics-grid">
@@ -572,7 +638,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       )}
 
       {/* Hiring Analytics */}
-      {visibleTab === "hiring" && hiringData && (
+      {visibleTab === "hiring" && hiringData && hiringData.totalApplicants === 0 && (
+        <DiagnosticsEmptyState plugin="hiring" report={hiringDiagnostics} />
+      )}
+      {/* (DiagnosticsEmptyState defined below) */}
+      {visibleTab === "hiring" && hiringData && hiringData.totalApplicants > 0 && (
         <>
           <div className="metrics-grid">
             <article className="card metric-card">
@@ -625,5 +695,84 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         </>
       )}
     </section>
+  );
+}
+
+type DiagnosticsEmptyStateProps = {
+  plugin: "sales" | "hiring";
+  report: DiagnosticsReport | null;
+  onWidenRange?: () => void;
+};
+
+function DiagnosticsEmptyState({ plugin, report, onWidenRange }: DiagnosticsEmptyStateProps) {
+  if (!report) {
+    return (
+      <div className="card empty-state-card">
+        <p>No {plugin} data found for the selected period. Loading diagnostics...</p>
+        {onWidenRange && (
+          <button className="btn-secondary" onClick={onWidenRange}>
+            View Last 12 Months
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { recommendation, onboarding, lastSync, database, credentials } = report;
+  const severity = recommendation.code === "OK" ? "info" : "warn";
+
+  return (
+    <div className={`card empty-state-card empty-state-card--${severity}`}>
+      <h3>{plugin === "sales" ? "Sales analytics are empty" : "Hiring analytics are empty"}</h3>
+      <p className="empty-state-card__recommendation">
+        <strong>{recommendation.code}</strong> — {recommendation.message}
+      </p>
+
+      <dl className="empty-state-card__facts">
+        <div>
+          <dt>Onboarding configured</dt>
+          <dd>{onboarding.configured ? "✓ yes" : "✗ no"}</dd>
+        </div>
+        <div>
+          <dt>Google Sheets link</dt>
+          <dd>
+            {onboarding.googleSheetsLinkPresent
+              ? onboarding.googleSheetsLinkRedacted ?? "present"
+              : "not configured"}
+          </dd>
+        </div>
+        <div>
+          <dt>Last sync</dt>
+          <dd>
+            {lastSync.status}
+            {lastSync.errorCode ? ` (${lastSync.errorCode})` : ""}
+            {lastSync.completedAt ? ` at ${new Date(lastSync.completedAt).toLocaleString()}` : ""}
+          </dd>
+        </div>
+        {lastSync.errorMessage && (
+          <div>
+            <dt>Last error</dt>
+            <dd>{lastSync.errorMessage}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Rows in database</dt>
+          <dd>
+            {database.rowCount} ({database.rowCountTable})
+            {database.queryError ? ` — query error: ${database.queryError}` : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>Service account credentials</dt>
+          <dd>{credentials.googleServiceAccountAvailable ? "✓ available" : "✗ not configured"}</dd>
+        </div>
+      </dl>
+
+      {onWidenRange && (
+        <button className="btn-secondary" onClick={onWidenRange}>
+          View Last 12 Months
+        </button>
+      )}
+    </div>
   );
 }

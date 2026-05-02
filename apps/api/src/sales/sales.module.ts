@@ -8,10 +8,11 @@ import { GoogleSheetsSalesConnector } from "../common/sales-connectors";
 import { SalesSchedulerService } from "../common/sales-scheduler.service";
 import { SalesMetricsService } from "../common/sales-metrics.service";
 import { SalesForecastService } from "../common/sales-forecast.service";
+import { DiagnosticsService } from "../common/diagnostics.service";
 
 @Module({
   imports: [AuditModule],
   controllers: [SalesController],
-  providers: [SalesService, IngestionService, SalesSyncService, GoogleSheetsSalesConnector, SalesSchedulerService, SalesMetricsService, SalesForecastService],
+  providers: [SalesService, IngestionService, SalesSyncService, GoogleSheetsSalesConnector, SalesSchedulerService, SalesMetricsService, SalesForecastService, DiagnosticsService],
 })
 export class SalesModule {}
