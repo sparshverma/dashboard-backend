@@ -54,6 +54,38 @@ jobs:
           pnpm prisma:generate
           npx prisma migrate deploy
 
+      - name: Verify migrations applied (Tier 6)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL || secrets.DATABASE_URL }}
+        run: |
+          cd apps/api
+          STATUS=$(npx prisma migrate status 2>&1)
+          echo "$STATUS"
+          if echo "$STATUS" | grep -q "following migration(s) have not yet been applied"; then
+            echo "ERROR: Unapplied migrations detected. Schema is out of date."
+            exit 1
+          fi
+          echo "Schema is up to date."
+
+      - name: Verify Azure Container App secrets (Tier 4)
+        run: |
+          MISSING=""
+          for SECRET in database-url jwt-secret; do
+            if ! az containerapp secret list \
+              --name ${{ env.API_CONTAINER_APP_NAME }} \
+              --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+              --query "[?name=='${SECRET}'].name" -o tsv | grep -q "${SECRET}"; then
+              MISSING="$MISSING $SECRET"
+            fi
+          done
+          if [ -n "$MISSING" ]; then
+            echo "ERROR: Required secrets missing from Azure Container App '${{ env.API_CONTAINER_APP_NAME }}':$MISSING"
+            echo "Run: az containerapp secret set --name ${{ env.API_CONTAINER_APP_NAME }} --resource-group ${{ env.AZURE_RESOURCE_GROUP }} --secrets <name>=<value>"
+            exit 1
+          fi
+          echo "All required secrets are configured on the Container App."
+
       - name: Deploy API to Azure Container Apps
         uses: azure/container-apps-deploy-action@v2
         with:

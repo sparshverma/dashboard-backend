@@ -45,9 +45,67 @@ async function assertSchemaCompatibility(prisma: PrismaService) {
   }
 }
 
+// ── Tier-4: Startup integration-readiness check ───────────────────────────
+// Synthesised from agency-agent playbooks:
+//   engineering-devops-automator: "Required secrets must be validated at boot, not at first request."
+//   engineering-sre: "Log degraded integrations at startup so ops can see which features are live."
+//
+// Does NOT exit on missing optional secrets — degrades gracefully.
+// DOES log a clear table so container start-up logs are self-diagnosing.
+
+const REQUIRED_SECRETS = ["DATABASE_URL", "JWT_SECRET"] as const;
+
+const OPTIONAL_INTEGRATIONS: Array<{ env: string; description: string }> = [
+  { env: "GOOGLE_SERVICE_ACCOUNT_JSON", description: "Private Google Sheets sync (falls back to public CSV)" },
+  { env: "DIRECT_URL", description: "Prisma direct DB connection for migrations (falls back to DATABASE_URL)" },
+  { env: "STRIPE_SECRET_KEY", description: "Stripe billing webhooks" },
+  { env: "STRIPE_WEBHOOK_SECRET", description: "Stripe webhook signature verification" },
+  { env: "OPENAI_API_KEY", description: "OpenAI / AI recommendations" },
+  { env: "FRONTEND_URL", description: "Extra allowed CORS origins" },
+];
+
+function logIntegrationReadiness() {
+  const missing = REQUIRED_SECRETS.filter((key) => !process.env[key]);
+
+  const optionalRows = OPTIONAL_INTEGRATIONS.map((item) => ({
+    env: item.env,
+    status: process.env[item.env] ? "✓ configured" : "✗ missing (degraded)",
+    description: item.description,
+  }));
+
+  if (missing.length > 0) {
+    console.error(
+      `[Startup] FATAL: Required environment variables are not set: ${missing.join(", ")}. ` +
+      "The API may fail to start or authenticate requests.",
+    );
+  }
+
+  const rows = [
+    ...REQUIRED_SECRETS.map((key) => ({
+      env: key,
+      status: process.env[key] ? "✓ set" : "✗ MISSING (required)",
+      description: "Required",
+    })),
+    ...optionalRows,
+  ];
+
+  const envWidth = Math.max(...rows.map((r) => r.env.length), 3);
+  const statusWidth = Math.max(...rows.map((r) => r.status.length), 6);
+  const line = `${"─".repeat(envWidth + 2)}┼${"─".repeat(statusWidth + 2)}┼${"─".repeat(42)}`;
+
+  console.log("[Startup] Integration readiness:");
+  console.log(` ${"ENV".padEnd(envWidth)} │ ${"STATUS".padEnd(statusWidth)} │ NOTE`);
+  console.log(` ${line}`);
+  for (const row of rows) {
+    console.log(` ${row.env.padEnd(envWidth)} │ ${row.status.padEnd(statusWidth)} │ ${row.description}`);
+  }
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
-  
+
+  logIntegrationReadiness();
+
   const prisma = app.get(PrismaService);
   try {
     await prisma.$queryRaw`SELECT 1`;
