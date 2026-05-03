@@ -47,6 +47,40 @@ type SalesAnalytics = {
   currencyCode: string;
 };
 
+type SalesInsightAi = {
+  model: string;
+  summary: string;
+  insights: string[];
+  recommendation: string;
+  riskLevel: "low" | "medium" | "high";
+  source: "openai" | "heuristic";
+  generatedAt: string;
+  currencyCode: string;
+};
+
+type SalesInsights = {
+  ok: boolean;
+  currencyCode: string;
+  totalRevenue: number;
+  covers: number;
+  netProfit: number;
+  profitMargin: number;
+  foodCostPct: number;
+  laborCostPct: number;
+  foodCostAmount: number;
+  laborCostAmount: number;
+  revenueComponents: Array<{ name: string; value: number; percentage: number }>;
+  profitComponents: Array<{ name: string; value: number; percentage: number; type: "cost" | "profit" }>;
+  aiInsight: SalesInsightAi | null;
+};
+
+type AnalyticsCacheEntry = {
+  salesData: SalesAnalytics | null;
+  salesInsights: SalesInsights | null;
+  hiringData: HiringAnalytics | null;
+  ts: number;
+};
+
 type HiringAnalytics = {
   totalApplicants: number;
   hireRate: number;
@@ -85,6 +119,39 @@ type DiagnosticsReport = {
 };
 
 const COLORS = ["#03624c", "#87d9c7", "#b64d1a", "#f1b876", "#2f4858", "#8a9a5b", "#e07c24", "#4a90d9"];
+
+const REVENUE_COLORS = ["#03624c", "#059669", "#34d399", "#a7f3d0", "#7c3aed", "#a78bfa", "#6d28d9", "#ddd6fe"];
+
+const PROFIT_COLORS: Record<string, string> = {
+  "Food Cost": "#dc2626",
+  "Labor Cost": "#d97706",
+  "Net Profit": "#03624c",
+};
+
+const ANALYTICS_CACHE_TTL = 5 * 60 * 1000;
+
+function readAnalyticsCache(key: string): AnalyticsCacheEntry | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AnalyticsCacheEntry;
+    if (Date.now() - parsed.ts > ANALYTICS_CACHE_TTL) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeAnalyticsCache(key: string, entry: AnalyticsCacheEntry) {
+  try {
+    localStorage.setItem(key, JSON.stringify(entry));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 type AnalyticsPreset = "24h" | "7d" | "3w" | "1m" | "1y" | "custom";
 type AnalyticsTarget = "sales" | "hiring";
@@ -193,6 +260,7 @@ type AdvancedAnalyticsProps = {
 
 export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [salesData, setSalesData] = useState<SalesAnalytics | null>(null);
+  const [salesInsights, setSalesInsights] = useState<SalesInsights | null>(null);
   const [hiringData, setHiringData] = useState<HiringAnalytics | null>(null);
   const [salesDiagnostics, setSalesDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [hiringDiagnostics, setHiringDiagnostics] = useState<DiagnosticsReport | null>(null);
@@ -240,7 +308,17 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       }
     }
 
-    setLoading(true);
+    const range = filters.preset === "custom" ? { from: filters.customFrom, to: filters.customTo } : getPresetRange(filters.preset as Exclude<AnalyticsPreset, "custom">);
+    const cacheKey = `aa-${mode}-${filters.preset}-${range.from}-${range.to}`;
+    const cached = readAnalyticsCache(cacheKey);
+    if (cached) {
+      if (cached.salesData) setSalesData(cached.salesData);
+      if (cached.salesInsights) setSalesInsights(cached.salesInsights);
+      if (cached.hiringData) setHiringData(cached.hiringData);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setWarning(null);
 
@@ -286,11 +364,16 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const query = params.toString();
         const qStr = query ? `?${query}` : "";
 
-        const [mRes, cRes, tRes, schemaRes] = await Promise.all([
+        const insightsParams = new URLSearchParams(params);
+        insightsParams.set("preset", filters.preset);
+        const insightsQStr = `?${insightsParams.toString()}`;
+
+        const [mRes, cRes, tRes, schemaRes, insightsRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/sales/monthly${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories/trends${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/schema`, {}),
+          fetchWithAuth(`${API_BASE}/sales/insights${insightsQStr}`, {}),
         ]);
 
         if ([mRes, cRes, tRes, schemaRes].some((r) => r.status === 401 || r.status === 403)) {
@@ -303,6 +386,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const categoriesRaw = cRes.ok ? await cRes.json().catch(() => []) : [];
         const trendsRaw = tRes.ok ? await tRes.json().catch(() => []) : [];
         const schema = schemaRes.ok ? await schemaRes.json().catch(() => ({ currencyCode: "USD" })) : { currencyCode: "USD" };
+        const insightsRaw: SalesInsights | null = insightsRes.ok ? await insightsRes.json().catch(() => null) : null;
 
         if (!mRes.ok && !cRes.ok && !tRes.ok) {
           warnings.push(`Sales analytics unavailable (HTTP ${mRes.status}). Displaying cached data if available.`);
@@ -317,8 +401,13 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const monthly = isSalesDiagnostic(monthlyRaw) ? [] : monthlyRaw;
         const categories = isSalesDiagnostic(categoriesRaw) ? [] : categoriesRaw;
         const trends = isSalesDiagnostic(trendsRaw) ? [] : trendsRaw;
+        const newSalesData: SalesAnalytics = { monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() };
+        const newInsights: SalesInsights | null = insightsRaw?.ok ? insightsRaw : null;
 
-        setSalesData({ monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() });
+        setSalesData(newSalesData);
+        if (newInsights) setSalesInsights(newInsights);
+
+        writeAnalyticsCache(cacheKey, { salesData: newSalesData, salesInsights: newInsights, hiringData: null, ts: Date.now() });
       }
       if (warnings.length > 0) setWarning(warnings.join(" \u2022 "));
     } catch (e) {
@@ -386,17 +475,35 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   };
 
   const salesCategoryDistributionChart = useMemo(() => {
-    if (!salesData?.categories?.length) return null;
-    const labels = salesData.categories.map((c) => c.categoryName);
+    const src = salesInsights?.revenueComponents?.length ? salesInsights.revenueComponents : salesData?.categories?.map((c) => ({ name: c.categoryName, value: c.totalValue, percentage: c.percentage }));
+    if (!src?.length) return null;
+    const labels = src.map((c) => c.name);
     return {
       labels,
       datasets: [{
-        label: "Revenue by Category",
-        data: salesData.categories.map((c) => c.totalValue),
-        backgroundColor: COLORS.slice(0, labels.length),
+        label: "Revenue by Channel",
+        data: src.map((c) => c.value),
+        backgroundColor: REVENUE_COLORS.slice(0, labels.length),
+        borderWidth: 2,
+        borderColor: "#fff",
       }],
     };
-  }, [salesData]);
+  }, [salesData, salesInsights]);
+
+  const salesProfitCompositionChart = useMemo(() => {
+    if (!salesInsights?.profitComponents?.length) return null;
+    const labels = salesInsights.profitComponents.map((c) => c.name);
+    return {
+      labels,
+      datasets: [{
+        label: "Profit Composition",
+        data: salesInsights.profitComponents.map((c) => c.value),
+        backgroundColor: labels.map((l) => PROFIT_COLORS[l] ?? "#7c3aed"),
+        borderWidth: 2,
+        borderColor: "#fff",
+      }],
+    };
+  }, [salesInsights]);
 
   const salesMonthlyChart = useMemo(() => {
     if (!salesData?.monthly?.length) return null;
@@ -566,43 +673,89 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
             />
           ) : (
             <>
+              {salesInsights?.aiInsight && (
+                <div className="card ai-insight-card" role="complementary" aria-label="AI sales insight">
+                  <div className="ai-insight-header">
+                    <span className="ai-insight-label">✦ AI Insight</span>
+                    <span className={`ai-risk-badge ai-risk-badge--${salesInsights.aiInsight.riskLevel}`}>
+                      {salesInsights.aiInsight.riskLevel} risk
+                    </span>
+                  </div>
+                  <p className="ai-insight-summary">{salesInsights.aiInsight.summary}</p>
+                  <ul className="ai-insight-bullets">
+                    {salesInsights.aiInsight.insights.map((ins, i) => (
+                      <li key={i}>{ins}</li>
+                    ))}
+                  </ul>
+                  <p className="ai-insight-recommendation">
+                    <strong>Recommendation:</strong> {salesInsights.aiInsight.recommendation}
+                  </p>
+                </div>
+              )}
+
               <div className="metrics-grid">
                 <article className="card metric-card">
-                  <h3>Total Revenue (Period)</h3>
-                  <strong>{formatCurrency(salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0), salesData.currencyCode)}</strong>
+                  <h3>Total Revenue</h3>
+                  <strong>{formatCurrency(salesInsights?.totalRevenue ?? salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0), salesData.currencyCode)}</strong>
                 </article>
+                {salesInsights && salesInsights.covers > 0 && (
+                  <article className="card metric-card">
+                    <h3>Covers Sold</h3>
+                    <strong>{Math.round(salesInsights.covers).toLocaleString()}</strong>
+                  </article>
+                )}
+                {salesInsights && salesInsights.netProfit !== 0 && (
+                  <article className="card metric-card">
+                    <h3>Net Profit</h3>
+                    <strong>{formatCurrency(salesInsights.netProfit, salesData.currencyCode)}</strong>
+                    <span className="metric-card__sub">{salesInsights.profitMargin.toFixed(1)}% margin</span>
+                  </article>
+                )}
                 <article className="card metric-card">
-                  <h3>Records Processed</h3>
-                  <strong>{salesData.monthly.reduce((sum, m) => sum + m.recordCount, 0)}</strong>
-                </article>
-                <article className="card metric-card">
-                  <h3>Top Category</h3>
-                  <strong>{salesData.categories.length > 0 ? salesData.categories[0].categoryName : "N/A"}</strong>
+                  <h3>Top Channel</h3>
+                  <strong>
+                    {(salesInsights?.revenueComponents?.[0]?.name) ?? (salesData.categories.length > 0 ? salesData.categories[0].categoryName : "N/A")}
+                  </strong>
                 </article>
               </div>
 
-              <div className="chart-grid">
+              <div className="chart-grid chart-grid--doughnuts">
                 {salesCategoryDistributionChart && (
                   <article className="card">
-                    <h3>Revenue by Category</h3>
-                    <Doughnut data={salesCategoryDistributionChart} />
+                    <h3>Revenue Composition</h3>
+                    <p className="chart-subtitle">Where revenue comes from</p>
+                    <Doughnut
+                      data={salesCategoryDistributionChart}
+                      options={{ plugins: { legend: { position: "bottom" } } }}
+                    />
                   </article>
                 )}
-                {salesMonthlyChart && (
+                {salesProfitCompositionChart && (
                   <article className="card">
-                    <h3>Monthly Revenue (Stacked)</h3>
-                    <Bar 
-                      data={salesMonthlyChart} 
-                      options={{
-                        scales: {
-                          x: { stacked: true },
-                          y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } }
-                        }
-                      }}
+                    <h3>Profit Composition</h3>
+                    <p className="chart-subtitle">How net profit is calculated</p>
+                    <Doughnut
+                      data={salesProfitCompositionChart}
+                      options={{ plugins: { legend: { position: "bottom" } } }}
                     />
                   </article>
                 )}
               </div>
+
+              {salesMonthlyChart && (
+                <article className="card">
+                  <h3>Monthly Revenue (Stacked)</h3>
+                  <Bar
+                    data={salesMonthlyChart}
+                    options={{
+                      scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                      },
+                    }}
+                  />
+                </article>
+              )}
 
               {/* Drill-down table */}
               <article className="card analytics-drilldown-card">
@@ -621,14 +774,13 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                       const trendInfo = salesData.trends.find((t) => t.categoryName === cat.categoryName);
                       const isUp = trendInfo?.trend === "up";
                       const isDown = trendInfo?.trend === "down";
-                      const trendColor = isUp ? "#03624c" : isDown ? "#b64d1a" : "inherit";
                       
                       return (
                         <tr key={cat.categoryName}>
                           <td>{cat.categoryName}</td>
                           <td>{formatCurrency(cat.totalValue, salesData.currencyCode)}</td>
                           <td>{cat.percentage.toFixed(1)}%</td>
-                          <td style={{ color: trendColor }}>
+                          <td className={`trend-cell trend-cell--${isUp ? "up" : isDown ? "down" : "flat"}`}>
                             {trendInfo ? `${trendInfo.trendPercentage > 0 ? "+" : ""}${trendInfo.trendPercentage}%` : "N/A"}
                           </td>
                         </tr>

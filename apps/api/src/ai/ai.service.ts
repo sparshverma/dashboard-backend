@@ -48,7 +48,32 @@ export type DashboardAnalysisResult = {
 type CachedDashboardAnalysisEnvelope = {
   _system?: {
     dashboardAnalysis?: DashboardAnalysisResult;
+    salesInsight?: SalesInsightResult;
   };
+};
+
+export type SalesInsightInput = {
+  tenantId: string;
+  currencyCode: string;
+  periodLabel: string;
+  totalRevenue: number;
+  covers: number;
+  netProfit: number;
+  profitMargin: number;
+  foodCostPct: number;
+  laborCostPct: number;
+  revenueComponents: Array<{ name: string; value: number; percentage: number }>;
+};
+
+export type SalesInsightResult = {
+  model: string;
+  summary: string;
+  insights: string[];
+  recommendation: string;
+  riskLevel: "low" | "medium" | "high";
+  source: "openai" | "heuristic";
+  generatedAt: string;
+  currencyCode: string;
 };
 
 @Injectable()
@@ -172,6 +197,172 @@ export class AiService {
     const analysis = generated ?? this.buildHeuristicDashboardAnalysis(input);
     await this.cacheDashboardAnalysis(input.tenantId, analysis);
     return analysis;
+  }
+
+  async buildSalesInsightAnalysis(
+    input: SalesInsightInput,
+    options?: { forceRefresh?: boolean },
+  ): Promise<SalesInsightResult> {
+    if (!options?.forceRefresh) {
+      const cached = await this.getCachedSalesInsight(input.tenantId);
+      if (cached && cached.currencyCode === input.currencyCode && this.isFresh(cached.generatedAt)) {
+        return cached;
+      }
+    }
+
+    const generated = await this.generateOpenAiSalesInsight(input);
+    const result = generated ?? this.buildHeuristicSalesInsight(input);
+    await this.cacheSalesInsight(input.tenantId, result);
+    return result;
+  }
+
+  private async getCachedSalesInsight(tenantId: string): Promise<SalesInsightResult | null> {
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { answers: true },
+    });
+
+    if (!session?.answers || typeof session.answers !== "object" || Array.isArray(session.answers)) {
+      return null;
+    }
+
+    const cached = (session.answers as CachedDashboardAnalysisEnvelope)._system?.salesInsight;
+    if (!cached || typeof cached !== "object") return null;
+    return this.isSalesInsightResult(cached) ? cached : null;
+  }
+
+  private async cacheSalesInsight(tenantId: string, result: SalesInsightResult) {
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { id: true, answers: true },
+    });
+
+    if (!session) return;
+
+    const existingAnswers =
+      session.answers && typeof session.answers === "object" && !Array.isArray(session.answers)
+        ? ({ ...(session.answers as Record<string, unknown>) } satisfies Record<string, unknown>)
+        : {};
+
+    const existingSystem =
+      existingAnswers._system && typeof existingAnswers._system === "object" && !Array.isArray(existingAnswers._system)
+        ? ({ ...(existingAnswers._system as Record<string, unknown>) } satisfies Record<string, unknown>)
+        : {};
+
+    await this.prisma.onboardingSession.update({
+      where: { id: session.id },
+      data: {
+        answers: {
+          ...existingAnswers,
+          _system: { ...existingSystem, salesInsight: result },
+        },
+      },
+    });
+  }
+
+  private async generateOpenAiSalesInsight(input: SalesInsightInput): Promise<SalesInsightResult | null> {
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) {
+      this.logger.debug(`OpenAI sales insight skipped for tenant ${input.tenantId}: OPENAI_API_KEY not configured.`);
+      return null;
+    }
+
+    this.logger.log(`OpenAI sales insight requested for tenant ${input.tenantId} | model=${this.openAiModel}`);
+
+    try {
+      const response = await axios.post(
+        `${this.openAiBaseUrl}/chat/completions`,
+        {
+          model: this.openAiModel,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are a concise restaurant business analyst. Return JSON only with keys: summary (1 sentence, max 20 words), insights (array of exactly 3 strings, max 12 words each), recommendation (1 actionable sentence, max 15 words), riskLevel (low|medium|high). Use plain language a non-technical business owner understands. All money in the provided currency.",
+            },
+            {
+              role: "user",
+              content: JSON.stringify({
+                currency: input.currencyCode,
+                period: input.periodLabel,
+                totalRevenue: input.totalRevenue,
+                covers: input.covers,
+                netProfit: input.netProfit,
+                profitMargin: `${input.profitMargin.toFixed(1)}%`,
+                foodCostPercent: `${input.foodCostPct.toFixed(1)}%`,
+                laborCostPercent: `${input.laborCostPct.toFixed(1)}%`,
+                revenueByChannel: input.revenueComponents.map((c) => ({
+                  channel: c.name,
+                  revenue: c.value,
+                  share: `${c.percentage.toFixed(1)}%`,
+                })),
+              }),
+            },
+          ],
+        },
+        {
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          timeout: Number(process.env.OPENAI_ANALYSIS_TIMEOUT_MS || 12000),
+        },
+      );
+
+      const content = response.data?.choices?.[0]?.message?.content;
+      const parsed = this.parseJsonObject(content);
+      if (!parsed) return null;
+
+      const summary = this.toSingleLineString(parsed.summary);
+      const insights = this.toStringArray(parsed.insights, 3);
+      const recommendation = this.toSingleLineString(parsed.recommendation);
+      const riskLevel = this.toRiskLevel(parsed.riskLevel);
+
+      if (!summary || insights.length === 0 || !recommendation || !riskLevel) return null;
+
+      this.logger.log(`OpenAI sales insight succeeded for tenant ${input.tenantId}`);
+      return { model: this.openAiModel, summary, insights, recommendation, riskLevel, source: "openai", generatedAt: new Date().toISOString(), currencyCode: input.currencyCode };
+    } catch (error) {
+      this.logger.warn(`OpenAI sales insight fell back to heuristics for tenant ${input.tenantId}: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  private buildHeuristicSalesInsight(input: SalesInsightInput): SalesInsightResult {
+    const { currencyCode, totalRevenue, covers, netProfit, profitMargin, foodCostPct, laborCostPct, revenueComponents } = input;
+    const topChannel = revenueComponents.length > 0 ? revenueComponents.sort((a, b) => b.value - a.value)[0] : null;
+    const riskLevel: SalesInsightResult["riskLevel"] = profitMargin >= 15 ? "low" : profitMargin >= 5 ? "medium" : "high";
+
+    return {
+      model: "heuristic-sales-v1",
+      summary: `Revenue of ${this.formatCurrency(totalRevenue, currencyCode)} across ${covers} covers yielded a ${profitMargin.toFixed(1)}% profit margin.`,
+      insights: [
+        topChannel ? `${topChannel.name} drives ${topChannel.percentage.toFixed(0)}% of total revenue.` : "Revenue is spread across multiple channels.",
+        `Food cost is ${foodCostPct.toFixed(1)}% and labor cost is ${laborCostPct.toFixed(1)}% of revenue.`,
+        `Net profit is ${this.formatCurrency(netProfit, currencyCode)} for this period.`,
+      ],
+      recommendation: profitMargin < 10
+        ? "Review food and labor costs to improve profit margin."
+        : topChannel && topChannel.percentage > 70
+          ? `Diversify revenue beyond ${topChannel.name} to reduce channel risk.`
+          : "Maintain current cost structure and focus on volume growth.",
+      riskLevel,
+      source: "heuristic",
+      generatedAt: new Date().toISOString(),
+      currencyCode,
+    };
+  }
+
+  private isSalesInsightResult(value: unknown): value is SalesInsightResult {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const c = value as Partial<SalesInsightResult>;
+    return (
+      typeof c.model === "string" &&
+      typeof c.summary === "string" &&
+      Array.isArray(c.insights) &&
+      typeof c.recommendation === "string" &&
+      typeof c.generatedAt === "string" &&
+      typeof c.currencyCode === "string" &&
+      (c.riskLevel === "low" || c.riskLevel === "medium" || c.riskLevel === "high")
+    );
   }
 
   private async cacheDashboardAnalysis(tenantId: string, analysis: DashboardAnalysisResult) {

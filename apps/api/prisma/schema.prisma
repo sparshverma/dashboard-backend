@@ -323,15 +323,19 @@ model HiringAggregate {
 }
 
 model SalesRecord {
-  id         String                @id @default(uuid())
-  tenantId   String
-  externalId String
-  recordDate DateTime
-  totalValue Float                 @default(0)
-  metadata   Json?
-  createdAt  DateTime              @default(now())
-  updatedAt  DateTime              @updatedAt
-  categories SalesRecordCategory[]
+  id           String                @id @default(uuid())
+  tenantId     String
+  externalId   String
+  recordDate   DateTime
+  totalValue   Float                 @default(0)
+  covers       Float?
+  foodCostPct  Float?
+  laborCostPct Float?
+  netProfit    Float?
+  metadata     Json?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  categories   SalesRecordCategory[]
 
   @@unique([tenantId, externalId])
   @@index([tenantId, recordDate])

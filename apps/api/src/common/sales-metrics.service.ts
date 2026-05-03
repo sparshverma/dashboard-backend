@@ -241,6 +241,103 @@ export class SalesMetricsService {
       .sort((a, b) => b.totalValue - a.totalValue);
   }
 
+  buildInsightsSummary(records: SalesRecordMetric[]): SalesInsightsSummary {
+    if (records.length === 0) {
+      return {
+        totalRevenue: 0, covers: 0, netProfit: 0, profitMargin: 0,
+        foodCostPct: 0, laborCostPct: 0, foodCostAmount: 0, laborCostAmount: 0,
+        revenueComponents: [], profitComponents: [],
+      };
+    }
+
+    let totalRevenue = 0;
+    let totalCovers = 0;
+    let totalFoodCostAmount = 0;
+    let totalLaborCostAmount = 0;
+    let totalNetProfit = 0;
+    let hasNetProfitColumn = false;
+    const categoryTotals = new Map<string, number>();
+
+    for (const record of records) {
+      totalRevenue += record.totalValue;
+      totalCovers += record.covers ?? 0;
+
+      const rawFoodPct = record.foodCostPct ?? 0;
+      const rawLaborPct = record.laborCostPct ?? 0;
+      // Normalise: values > 1 are treated as whole-number percentages (e.g. 28.5 = 28.5%),
+      // values <= 1 are treated as fractional (e.g. 0.285 = 28.5%)
+      const foodFraction = rawFoodPct > 1 ? rawFoodPct / 100 : rawFoodPct;
+      const laborFraction = rawLaborPct > 1 ? rawLaborPct / 100 : rawLaborPct;
+      totalFoodCostAmount += foodFraction * record.totalValue;
+      totalLaborCostAmount += laborFraction * record.totalValue;
+
+      if (record.netProfit !== null && record.netProfit !== undefined) {
+        totalNetProfit += record.netProfit;
+        hasNetProfitColumn = true;
+      }
+
+      for (const cat of record.categories) {
+        categoryTotals.set(cat.categoryName, (categoryTotals.get(cat.categoryName) ?? 0) + cat.value);
+      }
+    }
+
+    if (!hasNetProfitColumn) {
+      totalNetProfit = totalRevenue - totalFoodCostAmount - totalLaborCostAmount;
+    }
+
+    const profitMargin = totalRevenue > 0 ? (totalNetProfit / totalRevenue) * 100 : 0;
+    const avgFoodCostPct = totalRevenue > 0 ? (totalFoodCostAmount / totalRevenue) * 100 : 0;
+    const avgLaborCostPct = totalRevenue > 0 ? (totalLaborCostAmount / totalRevenue) * 100 : 0;
+
+    const revenueComponents = [...categoryTotals.entries()]
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({
+        name,
+        value,
+        percentage: totalRevenue > 0 ? (value / totalRevenue) * 100 : 0,
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    const profitComponents: SalesInsightsSummary["profitComponents"] = [];
+    if (totalFoodCostAmount > 0) {
+      profitComponents.push({
+        name: "Food Cost",
+        value: totalFoodCostAmount,
+        percentage: totalRevenue > 0 ? (totalFoodCostAmount / totalRevenue) * 100 : 0,
+        type: "cost",
+      });
+    }
+    if (totalLaborCostAmount > 0) {
+      profitComponents.push({
+        name: "Labor Cost",
+        value: totalLaborCostAmount,
+        percentage: totalRevenue > 0 ? (totalLaborCostAmount / totalRevenue) * 100 : 0,
+        type: "cost",
+      });
+    }
+    if (totalNetProfit > 0) {
+      profitComponents.push({
+        name: "Net Profit",
+        value: totalNetProfit,
+        percentage: totalRevenue > 0 ? (totalNetProfit / totalRevenue) * 100 : 0,
+        type: "profit",
+      });
+    }
+
+    return {
+      totalRevenue,
+      covers: totalCovers,
+      netProfit: totalNetProfit,
+      profitMargin,
+      foodCostPct: avgFoodCostPct,
+      laborCostPct: avgLaborCostPct,
+      foodCostAmount: totalFoodCostAmount,
+      laborCostAmount: totalLaborCostAmount,
+      revenueComponents,
+      profitComponents,
+    };
+  }
+
   buildCategoryTrends(records: SalesRecordMetric[]): CategoryTrend[] {
     const categoryMonths = new Map<string, Map<string, number>>();
 
@@ -274,7 +371,24 @@ export class SalesMetricsService {
 type SalesRecordMetric = {
   recordDate: Date;
   totalValue: number;
+  covers?: number | null;
+  foodCostPct?: number | null;
+  laborCostPct?: number | null;
+  netProfit?: number | null;
   categories: Array<{ categoryName: string; value: number }>;
+};
+
+export type SalesInsightsSummary = {
+  totalRevenue: number;
+  covers: number;
+  netProfit: number;
+  profitMargin: number;
+  foodCostPct: number;
+  laborCostPct: number;
+  foodCostAmount: number;
+  laborCostAmount: number;
+  revenueComponents: Array<{ name: string; value: number; percentage: number }>;
+  profitComponents: Array<{ name: string; value: number; percentage: number; type: "cost" | "profit" }>;
 };
 
 type MonthlyBreakdown = {

@@ -35,7 +35,7 @@ describe("SalesService", () => {
       byMonth: [],
     }),
   };
-  const service = new SalesService(prismaMock as never, ingestionMock as never, salesSyncMock as never, salesMetricsMock as never);
+  const service = new SalesService(prismaMock as never, ingestionMock as never, salesSyncMock as never, salesMetricsMock as never, null as never);
 
   afterEach(() => {
     jest.clearAllMocks();

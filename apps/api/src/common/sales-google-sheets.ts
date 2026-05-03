@@ -360,6 +360,10 @@ export async function persistSalesRecords(
       update: {
         recordDate: record.recordDate,
         totalValue: record.totalValue,
+        covers: record.covers ?? null,
+        foodCostPct: record.foodCostPct ?? null,
+        laborCostPct: record.laborCostPct ?? null,
+        netProfit: record.netProfit ?? null,
         metadata: sanitizeMetadata({
           rawRow: record.rawRow,
           currencyCode: parsed.currencyCode,
@@ -371,6 +375,10 @@ export async function persistSalesRecords(
         externalId: record.externalId,
         recordDate: record.recordDate,
         totalValue: record.totalValue,
+        covers: record.covers ?? null,
+        foodCostPct: record.foodCostPct ?? null,
+        laborCostPct: record.laborCostPct ?? null,
+        netProfit: record.netProfit ?? null,
         metadata: sanitizeMetadata({
           rawRow: record.rawRow,
           currencyCode: parsed.currencyCode,

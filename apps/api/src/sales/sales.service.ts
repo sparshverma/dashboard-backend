@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
 import { SalesSyncService } from "../common/sales-sync.service";
 import { SalesMetricsService } from "../common/sales-metrics.service";
+import { AiService, SalesInsightResult } from "../ai/ai.service";
 
 type IngestLeadInput = {
   source: string;
@@ -15,6 +16,8 @@ type IngestLeadInput = {
 
 type ExportFormat = "csv" | "json";
 
+type SalesRecordRow = Prisma.SalesRecordGetPayload<{ include: { categories: true } }>;
+
 @Injectable()
 export class SalesService {
   constructor(
@@ -22,6 +25,7 @@ export class SalesService {
     private readonly ingestion: IngestionService,
     private readonly salesSync: SalesSyncService,
     private readonly salesMetrics: SalesMetricsService,
+    private readonly ai: AiService,
   ) {}
 
   async ingest(tenantId: string, leads: IngestLeadInput[]): Promise<IngestionResult> {
@@ -120,7 +124,7 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    let records: any[] = [];
+    let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
         where: where as Prisma.SalesRecordWhereInput,
@@ -149,7 +153,7 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    let records: any[] = [];
+    let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
         where: where as Prisma.SalesRecordWhereInput,
@@ -178,7 +182,7 @@ export class SalesService {
       if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
     }
 
-    let records: any[] = [];
+    let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
         where: where as Prisma.SalesRecordWhereInput,
@@ -190,6 +194,70 @@ export class SalesService {
     }
     
     return this.salesMetrics.buildCategoryTrends(records);
+  }
+
+  async insights(tenantId: string, filters: { dateFrom?: string; dateTo?: string; preset?: string } = {}) {
+    let syncError: string | null = null;
+    try {
+      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
+    } catch (syncErr: unknown) {
+      const e = syncErr as { code?: string; message?: string };
+      syncError = e.message ?? "Sync failed";
+    }
+
+    const where: Record<string, unknown> = { tenantId };
+    if (filters.dateFrom || filters.dateTo) {
+      where.recordDate = {};
+      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+    }
+
+    let records: SalesRecordRow[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where: where as Prisma.SalesRecordWhereInput,
+        include: { categories: true },
+      });
+    } catch (error) {
+      console.error(`[SalesService] insights findMany failed for tenant ${tenantId}:`, error);
+      return { ok: false, error: "Data fetch failed" };
+    }
+
+    const summary = this.salesMetrics.buildInsightsSummary(records);
+
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { answers: true },
+    });
+    const answers = session?.answers as Record<string, unknown> | null;
+    const salesStep = answers?.["sales-required"] as Record<string, unknown> | null;
+    const currencyCode = (salesStep?.currency as string | null) ?? "INR";
+
+    const periodLabel = filters.preset
+      ? filters.preset
+      : filters.dateFrom && filters.dateTo
+        ? `${filters.dateFrom} to ${filters.dateTo}`
+        : "All time";
+
+    let aiInsight: SalesInsightResult | null = null;
+    try {
+      aiInsight = await this.ai.buildSalesInsightAnalysis({
+        tenantId,
+        currencyCode,
+        periodLabel,
+        totalRevenue: summary.totalRevenue,
+        covers: summary.covers,
+        netProfit: summary.netProfit,
+        profitMargin: summary.profitMargin,
+        foodCostPct: summary.foodCostPct,
+        laborCostPct: summary.laborCostPct,
+        revenueComponents: summary.revenueComponents,
+      });
+    } catch (aiErr) {
+      console.error(`[SalesService] AI insight failed for tenant ${tenantId}:`, aiErr);
+    }
+
+    return { ok: true, syncError, currencyCode, ...summary, aiInsight };
   }
 
   async schema(tenantId: string) {

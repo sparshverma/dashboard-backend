@@ -137,6 +137,17 @@ export class SalesController {
     return this.sales.categoryTrends(req.tenantId, { dateFrom, dateTo });
   }
 
+  @Get("insights")
+  @Roles("owner", "admin", "member")
+  insights(
+    @Req() req: TenantRequest,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+    @Query("preset") preset?: string,
+  ) {
+    return this.sales.insights(req.tenantId, { dateFrom, dateTo, preset });
+  }
+
   @Get("schema")
   @Roles("owner", "admin", "member")
   schema(@Req() req: TenantRequest) {

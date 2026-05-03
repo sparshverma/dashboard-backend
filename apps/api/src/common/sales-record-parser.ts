@@ -21,6 +21,10 @@ export type ParsedSalesRecord = {
   recordDate: Date;
   categoryValues: Record<string, number>;
   totalValue: number;
+  covers: number | null;
+  foodCostPct: number | null;
+  laborCostPct: number | null;
+  netProfit: number | null;
   rawRow: unknown[];
 };
 
@@ -28,6 +32,10 @@ export type ParsedSalesSheet = {
   categories: string[];
   totalColumn: string | null;
   dateColumn: string | null;
+  coversColumn: string | null;
+  foodCostColumn: string | null;
+  laborCostColumn: string | null;
+  netProfitColumn: string | null;
   currencyCode: string | null;
   currencySymbol: string | null;
   currencyDisplayName: string | null;
@@ -75,6 +83,32 @@ const TOTAL_ALIASES = new Set([
   "amount",
 ]);
 
+// Covers / units sold (flexible naming across industries)
+const COVERS_ALIASES = new Set([
+  "covers", "pax", "guests", "guestcount", "headcount", "units",
+  "customers", "packs", "noofcovers", "numberofcovers", "guestpax",
+  "unitssold", "itemssold", "quantitysold",
+]);
+
+// Food / goods cost — stored as percentage (0-100 scale) or actual amount
+const FOOD_COST_ALIASES = new Set([
+  "foodcost", "foodcostpercent", "foodcosts", "fc", "cogs",
+  "costofgoods", "goodsreceived", "materialcost", "ingredients",
+  "foodandbeverage", "fbcost", "beveragecost",
+]);
+
+// Labour cost — stored as percentage or actual amount
+const LABOR_COST_ALIASES = new Set([
+  "laborcost", "labourcost", "laborcostpercent", "labourcostpercent",
+  "lc", "staffcost", "wagescost", "wages", "salary",
+  "employeesalary", "staffexpense", "labourc", "laborcosts", "labourcosts",
+]);
+
+// Net profit column (already calculated in the sheet)
+const NET_PROFIT_ALIASES = new Set([
+  "netprofit", "profit", "np", "netsurplus",
+]);
+
 const SKIP_ALIASES = new Set([
   ...ID_ALIASES,
   "notes",
@@ -83,26 +117,17 @@ const SKIP_ALIASES = new Set([
   "description",
   "remark",
   "remarks",
-  // Operational / non-revenue metrics (Pipeline Analyst: segment cleanly)
-  "covers",
-  "pax",
-  "guests",
-  "guestcount",
-  "headcount",
+  // Average spend is a derived KPI, not a revenue or cost figure
   "avgspend",
   "averagespend",
   "avgcheck",
   "averagecheck",
-  "foodcost",
-  "laborcost",
+  // These are meaningful but calculated; skip from category revenue
   "costpercent",
   "costpercentage",
   "margin",
   "marginpercent",
-  // Profit columns should be skipped — they are derived, not revenue
-  "netprofit",
   "grossprofit",
-  "profit",
   "ebitda",
   "operatingprofit",
 ]);
@@ -128,7 +153,7 @@ type ColumnClassification = {
   index: number;
   originalName: string;
   normalizedName: string;
-  role: "date" | "id" | "total" | "category" | "skip";
+  role: "date" | "id" | "total" | "category" | "covers" | "foodcost" | "laborcost" | "netprofit" | "skip";
 };
 
 function classifyColumns(headerRow: unknown[]): ColumnClassification[] {
@@ -144,6 +169,14 @@ function classifyColumns(headerRow: unknown[]): ColumnClassification[] {
       role = "id";
     } else if (TOTAL_ALIASES.has(normalized)) {
       role = "total";
+    } else if (COVERS_ALIASES.has(normalized)) {
+      role = "covers";
+    } else if (FOOD_COST_ALIASES.has(normalized)) {
+      role = "foodcost";
+    } else if (LABOR_COST_ALIASES.has(normalized)) {
+      role = "laborcost";
+    } else if (NET_PROFIT_ALIASES.has(normalized)) {
+      role = "netprofit";
     } else if (SKIP_ALIASES.has(normalized) || normalized.length === 0) {
       role = "skip";
     } else if (normalized.endsWith("percent") || original.endsWith("%")) {
@@ -345,6 +378,10 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       categories: [],
       totalColumn: null,
       dateColumn: null,
+      coversColumn: null,
+      foodCostColumn: null,
+      laborCostColumn: null,
+      netProfitColumn: null,
       currencyCode: detectedCurrency?.code ?? null,
       currencySymbol: detectedCurrency?.symbol ?? null,
       currencyDisplayName: detectedCurrency?.displayName ?? null,
@@ -367,6 +404,10 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       categories: [],
       totalColumn: null,
       dateColumn: null,
+      coversColumn: null,
+      foodCostColumn: null,
+      laborCostColumn: null,
+      netProfitColumn: null,
       currencyCode: detectedCurrency?.code ?? null,
       currencySymbol: detectedCurrency?.symbol ?? null,
       currencyDisplayName: detectedCurrency?.displayName ?? null,
@@ -381,6 +422,10 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
   const dateCol = columns.find((c) => c.role === "date") ?? null;
   const idCol = columns.find((c) => c.role === "id") ?? null;
   const totalCol = columns.find((c) => c.role === "total") ?? null;
+  const coversCol = columns.find((c) => c.role === "covers") ?? null;
+  const foodCostCol = columns.find((c) => c.role === "foodcost") ?? null;
+  const laborCostCol = columns.find((c) => c.role === "laborcost") ?? null;
+  const netProfitCol = columns.find((c) => c.role === "netprofit") ?? null;
   const categoryCols = columns.filter((c) => c.role === "category");
 
   const categoryNames = categoryCols.map((c) => c.originalName);
@@ -429,26 +474,40 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       ? parseNumericValue(row[totalCol.index])
       : computedTotal;
 
-    // If there's a total column, also store it as a category for display
-    if (totalCol) {
-      categoryValues[totalCol.originalName] = totalValue;
-    }
+    // Extract operational/cost fields — stored separately, NOT as revenue categories
+    const coversRaw = coversCol ? parseNumericValue(row[coversCol.index]) : null;
+    const covers = coversRaw !== null && coversRaw > 0 ? coversRaw : null;
+
+    const foodCostRaw = foodCostCol ? parseNumericValue(row[foodCostCol.index]) : null;
+    const foodCostPct = foodCostRaw !== null && foodCostRaw > 0 ? foodCostRaw : null;
+
+    const laborCostRaw = laborCostCol ? parseNumericValue(row[laborCostCol.index]) : null;
+    const laborCostPct = laborCostRaw !== null && laborCostRaw > 0 ? laborCostRaw : null;
+
+    const netProfitRaw = netProfitCol ? parseNumericValue(row[netProfitCol.index]) : null;
+    const netProfit = netProfitRaw !== null ? netProfitRaw : null;
 
     records.push({
       externalId,
       recordDate,
       categoryValues,
       totalValue,
+      covers,
+      foodCostPct,
+      laborCostPct,
+      netProfit,
       rawRow: row,
     });
   }
 
   return {
-    categories: totalCol
-      ? [...categoryNames, totalCol.originalName]
-      : categoryNames,
+    categories: categoryNames,
     totalColumn: totalCol?.originalName ?? null,
     dateColumn: dateCol?.originalName ?? null,
+    coversColumn: coversCol?.originalName ?? null,
+    foodCostColumn: foodCostCol?.originalName ?? null,
+    laborCostColumn: laborCostCol?.originalName ?? null,
+    netProfitColumn: netProfitCol?.originalName ?? null,
     currencyCode: detectedCurrency?.code ?? null,
     currencySymbol: detectedCurrency?.symbol ?? null,
     currencyDisplayName: detectedCurrency?.displayName ?? null,
@@ -489,6 +548,10 @@ function parseFallbackSheet(
       recordDate,
       categoryValues,
       totalValue,
+      covers: null,
+      foodCostPct: null,
+      laborCostPct: null,
+      netProfit: null,
       rawRow: row,
     });
   }
@@ -499,6 +562,10 @@ function parseFallbackSheet(
     categories: categoryNames,
     totalColumn: null,
     dateColumn: null,
+    coversColumn: null,
+    foodCostColumn: null,
+    laborCostColumn: null,
+    netProfitColumn: null,
     currencyCode: detectedCurrency?.code ?? null,
     currencySymbol: detectedCurrency?.symbol ?? null,
     currencyDisplayName: detectedCurrency?.displayName ?? null,
