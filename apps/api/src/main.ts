@@ -142,7 +142,18 @@ async function bootstrap() {
   ];
 
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      if (allowedOrigins.includes(origin) || dynamicOriginMatchers.some((re) => re.test(origin))) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS: origin not allowed: ${origin}`));
+      }
+    },
     credentials: true,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "x-tenant-id", "x-role"],

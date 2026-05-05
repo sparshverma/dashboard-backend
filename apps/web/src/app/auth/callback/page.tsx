@@ -44,6 +44,48 @@ export default function AuthCallbackPage() {
       const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
 
       try {
+        const bridgeToken = params.get("bridge_token");
+
+        if (bridgeToken) {
+          const response = await fetchWithTimeout(
+            `${authApiBase}/auth/exchange-bridge-token/${encodeURIComponent(bridgeToken)}`,
+            {
+              method: "GET",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+            },
+            CALLBACK_TIMEOUT_MS,
+          );
+
+          if (!response.ok) {
+            throw new Error(`Bridge token exchange failed with ${response.status}`);
+          }
+
+          const responseBody = (await response.json().catch(() => null)) as {
+            tokenType?: string;
+            email?: string;
+            fullName?: string;
+            tenantId?: string;
+            role?: string;
+          } | null;
+
+          if (responseBody?.email && responseBody?.tenantId) {
+            rememberTenantForEmail(responseBody.email, responseBody.tenantId);
+          }
+
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete("bridge_token");
+          window.history.replaceState(null, "", cleanUrl.toString());
+
+          const verifiedSession = await ensureSessionProfile(true);
+          if (verifiedSession) {
+            window.location.replace(returnTo);
+            return;
+          }
+
+          throw new Error("Session verification failed after bridge token exchange");
+        }
+
         if (window.name) {
           const payload = JSON.parse(window.name) as {
             supabaseAccessToken?: string;
@@ -118,7 +160,8 @@ export default function AuthCallbackPage() {
         );
 
         if (!response.ok) {
-          throw new Error(`Refresh failed with ${response.status}`);
+          window.location.replace(`/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
+          return;
         }
 
         const refreshedTokens = (await response.json().catch(() => null)) as {
@@ -134,7 +177,8 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        throw new Error("Session verification failed after refresh");
+        window.location.replace(`/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
+        return;
       } catch (error) {
         window.name = "";
         setErrorMessage(error instanceof Error ? error.message : "Sign-in could not be completed.");

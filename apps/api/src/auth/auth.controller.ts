@@ -45,6 +45,25 @@ class SupabaseLoginDto {
   supabaseAnonKey?: string;
 }
 
+class BridgeTokenDto {
+  @IsString()
+  accessToken!: string;
+
+  @IsString()
+  tenantId!: string;
+
+  @IsIn(["owner", "admin", "member"])
+  role!: "owner" | "admin" | "member";
+
+  @IsOptional()
+  @IsString()
+  supabaseUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  supabaseAnonKey?: string;
+}
+
 @Controller("auth")
 @Throttle({ default: { limit: 60, ttl: 60_000 } })
 export class AuthController {
@@ -252,6 +271,33 @@ export class AuthController {
     const issued = await this.auth.devLogin(dto.email, dto.fullName, dto.tenantId, dto.role);
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
     return res.status(201).json(issued);
+  }
+
+  @Post("bridge-token")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async issueBridgeToken(@Body() dto: BridgeTokenDto, @Res() res: Response) {
+    const result = await this.auth.issueBridgeToken(dto.accessToken, dto.tenantId, dto.role, {
+      supabaseUrl: dto.supabaseUrl,
+      supabaseAnonKey: dto.supabaseAnonKey,
+    });
+    res.setHeader("Cache-Control", "no-store");
+    this.logger.log(`Bridge token issued (tenantId=${result.tenantId})`);
+    return res.status(201).json(result);
+  }
+
+  @Get("exchange-bridge-token/:token")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  exchangeBridgeToken(@Param("token") token: string, @Res() res: Response) {
+    const issued = this.auth.exchangeBridgeToken(token);
+    this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
+    this.logger.log(`Bridge token exchanged (tenantId=${issued.tenantId})`);
+    return res.status(200).json({
+      tokenType: issued.tokenType,
+      email: issued.email,
+      fullName: issued.fullName,
+      tenantId: issued.tenantId,
+      role: issued.role,
+    });
   }
 
   @Post("supabase-login")

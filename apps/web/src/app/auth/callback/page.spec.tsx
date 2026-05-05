@@ -115,6 +115,54 @@ describe("AuthCallbackPage", () => {
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
+  it("exchanges a bridge_token URL param, stores the tenant map, and redirects to returnTo (no tokens in body)", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tokenType: "Bearer",
+        email: "cross-device@example.com",
+        tenantId: "tenant-cross",
+        role: "admin",
+      }),
+    } as Response);
+    ensureSessionProfileMock.mockResolvedValueOnce({
+      tenantId: "tenant-cross",
+      email: "cross-device@example.com",
+    });
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...originalLocation,
+        search: "?bridge_token=abc123token&returnTo=%2Fdashboard",
+        href: "https://app.example.com/auth/callback?bridge_token=abc123token&returnTo=%2Fdashboard",
+        replace: replaceMock,
+      },
+    });
+
+    render(<AuthCallbackPage />);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/auth/exchange-bridge-token/abc123token",
+        expect.objectContaining({
+          method: "GET",
+          credentials: "include",
+        }),
+      );
+    });
+
+    expect(rememberIssuedSessionMock).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/dashboard");
+    });
+
+    expect(window.localStorage.getItem("zitboard_signup_tenant_map")).toContain("tenant-cross");
+  });
+
   it("uses refresh fallback when no bridge payload exists but the session can be restored", async () => {
     const fetchMock = vi.mocked(fetch);
     ensureSessionProfileMock

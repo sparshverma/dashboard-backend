@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import * as jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
+import { randomBytes } from "crypto";
 import { google } from "googleapis";
 import axios from "axios";
 import { AuditService } from "../audit/audit.service";
@@ -37,17 +38,21 @@ type SupabaseBridgeConfig = {
 
 const DEFAULT_TENANT_ID = "app";
 
-function normalizeOrigin(rawValue: string) {
-  return rawValue.replace(/\/+$/, "");
-}
+const BRIDGE_TOKEN_TTL_MS = 60_000;
 
-function normalizeApiBase(rawValue: string) {
-  const normalized = normalizeOrigin(rawValue);
-  return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
-}
+type BridgeTokenEntry = {
+  accessToken: string;
+  refreshToken: string;
+  email: string;
+  fullName: string;
+  tenantId: string;
+  role: UserRole;
+  expiresAt: number;
+};
 
 @Injectable()
 export class AuthService {
+  private readonly bridgeTokenStore = new Map<string, BridgeTokenEntry>();
   private readonly secret = process.env.JWT_SECRET || "replace_me";
   private readonly publicSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   private readonly publicSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
@@ -620,5 +625,69 @@ export class AuthService {
       throw new UnauthorizedException("Invalid or expired token");
     }
   }
-}
 
+  async issueBridgeToken(supabaseAccessToken: string, tenantId: string, role: UserRole, bridgeConfig?: SupabaseBridgeConfig) {
+    const profile = await this.getSupabaseUser(supabaseAccessToken, bridgeConfig);
+    const resolvedTenantId = await this.resolveTenantIdForSupabaseLogin(profile.email, tenantId);
+    await this.ensureTenantMembership(profile.email, profile.fullName, resolvedTenantId, role);
+    const issued = this.issueTokens(profile.email, profile.fullName, resolvedTenantId, role);
+
+    const token = randomBytes(32).toString("hex");
+    this.bridgeTokenStore.set(token, {
+      accessToken: issued.accessToken,
+      refreshToken: issued.refreshToken,
+      email: profile.email,
+      fullName: profile.fullName,
+      tenantId: resolvedTenantId,
+      role,
+      expiresAt: Date.now() + BRIDGE_TOKEN_TTL_MS,
+    });
+
+    this.purgeStaleBridgeTokens();
+
+    await this.audit.log({
+      tenantId: resolvedTenantId,
+      actorEmail: profile.email,
+      action: "auth.bridge.token.issued",
+      resource: "auth",
+      outcome: "success",
+      details: "One-time bridge token issued for cross-device session handoff",
+    });
+
+    return { bridgeToken: token, email: profile.email, tenantId: resolvedTenantId };
+  }
+
+  exchangeBridgeToken(token: string) {
+    const entry = this.bridgeTokenStore.get(token);
+
+    if (!entry) {
+      throw new UnauthorizedException("Bridge token not found or already used");
+    }
+
+    if (Date.now() > entry.expiresAt) {
+      this.bridgeTokenStore.delete(token);
+      throw new UnauthorizedException("Bridge token has expired");
+    }
+
+    this.bridgeTokenStore.delete(token);
+
+    return {
+      accessToken: entry.accessToken,
+      refreshToken: entry.refreshToken,
+      tokenType: "Bearer" as const,
+      email: entry.email,
+      fullName: entry.fullName,
+      tenantId: entry.tenantId,
+      role: entry.role,
+    };
+  }
+
+  private purgeStaleBridgeTokens() {
+    const now = Date.now();
+    for (const [key, entry] of this.bridgeTokenStore) {
+      if (now > entry.expiresAt) {
+        this.bridgeTokenStore.delete(key);
+      }
+    }
+  }
+}
