@@ -40,6 +40,8 @@ jobs:
         run: pnpm install --frozen-lockfile=false
       - name: Run targeted resilience + analytics tests
         working-directory: apps/api
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           npx jest --no-coverage --runInBand \
             src/common/analytics-resilience.filter.spec.ts \

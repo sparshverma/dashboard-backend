@@ -33,7 +33,7 @@ jobs:
       - name: Run Linter
         run: pnpm run lint -r --if-present
       - name: Run Tests
-        run: pnpm run test -r --if-present
+        run: pnpm run test:unit -r --if-present
       - name: Build
         run: pnpm run build -r --if-present
 

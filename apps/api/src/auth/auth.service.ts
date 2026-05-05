@@ -38,6 +38,15 @@ type SupabaseBridgeConfig = {
 
 const DEFAULT_TENANT_ID = "app";
 
+function normalizeOrigin(rawValue: string) {
+  return rawValue.replace(/\/+$/, "");
+}
+
+function normalizeApiBase(rawValue: string) {
+  const normalized = normalizeOrigin(rawValue);
+  return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
+}
+
 const BRIDGE_TOKEN_TTL_MS = 60_000;
 
 type BridgeTokenEntry = {
