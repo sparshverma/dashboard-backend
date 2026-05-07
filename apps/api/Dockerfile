@@ -1,10 +1,10 @@
 FROM node:22-alpine AS base
 WORKDIR /app
 RUN apk add --no-cache openssl openssl-dev
-COPY package.json tsconfig.json nest-cli.json .npmrc ./
+COPY package.json tsconfig.json nest-cli.json pnpm-workspace.yaml ./
 COPY prisma ./prisma
 COPY src ./src
-RUN npm install -g pnpm && pnpm install --no-frozen-lockfile
+RUN npm install -g pnpm@10.4.1 && pnpm install --no-frozen-lockfile
 
 # prisma generate only needs a non-empty URL to satisfy schema validation.
 # The real DATABASE_URL is injected at runtime via Azure Container App secrets.

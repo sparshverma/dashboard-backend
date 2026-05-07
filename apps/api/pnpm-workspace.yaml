@@ -1,0 +1,9 @@
+# Standalone workspace config for Docker builds.
+# When Docker copies only apps/api, pnpm has no access to the root pnpm-workspace.yaml.
+# This file mirrors the onlyBuiltDependencies list from the root so Prisma and NestJS
+# postinstall scripts are allowed to run during `pnpm install` inside the container.
+onlyBuiltDependencies:
+  - "@nestjs/core"
+  - "@prisma/client"
+  - "@prisma/engines"
+  - prisma
