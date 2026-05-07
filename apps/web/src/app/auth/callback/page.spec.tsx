@@ -115,12 +115,14 @@ describe("AuthCallbackPage", () => {
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
-  it("exchanges a bridge_token URL param, stores the tenant map, and redirects to returnTo (no tokens in body)", async () => {
+  it("exchanges a bridge_token URL param, stores session + tenant map, and redirects to returnTo", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
       json: async () => ({
+        accessToken: "access-token-value",
+        refreshToken: "refresh-token-value",
         tokenType: "Bearer",
         email: "cross-device@example.com",
         tenantId: "tenant-cross",
@@ -154,7 +156,14 @@ describe("AuthCallbackPage", () => {
       );
     });
 
-    expect(rememberIssuedSessionMock).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(rememberIssuedSessionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accessToken: "access-token-value",
+          refreshToken: "refresh-token-value",
+        }),
+      );
+    });
 
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith("/dashboard");

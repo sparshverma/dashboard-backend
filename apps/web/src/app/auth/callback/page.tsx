@@ -76,6 +76,8 @@ export default function AuthCallbackPage() {
             console.error("[Auth Callback] Failed to parse exchange response", err);
             return null;
           })) as {
+            accessToken?: string;
+            refreshToken?: string;
             tokenType?: string;
             email?: string;
             fullName?: string;
@@ -88,6 +90,8 @@ export default function AuthCallbackPage() {
             hasTenantId: !!responseBody?.tenantId,
             tenantId: responseBody?.tenantId,
           });
+
+          rememberIssuedSession(responseBody);
 
           if (responseBody?.email && responseBody?.tenantId) {
             rememberTenantForEmail(responseBody.email, responseBody.tenantId);

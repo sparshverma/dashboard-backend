@@ -300,6 +300,8 @@ export class AuthController {
     this.logger.log(`[Bridge Exchange] Success: token exchanged for tenant=${issued.tenantId}, email=${issued.email}`);
 
     return res.status(200).json({
+      accessToken: issued.accessToken,
+      refreshToken: issued.refreshToken,
       tokenType: issued.tokenType,
       email: issued.email,
       fullName: issued.fullName,
