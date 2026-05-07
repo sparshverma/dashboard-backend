@@ -3740,5 +3740,34 @@ button {
   color: var(--muted);
 }
 
+/* ── Home Analytics Summary ── */
+.home-analytics-summary {
+  display: grid;
+  gap: 2.5rem;
+}
 
+.home-analytics-section {
+  display: grid;
+  gap: 1.25rem;
+}
 
+.home-analytics-heading {
+  font-family: var(--font-heading, 'Space Grotesk', sans-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+}
+
+.home-analytics-period {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--accent-soft) 18%, transparent);
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  white-space: nowrap;
+}
