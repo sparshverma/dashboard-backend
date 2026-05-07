@@ -184,6 +184,12 @@ export function DashboardShell() {
             <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
               <HomeAnalyticsSummary />
               <TaskList />
+              <section className="chatbot-placeholder" aria-label="AI chatbot — coming soon">
+                <span className="chatbot-placeholder__icon" aria-hidden="true">✦</span>
+                <h2 className="chatbot-placeholder__title">AI Assistant</h2>
+                <p className="chatbot-placeholder__desc">Your AI-powered chatbot is coming soon. Ask questions about your sales pipeline, hiring funnel, and operations — right here.</p>
+                <span className="chatbot-placeholder__badge">Coming soon</span>
+              </section>
             </div>
           )}
 

@@ -3740,34 +3740,283 @@ button {
   color: var(--muted);
 }
 
-/* ── Home Analytics Summary ── */
+/* ────────────────────────────────────────────────
+   Home — outer wrapper
+──────────────────────────────────────────────── */
 .home-analytics-summary {
   display: grid;
-  gap: 2.5rem;
+  gap: 2rem;
+}
+
+/* ────────────────────────────────────────────────
+   AI Insights card
+──────────────────────────────────────────────── */
+.ai-insights-card {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 7%, var(--card-bg)) 0%,
+    var(--card-bg) 100%
+  );
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.ai-insights-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.ai-insights-icon {
+  color: var(--accent);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.ai-insights-title {
+  font-family: var(--font-heading, 'Space Grotesk', sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.ai-insights-badge {
+  margin-left: auto;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ai-insights-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.ai-insights-group-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  margin: 0 0 0.7rem;
+}
+
+.ai-insight-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ai-insight-item {
+  font-size: 0.875rem;
+  color: var(--ink);
+  line-height: 1.6;
+  padding-left: 1.2rem;
+  position: relative;
+}
+
+.ai-insight-item::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  top: 0.05rem;
+  color: var(--accent);
+  font-size: 0.72rem;
+}
+
+.ai-insight-empty {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.55;
+}
+
+/* ────────────────────────────────────────────────
+   Two-column analytics layout
+──────────────────────────────────────────────── */
+.analytics-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
 }
 
 .home-analytics-section {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.15rem;
 }
 
 .home-analytics-heading {
   font-family: var(--font-heading, 'Space Grotesk', sans-serif);
-  font-size: 1.35rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--ink);
   margin: 0;
   display: flex;
   align-items: baseline;
-  gap: 0.65rem;
+  gap: 0.55rem;
+  flex-wrap: wrap;
 }
 
 .home-analytics-period {
-  font-size: 0.78rem;
+  font-size: 0.73rem;
   font-weight: 500;
   color: var(--muted);
   background: color-mix(in srgb, var(--accent-soft) 18%, transparent);
-  padding: 0.2rem 0.65rem;
+  padding: 0.18rem 0.6rem;
   border-radius: 99px;
   white-space: nowrap;
+}
+
+/* ────────────────────────────────────────────────
+   Compact metrics grid (inside each analytics column)
+──────────────────────────────────────────────── */
+.metrics-grid--compact {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.metrics-grid--compact .metric-card strong {
+  font-size: 1.55rem;
+}
+
+/* ────────────────────────────────────────────────
+   Analytics warning card
+──────────────────────────────────────────────── */
+.analytics-warn-card {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  border-color: rgba(246, 173, 85, 0.5);
+  background: color-mix(in srgb, rgba(251, 191, 36, 0.07) 100%, var(--card-bg));
+}
+
+[data-theme="dark"] .analytics-warn-card {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.analytics-warn-retry {
+  justify-self: start;
+  margin-top: 0.15rem;
+}
+
+/* ────────────────────────────────────────────────
+   Skeleton — insights-height variant
+──────────────────────────────────────────────── */
+.skeleton-block--insights {
+  height: 7rem;
+}
+
+/* ────────────────────────────────────────────────
+   AI Chatbot placeholder
+──────────────────────────────────────────────── */
+.chatbot-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 2.5rem 1.75rem;
+  border: 2px dashed color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: 14px;
+  text-align: center;
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+
+.chatbot-placeholder__icon {
+  font-size: 1.5rem;
+  color: var(--accent);
+  opacity: 0.65;
+}
+
+.chatbot-placeholder__title {
+  font-family: var(--font-heading, 'Space Grotesk', sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.chatbot-placeholder__desc {
+  font-size: 0.875rem;
+  color: var(--muted);
+  max-width: 44ch;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.chatbot-placeholder__badge {
+  display: inline-block;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 99px;
+  padding: 0.25rem 0.8rem;
+}
+
+/* ────────────────────────────────────────────────
+   Responsive — tablet  (≤ 1024 px)
+──────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .analytics-columns {
+    gap: 1.1rem;
+  }
+
+  .ai-insights-columns {
+    gap: 1.1rem;
+  }
+}
+
+/* ────────────────────────────────────────────────
+   Responsive — mobile  (≤ 768 px)
+──────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .analytics-columns,
+  .ai-insights-columns {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .home-analytics-heading {
+    font-size: 1rem;
+  }
+
+  .ai-insights-title {
+    font-size: 0.95rem;
+  }
+
+  .chatbot-placeholder {
+    padding: 2rem 1.25rem;
+  }
+
+  .metrics-grid--compact {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+}
+
+/* ────────────────────────────────────────────────
+   Responsive — small mobile  (≤ 480 px)
+──────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .home-analytics-summary {
+    gap: 1.5rem;
+  }
+
+  .ai-insights-badge {
+    display: none;
+  }
+
+  .home-analytics-period {
+    display: none;
+  }
 }

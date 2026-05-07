@@ -96,6 +96,67 @@ function toIsoOrEmpty(value: string) {
   return value ? new Date(value).toISOString() : "";
 }
 
+/* ── Insight generators ── */
+
+function generateSalesInsights(data: SalesAnalytics | null): string[] {
+  if (!data || data.monthly.length === 0) return [];
+  const insights: string[] = [];
+  const totalRevenue = data.monthly.reduce((s, m) => s + m.totalValue, 0);
+  const totalRecords = data.monthly.reduce((s, m) => s + m.recordCount, 0);
+  const top = data.categories[0];
+  const bottom = data.categories.length > 1 ? data.categories[data.categories.length - 1] : null;
+
+  insights.push(
+    `Generated ${formatCurrency(totalRevenue, data.currencyCode)} in revenue from ${totalRecords.toLocaleString()} record${totalRecords === 1 ? "" : "s"} over the last 30 days.`,
+  );
+  if (top) {
+    insights.push(
+      `Top channel: ${top.categoryName} drives ${top.percentage.toFixed(1)}% of total revenue — primary growth lever.`,
+    );
+  }
+  if (bottom) {
+    insights.push(
+      `Weakest channel: ${bottom.categoryName} at ${bottom.percentage.toFixed(1)}% — review and optimise this pipeline for gains.`,
+    );
+  } else {
+    insights.push(
+      `${totalRecords.toLocaleString()} record${totalRecords === 1 ? "" : "s"} processed — keep syncing data regularly for richer trend analysis.`,
+    );
+  }
+  return insights.slice(0, 3);
+}
+
+function generateHiringInsights(data: HiringAnalytics | null): string[] {
+  if (!data || data.totalApplicants === 0) return [];
+  const insights: string[] = [];
+  const hireRatePct = (data.hireRate * 100).toFixed(1);
+  const stages = Object.entries(data.byStage).sort(([, a], [, b]) => b - a);
+
+  insights.push(
+    `${data.totalApplicants.toLocaleString()} applicant${data.totalApplicants === 1 ? "" : "s"} entered the pipeline this month with a ${hireRatePct}% hire conversion rate.`,
+  );
+  if (stages.length > 0) {
+    const [topStage, topCount] = stages[0];
+    insights.push(
+      `Largest stage: ${topStage} holds ${topCount} applicant${topCount === 1 ? "" : "s"} — monitor closely for funnel bottlenecks.`,
+    );
+  }
+  if (data.hireRate < 0.1) {
+    insights.push(
+      `Hire rate below 10% — consider refining sourcing criteria or tightening screening stages to improve quality.`,
+    );
+  } else if (data.hireRate >= 0.2) {
+    insights.push(
+      `Hire rate above 20% — pipeline quality is strong and converting effectively. Focus on volume growth.`,
+    );
+  } else {
+    insights.push(
+      `Hire rate between 10–20% — healthy baseline with room to optimise mid-funnel drop-off.`,
+    );
+  }
+  return insights.slice(0, 3);
+}
+
 /* ── Component ── */
 
 export function HomeAnalyticsSummary() {
@@ -117,7 +178,6 @@ export function HomeAnalyticsSummary() {
     const qStr = params.toString() ? `?${params.toString()}` : "";
 
     try {
-      // Fetch sales + hiring in parallel
       const [mRes, cRes, schemaRes, hiringRes] = await Promise.all([
         fetchWithAuth(`${API_BASE}/sales/monthly${qStr}`, {}),
         fetchWithAuth(`${API_BASE}/sales/categories${qStr}`, {}),
@@ -125,7 +185,6 @@ export function HomeAnalyticsSummary() {
         fetchWithAuth(`${API_BASE}/hiring/analytics${qStr}`, {}),
       ]);
 
-      // Auth redirect
       if ([mRes, cRes, schemaRes, hiringRes].some((r) => r.status === 401 || r.status === 403)) {
         clearSessionCache();
         window.location.replace("/");
@@ -145,12 +204,10 @@ export function HomeAnalyticsSummary() {
         setSalesWarning(firstDiag.message || "Sales data is temporarily degraded.");
       }
 
-      const monthly = isDiag(monthlyRaw) ? [] : monthlyRaw;
-      const categories = isDiag(categoriesRaw) ? [] : categoriesRaw;
       setSalesData({
-        monthly,
-        categories,
-        currencyCode: String(schema.currencyCode || "USD").toUpperCase(),
+        monthly: isDiag(monthlyRaw) ? [] : (monthlyRaw as SalesMonthlyBreakdown[]),
+        categories: isDiag(categoriesRaw) ? [] : (categoriesRaw as SalesCategoryDistribution[]),
+        currencyCode: String((schema as { currencyCode?: string }).currencyCode || "USD").toUpperCase(),
       });
 
       // ── Hiring ──
@@ -184,7 +241,10 @@ export function HomeAnalyticsSummary() {
     void load();
   }, [load]);
 
-  // ── Chart data ──
+  // ── Derived data ──
+  const salesInsights = useMemo(() => generateSalesInsights(salesData), [salesData]);
+  const hiringInsights = useMemo(() => generateHiringInsights(hiringData), [hiringData]);
+
   const salesMonthlyChart = useMemo(() => {
     if (!salesData?.monthly?.length) return null;
     const allCategories = new Set<string>();
@@ -206,11 +266,7 @@ export function HomeAnalyticsSummary() {
     const labels = Object.keys(hiringData.byStage);
     return {
       labels,
-      datasets: [{
-        label: "Applicants by Stage",
-        data: labels.map((l) => hiringData.byStage[l]),
-        backgroundColor: COLORS.slice(0, labels.length),
-      }],
+      datasets: [{ label: "Applicants by Stage", data: labels.map((l) => hiringData.byStage[l]), backgroundColor: COLORS.slice(0, labels.length) }],
     };
   }, [hiringData]);
 
@@ -218,151 +274,224 @@ export function HomeAnalyticsSummary() {
     if (!hiringData?.byMonth?.length) return null;
     return {
       labels: hiringData.byMonth.map((m) => m.month),
-      datasets: [{
-        label: "Applicants",
-        data: hiringData.byMonth.map((m) => m.count),
-        borderColor: "#03624c",
-        backgroundColor: "rgba(3, 98, 76, 0.2)",
-      }],
+      datasets: [{ label: "Applicants", data: hiringData.byMonth.map((m) => m.count), borderColor: "#03624c", backgroundColor: "rgba(3,98,76,0.18)" }],
     };
   }, [hiringData]);
 
+  const totalRevenue = salesData?.monthly?.reduce((s, m) => s + m.totalValue, 0) ?? 0;
+  const currencyCode = salesData?.currencyCode ?? "USD";
+
   if (loading) {
     return (
-      <div className="loading-skeleton" aria-busy="true" aria-label="Loading analytics summary">
-        <div className="skeleton-row">
-          <div className="skeleton-block skeleton-block--tall" />
-          <div className="skeleton-block skeleton-block--tall" />
+      <div className="home-analytics-summary" aria-busy="true" aria-label="Loading dashboard analytics">
+        {/* AI insights skeleton */}
+        <div className="loading-skeleton">
+          <div className="skeleton-row">
+            <div className="skeleton-block skeleton-block--insights" />
+          </div>
+        </div>
+        {/* Analytics columns skeleton */}
+        <div className="analytics-columns">
+          <div className="loading-skeleton">
+            <div className="skeleton-row">
+              <div className="skeleton-block skeleton-block--short" />
+              <div className="skeleton-block skeleton-block--short" />
+            </div>
+            <div className="skeleton-row">
+              <div className="skeleton-block skeleton-block--tall" />
+            </div>
+          </div>
+          <div className="loading-skeleton">
+            <div className="skeleton-row">
+              <div className="skeleton-block skeleton-block--short" />
+              <div className="skeleton-block skeleton-block--short" />
+            </div>
+            <div className="skeleton-row">
+              <div className="skeleton-block skeleton-block--tall" />
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
-  const totalRevenue = salesData?.monthly?.reduce((sum, m) => sum + m.totalValue, 0) ?? 0;
-  const topCategory = salesData?.categories?.[0]?.categoryName ?? "N/A";
-  const currencyCode = salesData?.currencyCode ?? "USD";
-
   return (
     <div className="home-analytics-summary">
-      {/* ── Sales Analytics (1 Month) ── */}
-      <section className="home-analytics-section" aria-label="Sales analytics — last month">
-        <h2 className="home-analytics-heading">Sales Analytics <span className="home-analytics-period">Last 1 Month</span></h2>
 
-        {salesWarning && (
-          <div className="card analytics-warning-card" role="status" aria-live="polite">
-            <strong>Heads up:</strong> {salesWarning}
-            <button type="button" className="btn-secondary analytics-warning-retry" onClick={load}>Retry</button>
-          </div>
-        )}
+      {/* ── AI Insights ── */}
+      <section className="ai-insights-card card" aria-label="AI-powered insights for the last month">
+        <header className="ai-insights-header">
+          <span className="ai-insights-icon" aria-hidden="true">✦</span>
+          <h2 className="ai-insights-title">AI Insights</h2>
+          <span className="ai-insights-badge">Last 1 Month</span>
+        </header>
 
-        {salesData && salesData.monthly.length === 0 && !salesWarning ? (
-          <div className="card empty-state-card">
-            <p>No sales data found for the last month. Ingest leads or widen the time range in Sales Analytics.</p>
-          </div>
-        ) : salesData && salesData.monthly.length > 0 && (
-          <>
-            <div className="metrics-grid">
-              <article className="card metric-card">
-                <h3>Total Revenue</h3>
-                <strong>{formatCurrency(totalRevenue, currencyCode)}</strong>
-              </article>
-              <article className="card metric-card">
-                <h3>Top Channel</h3>
-                <strong>{topCategory}</strong>
-              </article>
-              <article className="card metric-card">
-                <h3>Records</h3>
-                <strong>{salesData.monthly.reduce((s, m) => s + m.recordCount, 0).toLocaleString()}</strong>
-              </article>
-            </div>
-
-            {salesMonthlyChart && (
-              <article className="card">
-                <h3>Monthly Revenue</h3>
-                <Bar
-                  data={salesMonthlyChart}
-                  options={{
-                    scales: {
-                      x: { stacked: true },
-                      y: { stacked: true, title: { display: true, text: `Revenue (${currencyCode})` } },
-                    },
-                    plugins: { legend: { position: "bottom" } },
-                  }}
-                />
-              </article>
+        <div className="ai-insights-columns">
+          {/* Sales insights */}
+          <div className="ai-insights-group">
+            <h3 className="ai-insights-group-title">Sales</h3>
+            {salesInsights.length > 0 ? (
+              <ul className="ai-insight-list" role="list">
+                {salesInsights.map((text, i) => (
+                  <li key={i} className="ai-insight-item">{text}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ai-insight-empty">
+                {salesWarning ? "Insights unavailable — sales data could not be loaded." : "No sales data yet for this period. Add records to unlock insights."}
+              </p>
             )}
+          </div>
 
-            {salesData.categories.length > 0 && (
-              <article className="card">
-                <h3>Category Breakdown</h3>
-                <Doughnut
-                  data={{
-                    labels: salesData.categories.map((c) => c.categoryName),
-                    datasets: [{
-                      data: salesData.categories.map((c) => c.totalValue),
-                      backgroundColor: COLORS.slice(0, salesData.categories.length),
-                      borderWidth: 2,
-                      borderColor: "#fff",
-                    }],
-                  }}
-                  options={{ plugins: { legend: { position: "bottom" } } }}
-                />
-              </article>
+          {/* Hiring insights */}
+          <div className="ai-insights-group">
+            <h3 className="ai-insights-group-title">Hiring</h3>
+            {hiringInsights.length > 0 ? (
+              <ul className="ai-insight-list" role="list">
+                {hiringInsights.map((text, i) => (
+                  <li key={i} className="ai-insight-item">{text}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ai-insight-empty">
+                {hiringWarning ? "Insights unavailable — hiring data could not be loaded." : "No hiring data yet for this period. Sync applicants to unlock insights."}
+              </p>
             )}
-          </>
-        )}
+          </div>
+        </div>
       </section>
 
-      {/* ── Hiring Analytics (1 Month) ── */}
-      <section className="home-analytics-section" aria-label="Hiring analytics — last month">
-        <h2 className="home-analytics-heading">Hiring Analytics <span className="home-analytics-period">Last 1 Month</span></h2>
+      {/* ── Analytics Columns ── */}
+      <div className="analytics-columns">
 
-        {hiringWarning && (
-          <div className="card analytics-warning-card" role="status" aria-live="polite">
-            <strong>Heads up:</strong> {hiringWarning}
-            <button type="button" className="btn-secondary analytics-warning-retry" onClick={load}>Retry</button>
-          </div>
-        )}
+        {/* Sales Analytics */}
+        <section className="home-analytics-section" aria-label="Sales analytics — last month">
+          <h2 className="home-analytics-heading">
+            Sales Analytics
+            <span className="home-analytics-period">Last 1 Month</span>
+          </h2>
 
-        {hiringData && hiringData.totalApplicants === 0 && !hiringWarning ? (
-          <div className="card empty-state-card">
-            <p>No hiring data found for the last month. Sync applicant data or check Hiring Analytics for a wider range.</p>
-          </div>
-        ) : hiringData && hiringData.totalApplicants > 0 && (
-          <>
-            <div className="metrics-grid">
-              <article className="card metric-card">
-                <h3>Total Applicants</h3>
-                <strong>{hiringData.totalApplicants.toLocaleString()}</strong>
-              </article>
-              <article className="card metric-card">
-                <h3>Hire Rate</h3>
-                <strong>{(hiringData.hireRate * 100).toFixed(1)}%</strong>
-              </article>
+          {salesWarning && (
+            <div className="card analytics-warn-card" role="status" aria-live="polite">
+              <strong>Heads up:</strong> {salesWarning}
+              <button type="button" className="btn-secondary analytics-warn-retry" onClick={load}>Retry</button>
             </div>
+          )}
 
-            {hiringFunnelChart && (
-              <article className="card">
-                <h3>Applicant Funnel</h3>
-                <Bar
-                  data={hiringFunnelChart}
-                  options={{ plugins: { legend: { position: "bottom" } } }}
-                />
-              </article>
-            )}
+          {salesData && salesData.monthly.length === 0 && !salesWarning ? (
+            <div className="card empty-state-card">
+              <p>No sales data for the last month. Ingest leads or widen the range in Sales Analytics.</p>
+            </div>
+          ) : salesData && salesData.monthly.length > 0 && (
+            <>
+              <div className="metrics-grid metrics-grid--compact">
+                <article className="card metric-card">
+                  <h3>Total Revenue</h3>
+                  <strong>{formatCurrency(totalRevenue, currencyCode)}</strong>
+                </article>
+                <article className="card metric-card">
+                  <h3>Top Channel</h3>
+                  <strong>{salesData.categories[0]?.categoryName ?? "N/A"}</strong>
+                </article>
+                <article className="card metric-card">
+                  <h3>Records</h3>
+                  <strong>{salesData.monthly.reduce((s, m) => s + m.recordCount, 0).toLocaleString()}</strong>
+                </article>
+              </div>
 
-            {hiringTrendChart && (
-              <article className="card">
-                <h3>Monthly Applicant Trend</h3>
-                <Line
-                  data={hiringTrendChart}
-                  options={{ plugins: { legend: { position: "bottom" } } }}
-                />
-              </article>
-            )}
-          </>
-        )}
-      </section>
+              {salesMonthlyChart && (
+                <article className="card">
+                  <h3>Monthly Revenue</h3>
+                  <Bar
+                    data={salesMonthlyChart}
+                    options={{
+                      responsive: true,
+                      scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, title: { display: true, text: `Revenue (${currencyCode})` } },
+                      },
+                      plugins: { legend: { position: "bottom" } },
+                    }}
+                  />
+                </article>
+              )}
+
+              {salesData.categories.length > 0 && (
+                <article className="card">
+                  <h3>Category Breakdown</h3>
+                  <Doughnut
+                    data={{
+                      labels: salesData.categories.map((c) => c.categoryName),
+                      datasets: [{
+                        data: salesData.categories.map((c) => c.totalValue),
+                        backgroundColor: COLORS.slice(0, salesData.categories.length),
+                        borderWidth: 2,
+                        borderColor: "#fff",
+                      }],
+                    }}
+                    options={{ responsive: true, plugins: { legend: { position: "bottom" } } }}
+                  />
+                </article>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* Hiring Analytics */}
+        <section className="home-analytics-section" aria-label="Hiring analytics — last month">
+          <h2 className="home-analytics-heading">
+            Hiring Analytics
+            <span className="home-analytics-period">Last 1 Month</span>
+          </h2>
+
+          {hiringWarning && (
+            <div className="card analytics-warn-card" role="status" aria-live="polite">
+              <strong>Heads up:</strong> {hiringWarning}
+              <button type="button" className="btn-secondary analytics-warn-retry" onClick={load}>Retry</button>
+            </div>
+          )}
+
+          {hiringData && hiringData.totalApplicants === 0 && !hiringWarning ? (
+            <div className="card empty-state-card">
+              <p>No hiring data for the last month. Sync applicant data or check Hiring Analytics for a wider range.</p>
+            </div>
+          ) : hiringData && hiringData.totalApplicants > 0 && (
+            <>
+              <div className="metrics-grid metrics-grid--compact">
+                <article className="card metric-card">
+                  <h3>Total Applicants</h3>
+                  <strong>{hiringData.totalApplicants.toLocaleString()}</strong>
+                </article>
+                <article className="card metric-card">
+                  <h3>Hire Rate</h3>
+                  <strong>{(hiringData.hireRate * 100).toFixed(1)}%</strong>
+                </article>
+              </div>
+
+              {hiringFunnelChart && (
+                <article className="card">
+                  <h3>Applicant Funnel</h3>
+                  <Bar
+                    data={hiringFunnelChart}
+                    options={{ responsive: true, plugins: { legend: { position: "bottom" } } }}
+                  />
+                </article>
+              )}
+
+              {hiringTrendChart && (
+                <article className="card">
+                  <h3>Monthly Applicant Trend</h3>
+                  <Line
+                    data={hiringTrendChart}
+                    options={{ responsive: true, plugins: { legend: { position: "bottom" } } }}
+                  />
+                </article>
+              )}
+            </>
+          )}
+        </section>
+
+      </div>
     </div>
   );
 }
