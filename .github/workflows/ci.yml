@@ -30,6 +30,8 @@ jobs:
             ${{ runner.os }}-pnpm-store-
       - name: Install dependencies
         run: pnpm install
+      - name: Generate Prisma client
+        run: pnpm run prisma:generate -r --if-present
       - name: Run Linter
         run: pnpm run lint -r --if-present
       - name: Run Tests
