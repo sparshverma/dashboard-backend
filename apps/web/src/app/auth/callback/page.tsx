@@ -45,8 +45,16 @@ export default function AuthCallbackPage() {
 
       try {
         const bridgeToken = params.get("bridge_token");
+        console.log("[Auth Callback] Starting sign-in flow", {
+          hasBridgeToken: !!bridgeToken,
+          hasWindowName: !!window.name,
+          returnTo,
+          authApiBase,
+          fullUrl: window.location.href,
+        });
 
         if (bridgeToken) {
+          console.log("[Auth Callback] Step 1: Exchanging bridge token", { tokenPrefix: bridgeToken.substring(0, 8) + "..." });
           const response = await fetchWithTimeout(
             `${authApiBase}/auth/exchange-bridge-token/${encodeURIComponent(bridgeToken)}`,
             {
@@ -57,11 +65,17 @@ export default function AuthCallbackPage() {
             CALLBACK_TIMEOUT_MS,
           );
 
+          console.log("[Auth Callback] Step 2: Exchange response received", { status: response.status, ok: response.ok });
+
           if (!response.ok) {
+            console.error("[Auth Callback] Bridge token exchange failed", { status: response.status });
             throw new Error(`Bridge token exchange failed with ${response.status}`);
           }
 
-          const responseBody = (await response.json().catch(() => null)) as {
+          const responseBody = (await response.json().catch((err) => {
+            console.error("[Auth Callback] Failed to parse exchange response", err);
+            return null;
+          })) as {
             tokenType?: string;
             email?: string;
             fullName?: string;
@@ -69,20 +83,31 @@ export default function AuthCallbackPage() {
             role?: string;
           } | null;
 
+          console.log("[Auth Callback] Step 3: Exchange successful", {
+            hasEmail: !!responseBody?.email,
+            hasTenantId: !!responseBody?.tenantId,
+            tenantId: responseBody?.tenantId,
+          });
+
           if (responseBody?.email && responseBody?.tenantId) {
             rememberTenantForEmail(responseBody.email, responseBody.tenantId);
           }
 
           const cleanUrl = new URL(window.location.href);
+          console.log("[Auth Callback] Step 4: Cleaning URL", { originalUrl: window.location.href, cleanUrl: cleanUrl.toString() });
           cleanUrl.searchParams.delete("bridge_token");
           window.history.replaceState(null, "", cleanUrl.toString());
+          console.log("[Auth Callback] Step 5: URL cleaned, verifying session");
 
           const verifiedSession = await ensureSessionProfile(true);
+          console.log("[Auth Callback] Step 6: Session verification result", { verified: !!verifiedSession, session: verifiedSession ? { email: verifiedSession.email, tenantId: verifiedSession.tenantId } : null });
           if (verifiedSession) {
+            console.log("[Auth Callback] Step 7: Redirecting to", returnTo);
             window.location.replace(returnTo);
             return;
           }
 
+          console.error("[Auth Callback] Session verification returned null - cookies may not be set correctly");
           throw new Error("Session verification failed after bridge token exchange");
         }
 

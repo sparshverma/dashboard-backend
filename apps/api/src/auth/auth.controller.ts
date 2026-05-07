@@ -287,10 +287,18 @@ export class AuthController {
 
   @Get("exchange-bridge-token/:token")
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  exchangeBridgeToken(@Param("token") token: string, @Res() res: Response) {
+  async exchangeBridgeToken(@Param("token") token: string, @Req() req: Request, @Res() res: Response) {
+    this.logger.log(`[Bridge Exchange] Received token: ${token.substring(0, 8)}... from origin: ${req.headers.origin || 'unknown'}`);
+
     const issued = this.auth.exchangeBridgeToken(token);
+
+    const isProd = process.env.NODE_ENV === "production";
+    const cookieDomain = this.getSessionCookieDomain();
+    this.logger.log(`[Bridge Exchange] Setting cookies: domain=${cookieDomain || 'host-only'}, secure=${isProd}, sameSite=${isProd ? 'none' : 'lax'}`);
+
     this.setSessionCookies(res, issued.accessToken, issued.refreshToken);
-    this.logger.log(`Bridge token exchanged (tenantId=${issued.tenantId})`);
+    this.logger.log(`[Bridge Exchange] Success: token exchanged for tenant=${issued.tenantId}, email=${issued.email}`);
+
     return res.status(200).json({
       tokenType: issued.tokenType,
       email: issued.email,
@@ -340,17 +348,26 @@ export class AuthController {
 
   @Get("me")
   me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
+    const cookieHeader = req.headers.cookie;
+    const hasCookies = !!cookieHeader;
+    const hasAuthHeader = !!authorization;
+
+    this.logger.log(`[Auth Me] Request received: hasCookies=${hasCookies}, hasAuthHeader=${hasAuthHeader}, origin=${req.headers.origin || 'unknown'}`);
+
     const token = resolveAccessToken(req, authorization);
+    this.logger.log(`[Auth Me] Token resolved: ${token ? 'present (' + token.substring(0, 10) + '...)' : 'MISSING'}`);
+
     if (!token) {
-      this.logger.warn("Access token missing in cookies/authorization for /auth/me");
+      this.logger.warn(`[Auth Me] Access token missing. Cookies present: ${hasCookies}, Cookie header: ${cookieHeader ? cookieHeader.substring(0, 50) + '...' : 'none'}`);
       throw new UnauthorizedException("Missing access token");
     }
 
     let payload;
     try {
       payload = this.auth.validate(token, "access");
+      this.logger.log(`[Auth Me] Token validated successfully for: ${payload.email}`);
     } catch (error) {
-      this.logger.warn("Access token validation failed for /auth/me");
+      this.logger.warn(`[Auth Me] Access token validation failed: ${error instanceof Error ? error.message : 'unknown error'}`);
       throw error;
     }
 
