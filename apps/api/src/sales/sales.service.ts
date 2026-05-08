@@ -111,22 +111,87 @@ export class SalesService {
 
   // ── Transactional Sales Record Endpoints ──────────────────────────────
 
-  async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    const cacheKey = this.cache.buildKey(tenantId, "sales", "monthly", filters.dateFrom, filters.dateTo);
+  async products(tenantId: string): Promise<string[]> {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "products");
+    const cached = this.cache.get<string[]>(cacheKey);
+    if (cached !== undefined) return cached;
+
+    const rows = await this.prisma.salesRecord.findMany({
+      where: { tenantId, product: { not: null } },
+      select: { product: true },
+      distinct: ["product"],
+      orderBy: { product: "asc" },
+    });
+    const result = rows.map((r) => r.product!).filter(Boolean);
+    this.cache.set(cacheKey, result, CACHE_TTL.SCHEMA);
+    return result;
+  }
+
+  async channels(tenantId: string): Promise<string[]> {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "channels");
+    const cached = this.cache.get<string[]>(cacheKey);
+    if (cached !== undefined) return cached;
+
+    const rows = await this.prisma.salesRecord.findMany({
+      where: { tenantId, channel: { not: null } },
+      select: { channel: true },
+      distinct: ["channel"],
+      orderBy: { channel: "asc" },
+    });
+    const result = rows.map((r) => r.channel!).filter(Boolean);
+    this.cache.set(cacheKey, result, CACHE_TTL.SCHEMA);
+    return result;
+  }
+
+  async daily(tenantId: string, filters: { dateFrom?: string; dateTo?: string; product?: string; channel?: string } = {}) {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "daily", filters.dateFrom, filters.dateTo, filters.product, filters.channel);
     const cached = this.cache.get<unknown>(cacheKey);
     if (cached !== undefined) return cached;
 
-    const where: Record<string, unknown> = { tenantId };
+    const where: Prisma.SalesRecordWhereInput = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
-      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
-      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+      if (filters.dateFrom) (where.recordDate as Prisma.DateTimeFilter).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Prisma.DateTimeFilter).lte = new Date(filters.dateTo);
     }
+    if (filters.product) where.product = filters.product;
+    if (filters.channel) where.channel = filters.channel;
 
     let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
-        where: where as Prisma.SalesRecordWhereInput,
+        where,
+        include: { categories: true },
+        orderBy: { recordDate: "asc" },
+      });
+    } catch (error) {
+      console.error(`[SalesService] daily findMany failed for tenant ${tenantId}:`, error);
+      return [];
+    }
+
+    const result = this.salesMetrics.buildDailyBreakdown(records);
+    this.cache.set(cacheKey, result);
+    return result;
+  }
+
+  async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string; product?: string; channel?: string } = {}) {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "monthly", filters.dateFrom, filters.dateTo, filters.product, filters.channel);
+    const cached = this.cache.get<unknown>(cacheKey);
+    if (cached !== undefined) return cached;
+
+    const where: Prisma.SalesRecordWhereInput = { tenantId };
+    if (filters.dateFrom || filters.dateTo) {
+      where.recordDate = {};
+      if (filters.dateFrom) (where.recordDate as Prisma.DateTimeFilter).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Prisma.DateTimeFilter).lte = new Date(filters.dateTo);
+    }
+    if (filters.product) where.product = filters.product;
+    if (filters.channel) where.channel = filters.channel;
+
+    let records: SalesRecordRow[] = [];
+    try {
+      records = await this.prisma.salesRecord.findMany({
+        where,
         include: { categories: true },
       });
     } catch (error) {
@@ -139,22 +204,24 @@ export class SalesService {
     return result;
   }
 
-  async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    const cacheKey = this.cache.buildKey(tenantId, "sales", "categories", filters.dateFrom, filters.dateTo);
+  async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string; product?: string; channel?: string } = {}) {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "categories", filters.dateFrom, filters.dateTo, filters.product, filters.channel);
     const cached = this.cache.get<unknown>(cacheKey);
     if (cached !== undefined) return cached;
 
-    const where: Record<string, unknown> = { tenantId };
+    const where: Prisma.SalesRecordWhereInput = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
-      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
-      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+      if (filters.dateFrom) (where.recordDate as Prisma.DateTimeFilter).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Prisma.DateTimeFilter).lte = new Date(filters.dateTo);
     }
+    if (filters.product) where.product = filters.product;
+    if (filters.channel) where.channel = filters.channel;
 
     let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
-        where: where as Prisma.SalesRecordWhereInput,
+        where,
         include: { categories: true },
       });
     } catch (error) {
@@ -167,22 +234,24 @@ export class SalesService {
     return result;
   }
 
-  async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    const cacheKey = this.cache.buildKey(tenantId, "sales", "cat-trends", filters.dateFrom, filters.dateTo);
+  async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string; product?: string; channel?: string } = {}) {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "cat-trends", filters.dateFrom, filters.dateTo, filters.product, filters.channel);
     const cached = this.cache.get<unknown>(cacheKey);
     if (cached !== undefined) return cached;
 
-    const where: Record<string, unknown> = { tenantId };
+    const where: Prisma.SalesRecordWhereInput = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
       where.recordDate = {};
-      if (filters.dateFrom) (where.recordDate as Record<string, unknown>).gte = new Date(filters.dateFrom);
-      if (filters.dateTo) (where.recordDate as Record<string, unknown>).lte = new Date(filters.dateTo);
+      if (filters.dateFrom) (where.recordDate as Prisma.DateTimeFilter).gte = new Date(filters.dateFrom);
+      if (filters.dateTo) (where.recordDate as Prisma.DateTimeFilter).lte = new Date(filters.dateTo);
     }
+    if (filters.product) where.product = filters.product;
+    if (filters.channel) where.channel = filters.channel;
 
     let records: SalesRecordRow[] = [];
     try {
       records = await this.prisma.salesRecord.findMany({
-        where: where as Prisma.SalesRecordWhereInput,
+        where,
         include: { categories: true },
       });
     } catch (error) {

@@ -107,6 +107,33 @@ export class SalesController {
 
   // ── Transactional Sales Record Endpoints ──────────────────────────────
 
+  @Get("products")
+  @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=300, stale-while-revalidate=600")
+  products(@Req() req: TenantRequest) {
+    return this.sales.products(req.tenantId);
+  }
+
+  @Get("channels")
+  @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=300, stale-while-revalidate=600")
+  channels(@Req() req: TenantRequest) {
+    return this.sales.channels(req.tenantId);
+  }
+
+  @Get("daily")
+  @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
+  daily(
+    @Req() req: TenantRequest,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+    @Query("product") product?: string,
+    @Query("channel") channel?: string,
+  ) {
+    return this.sales.daily(req.tenantId, { dateFrom, dateTo, product, channel });
+  }
+
   @Get("monthly")
   @Roles("owner", "admin", "member")
   @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
@@ -114,8 +141,10 @@ export class SalesController {
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
+    @Query("product") product?: string,
+    @Query("channel") channel?: string,
   ) {
-    return this.sales.monthly(req.tenantId, { dateFrom, dateTo });
+    return this.sales.monthly(req.tenantId, { dateFrom, dateTo, product, channel });
   }
 
   @Get("categories")
@@ -125,8 +154,10 @@ export class SalesController {
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
+    @Query("product") product?: string,
+    @Query("channel") channel?: string,
   ) {
-    return this.sales.categoryDistribution(req.tenantId, { dateFrom, dateTo });
+    return this.sales.categoryDistribution(req.tenantId, { dateFrom, dateTo, product, channel });
   }
 
   @Get("categories/trends")
@@ -136,8 +167,10 @@ export class SalesController {
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
+    @Query("product") product?: string,
+    @Query("channel") channel?: string,
   ) {
-    return this.sales.categoryTrends(req.tenantId, { dateFrom, dateTo });
+    return this.sales.categoryTrends(req.tenantId, { dateFrom, dateTo, product, channel });
   }
 
   @Get("insights")

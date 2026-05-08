@@ -364,9 +364,36 @@ export class SalesMetricsService {
       return { categoryName, months, trend, trendPercentage };
     });
   }
+
+  buildDailyBreakdown(records: SalesRecordMetric[]): DailyBreakdown[] {
+    const buckets = new Map<string, { totalValue: number; unitsSold: number; categories: Record<string, number> }>();
+
+    for (const record of records) {
+      const date = record.recordDate.toISOString().slice(0, 10);
+      const entry = buckets.get(date) ?? { totalValue: 0, unitsSold: 0, categories: {} };
+
+      entry.totalValue += record.totalValue;
+      entry.unitsSold += record.covers ?? 0;
+
+      for (const cat of record.categories) {
+        entry.categories[cat.categoryName] = (entry.categories[cat.categoryName] ?? 0) + cat.value;
+      }
+
+      buckets.set(date, entry);
+    }
+
+    return [...buckets.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, data]) => ({
+        date,
+        totalValue: data.totalValue,
+        unitsSold: data.unitsSold,
+        categories: data.categories,
+      }));
+  }
 }
 
-// ── Supporting types for transactional analytics ─────────────────────
+// ── Supporting types for transactional analytics ──────────────────────
 
 type SalesRecordMetric = {
   recordDate: Date;
@@ -375,6 +402,8 @@ type SalesRecordMetric = {
   foodCostPct?: number | null;
   laborCostPct?: number | null;
   netProfit?: number | null;
+  product?: string | null;
+  channel?: string | null;
   categories: Array<{ categoryName: string; value: number }>;
 };
 
@@ -411,6 +440,13 @@ type CategoryTrend = {
   months: Array<{ month: string; value: number }>;
   trend: "up" | "down" | "flat";
   trendPercentage: number;
+};
+
+export type DailyBreakdown = {
+  date: string;
+  totalValue: number;
+  unitsSold: number;
+  categories: Record<string, number>;
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────
