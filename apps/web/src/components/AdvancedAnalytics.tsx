@@ -41,8 +41,16 @@ type SalesCategoryTrend = {
   trendPercentage: number;
 };
 
+type SalesDailyBreakdown = {
+  date: string;
+  totalValue: number;
+  unitsSold: number;
+  categories: Record<string, number>;
+};
+
 type SalesAnalytics = {
   monthly: SalesMonthlyBreakdown[];
+  daily: SalesDailyBreakdown[];
   categories: SalesCategoryDistribution[];
   trends: SalesCategoryTrend[];
   currencyCode: string;
@@ -163,6 +171,8 @@ type AnalyticsFilters = {
   sourceFilter: string;
   customFrom: string;
   customTo: string;
+  productFilter: string;
+  channelFilter: string;
 };
 
 const PRESET_OPTIONS: Array<{ value: AnalyticsPreset; label: string; description: string }> = [
@@ -278,6 +288,11 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [activeTab, setActiveTab] = useState<"sales" | "hiring">(mode === "hiring" ? "hiring" : "sales");
   const [refreshToken, setRefreshToken] = useState(0);
   const visibleTab = mode === "both" ? activeTab : mode;
+  const [chartType, setChartType] = useState<"bar" | "line" | "pie">("bar");
+  const [productFilter, setProductFilter] = useState("");
+  const [channelFilter, setChannelFilter] = useState("");
+  const [products, setProducts] = useState<string[]>([]);
+  const [channels, setChannels] = useState<string[]>([]);
 
   const buildFilters = useCallback(
     (nextPreset: AnalyticsPreset = timePreset): AnalyticsFilters => ({
@@ -287,8 +302,10 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       sourceFilter,
       customFrom,
       customTo,
+      productFilter,
+      channelFilter,
     }),
-    [timePreset, statusFilter, stageFilter, sourceFilter, customFrom, customTo],
+    [timePreset, statusFilter, stageFilter, sourceFilter, customFrom, customTo, productFilter, channelFilter],
   );
 
   const load = useCallback(async (filters: AnalyticsFilters) => {
@@ -310,7 +327,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     }
 
     const range = filters.preset === "custom" ? { from: filters.customFrom, to: filters.customTo } : getPresetRange(filters.preset as Exclude<AnalyticsPreset, "custom">);
-    const cacheKey = `aa-${mode}-${filters.preset}-${range.from}-${range.to}`;
+    const cacheKey = `aa-${mode}-${filters.preset}-${range.from}-${range.to}-${filters.productFilter}-${filters.channelFilter}`;
     const cached = readAnalyticsCache(cacheKey);
     if (cached) {
       if (cached.salesData) setSalesData(cached.salesData);
@@ -362,6 +379,8 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         const range = filters.preset === "custom" ? { from: filters.customFrom, to: filters.customTo } : getPresetRange(filters.preset as Exclude<AnalyticsPreset, "custom">);
         if (range.from) params.set("dateFrom", toIsoOrEmpty(range.from));
         if (range.to) params.set("dateTo", toIsoOrEmpty(range.to));
+        if (filters.productFilter) params.set("product", filters.productFilter);
+        if (filters.channelFilter) params.set("channel", filters.channelFilter);
         const query = params.toString();
         const qStr = query ? `?${query}` : "";
 
@@ -369,8 +388,9 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         insightsParams.set("preset", filters.preset);
         const insightsQStr = `?${insightsParams.toString()}`;
 
-        const [mRes, cRes, tRes, schemaRes, insightsRes] = await Promise.all([
+        const [mRes, dRes, cRes, tRes, schemaRes, insightsRes] = await Promise.all([
           fetchWithAuth(`${API_BASE}/sales/monthly${qStr}`, {}),
+          fetchWithAuth(`${API_BASE}/sales/daily${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/categories/trends${qStr}`, {}),
           fetchWithAuth(`${API_BASE}/sales/schema`, {}),
@@ -384,6 +404,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         }
 
         const monthlyRaw = mRes.ok ? await mRes.json().catch(() => []) : [];
+        const dailyRaw: SalesDailyBreakdown[] = dRes.ok ? await dRes.json().catch(() => []) : [];
         const categoriesRaw = cRes.ok ? await cRes.json().catch(() => []) : [];
         const trendsRaw = tRes.ok ? await tRes.json().catch(() => []) : [];
         const schema = schemaRes.ok ? await schemaRes.json().catch(() => ({ currencyCode: "USD" })) : { currencyCode: "USD" };
@@ -400,9 +421,10 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         }
 
         const monthly = isSalesDiagnostic(monthlyRaw) ? [] : monthlyRaw;
+        const daily: SalesDailyBreakdown[] = Array.isArray(dailyRaw) ? dailyRaw : [];
         const categories = isSalesDiagnostic(categoriesRaw) ? [] : categoriesRaw;
         const trends = isSalesDiagnostic(trendsRaw) ? [] : trendsRaw;
-        const newSalesData: SalesAnalytics = { monthly, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() };
+        const newSalesData: SalesAnalytics = { monthly, daily, categories, trends, currencyCode: String(schema.currencyCode || "USD").toUpperCase() };
         const newInsights: SalesInsights | null = insightsRaw?.ok ? insightsRaw : null;
 
         setSalesData(newSalesData);
@@ -463,6 +485,22 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     };
   }, [visibleTab, hiringData]);
 
+  useEffect(() => {
+    if (mode === "hiring") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [pRes, cRes] = await Promise.all([
+          fetchWithAuth(`${API_BASE}/sales/products`, {}),
+          fetchWithAuth(`${API_BASE}/sales/channels`, {}),
+        ]);
+        if (!cancelled && pRes.ok) setProducts(await pRes.json().catch(() => []));
+        if (!cancelled && cRes.ok) setChannels(await cRes.json().catch(() => []));
+      } catch { /* best-effort */ }
+    })();
+    return () => { cancelled = true; };
+  }, [mode]);
+
   const handlePresetSelect = (preset: AnalyticsPreset) => {
     if (preset === "custom") {
       const seededRange = timePreset === "custom" ? { from: customFrom, to: customTo } : getPresetRange(timePreset as Exclude<AnalyticsPreset, "custom">);
@@ -506,22 +544,68 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     };
   }, [salesInsights]);
 
+  const salesDailyChart = useMemo(() => {
+    if (!salesData?.daily?.length) return null;
+    const hasUnits = salesData.daily.some((d) => d.unitsSold > 0);
+    return {
+      labels: salesData.daily.map((d) => d.date),
+      datasets: [
+        {
+          label: `Revenue (${salesData.currencyCode})`,
+          data: salesData.daily.map((d) => d.totalValue),
+          backgroundColor: "rgba(3, 98, 76, 0.6)",
+          borderColor: "#03624c",
+          borderWidth: 2,
+          fill: chartType === "line",
+          tension: 0.3,
+          yAxisID: hasUnits ? "y" : undefined,
+        },
+        ...(hasUnits ? [{
+          label: "Units Sold",
+          data: salesData.daily.map((d) => d.unitsSold),
+          backgroundColor: "rgba(135, 217, 199, 0.6)",
+          borderColor: "#87d9c7",
+          borderWidth: 2,
+          fill: false,
+          tension: 0.3,
+          type: "bar" as const,
+          yAxisID: "y1",
+        }] : []),
+      ],
+    };
+  }, [salesData, chartType]);
+
   const salesMonthlyChart = useMemo(() => {
     if (!salesData?.monthly?.length) return null;
-    
-    // Collect all unique categories from all months
     const allCategories = new Set<string>();
     salesData.monthly.forEach((m) => Object.keys(m.categories).forEach((k) => allCategories.add(k)));
     const categoriesArray = Array.from(allCategories);
-
     return {
       labels: salesData.monthly.map((m) => m.monthLabel),
       datasets: categoriesArray.map((cat, i) => ({
         label: cat,
         data: salesData.monthly.map((m) => m.categories[cat] ?? 0),
         backgroundColor: COLORS[i % COLORS.length],
+        borderColor: COLORS[i % COLORS.length],
+        fill: false,
+        tension: 0.3,
         stack: "Stack 0",
       })),
+    };
+  }, [salesData]);
+
+  const salesMonthlyPieChart = useMemo(() => {
+    if (!salesData?.monthly?.length) return null;
+    const totals = new Map<string, number>();
+    salesData.monthly.forEach((m) => {
+      Object.entries(m.categories).forEach(([cat, val]) => {
+        totals.set(cat, (totals.get(cat) ?? 0) + val);
+      });
+    });
+    const labels = [...totals.keys()];
+    return {
+      labels,
+      datasets: [{ label: "Revenue", data: [...totals.values()], backgroundColor: COLORS.slice(0, labels.length), borderWidth: 2, borderColor: "#fff" }],
     };
   }, [salesData]);
 
@@ -604,6 +688,26 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         </div>
 
         <div className="analytics-control-grid">
+          {visibleTab === "sales" && products.length > 0 && (
+            <label className="analytics-field">
+              <span>Product</span>
+              <select value={productFilter} onChange={(e) => setProductFilter(e.target.value)} aria-label="Product filter">
+                <option value="">All Products</option>
+                {products.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+          )}
+
+          {visibleTab === "sales" && channels.length > 0 && (
+            <label className="analytics-field">
+              <span>Channel</span>
+              <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} aria-label="Channel filter">
+                <option value="">All Channels</option>
+                {channels.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          )}
+
           {visibleTab === "hiring" && (
             <label className="analytics-field">
               <span>Stage</span>
@@ -632,6 +736,23 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
             </label>
           )}
         </div>
+
+        {visibleTab === "sales" && (
+          <div className="analytics-preset-row analytics-chart-type-row" role="group" aria-label="Chart type">
+            <span className="analytics-field-label">Chart type:</span>
+            {(["bar", "line", "pie"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`analytics-preset-chip ${chartType === t ? "active" : ""}`}
+                onClick={() => setChartType(t)}
+                aria-pressed={chartType === t}
+              >
+                {t === "bar" ? "Bar" : t === "line" ? "Line" : "Pie"}
+              </button>
+            ))}
+          </div>
+        )}
 
         {timePreset === "custom" && (
           <div className="analytics-range-grid">
@@ -667,7 +788,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       {/* Sales Analytics */}
       {visibleTab === "sales" && salesData && (
         <>
-          {salesData.monthly.length === 0 ? (
+          {salesData.monthly.length === 0 && (salesData.daily ?? []).length === 0 ? (
             <DiagnosticsEmptyState
               plugin="sales"
               report={salesDiagnostics}
@@ -698,14 +819,19 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <div className="metrics-grid">
                 <article className="card metric-card">
                   <h3>Total Revenue</h3>
-                  <strong>{formatCurrency(salesInsights?.totalRevenue ?? salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0), salesData.currencyCode)}</strong>
+                  <strong>{formatCurrency(salesInsights?.totalRevenue ?? (salesData.monthly.length > 0 ? salesData.monthly.reduce((sum, m) => sum + m.totalValue, 0) : (salesData.daily ?? []).reduce((sum, d) => sum + d.totalValue, 0)), salesData.currencyCode)}</strong>
                 </article>
-                {salesInsights && salesInsights.covers > 0 && (
-                  <article className="card metric-card">
-                    <h3>Covers Sold</h3>
-                    <strong>{Math.round(salesInsights.covers).toLocaleString()}</strong>
-                  </article>
-                )}
+                {(() => {
+                  const totalUnits = (salesData.daily ?? []).reduce((s, d) => s + d.unitsSold, 0);
+                  const coverCount = salesInsights?.covers ?? 0;
+                  const displayUnits = totalUnits > 0 ? totalUnits : coverCount;
+                  return displayUnits > 0 ? (
+                    <article className="card metric-card">
+                      <h3>Units Sold</h3>
+                      <strong>{Math.round(displayUnits).toLocaleString()}</strong>
+                    </article>
+                  ) : null;
+                })()}
                 {salesInsights && salesInsights.netProfit !== 0 && (
                   <article className="card metric-card">
                     <h3>Net Profit</h3>
@@ -744,18 +870,63 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 )}
               </div>
 
-              {salesMonthlyChart && (
+              {salesDailyChart && (
                 <article className="card">
-                  <h3>Monthly Revenue (Stacked)</h3>
-                  <Bar
-                    data={salesMonthlyChart}
-                    options={{
-                      scales: {
-                        x: { stacked: true },
-                        y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
-                      },
-                    }}
-                  />
+                  <h3>Daily Sales</h3>
+                  <p className="chart-subtitle">
+                    {[productFilter, channelFilter].filter(Boolean).join(" · ") || "All products & channels"}
+                  </p>
+                  {chartType === "line" ? (
+                    <Line
+                      data={salesDailyChart}
+                      options={{
+                        scales: {
+                          y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                          ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
+                        },
+                      }}
+                    />
+                  ) : (
+                    <Bar
+                      data={salesDailyChart}
+                      options={{
+                        scales: {
+                          y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                          ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
+                        },
+                      }}
+                    />
+                  )}
+                </article>
+              )}
+
+              {salesMonthlyChart && chartType !== "pie" && (
+                <article className="card">
+                  <h3>Monthly Revenue</h3>
+                  {chartType === "line" ? (
+                    <Line
+                      data={salesMonthlyChart}
+                      options={{ scales: { y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } } } }}
+                    />
+                  ) : (
+                    <Bar
+                      data={salesMonthlyChart}
+                      options={{
+                        scales: {
+                          x: { stacked: true },
+                          y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                        },
+                      }}
+                    />
+                  )}
+                </article>
+              )}
+
+              {salesMonthlyPieChart && chartType === "pie" && (
+                <article className="card">
+                  <h3>Revenue by Product / Category</h3>
+                  <p className="chart-subtitle">Aggregated across selected period</p>
+                  <Doughnut data={salesMonthlyPieChart} options={{ plugins: { legend: { position: "bottom" } } }} />
                 </article>
               )}
 
