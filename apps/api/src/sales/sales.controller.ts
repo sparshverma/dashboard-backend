@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { IsArray, IsNumber, IsString, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import { Response } from "express";
@@ -109,6 +109,7 @@ export class SalesController {
 
   @Get("monthly")
   @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
   monthly(
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
@@ -119,6 +120,7 @@ export class SalesController {
 
   @Get("categories")
   @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
   categories(
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
@@ -129,6 +131,7 @@ export class SalesController {
 
   @Get("categories/trends")
   @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
   categoryTrends(
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,
@@ -150,6 +153,7 @@ export class SalesController {
 
   @Get("schema")
   @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=300, stale-while-revalidate=600")
   schema(@Req() req: TenantRequest) {
     return this.sales.schema(req.tenantId);
   }

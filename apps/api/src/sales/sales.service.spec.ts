@@ -19,6 +19,13 @@ describe("SalesService", () => {
   const salesSyncMock = {
     refreshConfiguredSalesSource: jest.fn().mockResolvedValue(0),
   };
+  const cacheMock = {
+    get: jest.fn().mockReturnValue(undefined),
+    set: jest.fn(),
+    buildKey: jest.fn().mockImplementation((...parts: string[]) => parts.join(":")),
+    invalidatePrefix: jest.fn(),
+    size: jest.fn().mockReturnValue(0),
+  };
   const salesMetricsMock = {
     buildSummary: jest.fn().mockImplementation((leads: Array<{ valueEstimate: number; status: string }>) => ({
       totalLeads: leads.length,
@@ -35,7 +42,7 @@ describe("SalesService", () => {
       byMonth: [],
     }),
   };
-  const service = new SalesService(prismaMock as never, ingestionMock as never, salesSyncMock as never, salesMetricsMock as never, null as never);
+  const service = new SalesService(prismaMock as never, ingestionMock as never, salesSyncMock as never, salesMetricsMock as never, null as never, cacheMock as never);
 
   afterEach(() => {
     jest.clearAllMocks();

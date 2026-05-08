@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards, Logger } from "@nestjs/common";
+import { Body, Controller, Get, Header, Post, Query, Req, Res, UseGuards, Logger } from "@nestjs/common";
 import { IsArray, IsOptional, IsString, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import { Response } from "express";
@@ -83,6 +83,7 @@ export class HiringController {
 
   @Get("analytics")
   @Roles("owner", "admin", "member")
+  @Header("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
   async analytics(
     @Req() req: TenantRequest,
     @Query("dateFrom") dateFrom?: string,

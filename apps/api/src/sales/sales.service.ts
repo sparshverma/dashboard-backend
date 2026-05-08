@@ -5,6 +5,7 @@ import { IngestionService, IngestionResult } from "../common/ingestion.service";
 import { SalesSyncService } from "../common/sales-sync.service";
 import { SalesMetricsService } from "../common/sales-metrics.service";
 import { AiService, SalesInsightResult } from "../ai/ai.service";
+import { AnalyticsCacheService, CACHE_TTL } from "../common/analytics-cache.service";
 
 type IngestLeadInput = {
   source: string;
@@ -26,6 +27,7 @@ export class SalesService {
     private readonly salesSync: SalesSyncService,
     private readonly salesMetrics: SalesMetricsService,
     private readonly ai: AiService,
+    private readonly cache: AnalyticsCacheService,
   ) {}
 
   async ingest(tenantId: string, leads: IngestLeadInput[]): Promise<IngestionResult> {
@@ -110,12 +112,9 @@ export class SalesService {
   // ── Transactional Sales Record Endpoints ──────────────────────────────
 
   async monthly(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    try {
-      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch (syncErr: unknown) {
-      const e = syncErr as { code?: string; message?: string };
-      return { ok: false, partial: true, sourceKey: "sales-monthly", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
-    }
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "monthly", filters.dateFrom, filters.dateTo);
+    const cached = this.cache.get<unknown>(cacheKey);
+    if (cached !== undefined) return cached;
 
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
@@ -134,17 +133,16 @@ export class SalesService {
       console.error(`[SalesService] monthly findMany failed for tenant ${tenantId}:`, error);
       return [];
     }
-    
-    return this.salesMetrics.buildMonthlyBreakdown(records);
+
+    const result = this.salesMetrics.buildMonthlyBreakdown(records);
+    this.cache.set(cacheKey, result);
+    return result;
   }
 
   async categoryDistribution(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    try {
-      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch (syncErr: unknown) {
-      const e = syncErr as { code?: string; message?: string };
-      return { ok: false, partial: true, sourceKey: "sales-categories", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
-    }
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "categories", filters.dateFrom, filters.dateTo);
+    const cached = this.cache.get<unknown>(cacheKey);
+    if (cached !== undefined) return cached;
 
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
@@ -163,17 +161,16 @@ export class SalesService {
       console.error(`[SalesService] categoryDistribution findMany failed for tenant ${tenantId}:`, error);
       return [];
     }
-    
-    return this.salesMetrics.buildCategoryDistribution(records);
+
+    const result = this.salesMetrics.buildCategoryDistribution(records);
+    this.cache.set(cacheKey, result);
+    return result;
   }
 
   async categoryTrends(tenantId: string, filters: { dateFrom?: string; dateTo?: string } = {}) {
-    try {
-      await this.salesSync.refreshConfiguredSalesRecords(tenantId);
-    } catch (syncErr: unknown) {
-      const e = syncErr as { code?: string; message?: string };
-      return { ok: false, partial: true, sourceKey: "sales-trends", errorCode: e.code ?? "SYNC_FAILED", message: e.message ?? "Sales sync failed" };
-    }
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "cat-trends", filters.dateFrom, filters.dateTo);
+    const cached = this.cache.get<unknown>(cacheKey);
+    if (cached !== undefined) return cached;
 
     const where: Record<string, unknown> = { tenantId };
     if (filters.dateFrom || filters.dateTo) {
@@ -192,8 +189,10 @@ export class SalesService {
       console.error(`[SalesService] categoryTrends findMany failed for tenant ${tenantId}:`, error);
       return [];
     }
-    
-    return this.salesMetrics.buildCategoryTrends(records);
+
+    const result = this.salesMetrics.buildCategoryTrends(records);
+    this.cache.set(cacheKey, result);
+    return result;
   }
 
   async insights(tenantId: string, filters: { dateFrom?: string; dateTo?: string; preset?: string } = {}) {
@@ -261,9 +260,15 @@ export class SalesService {
   }
 
   async schema(tenantId: string) {
+    const cacheKey = this.cache.buildKey(tenantId, "sales", "schema");
+    const cached = this.cache.get<{ categories: string[]; currencyCode: string | null }>(cacheKey);
+    if (cached !== undefined) return cached;
+
     try {
       const outcome = await this.salesSync.refreshConfiguredSalesRecordsWithDiagnostics(tenantId);
-      return { categories: outcome.categories, currencyCode: outcome.currencyCode };
+      const result = { categories: outcome.categories, currencyCode: outcome.currencyCode };
+      this.cache.set(cacheKey, result, CACHE_TTL.SCHEMA);
+      return result;
     } catch (error) {
       console.error(`[SalesService] schema refresh failed for tenant ${tenantId}:`, error);
       return { categories: [], currencyCode: null };

@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { IngestionService, IngestionResult } from "../common/ingestion.service";
 import { getConfiguredHiringGoogleSheets, HiringSyncIssue, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
 import { parseHiringAppliedAt } from "../common/hiring-csv-link";
+import { AnalyticsCacheService } from "../common/analytics-cache.service";
 
 type IngestApplicantInput = {
   source: string;
@@ -24,6 +25,7 @@ export class HiringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ingestion: IngestionService,
+    private readonly cache: AnalyticsCacheService,
   ) {}
 
   async pullFromGoogleSheets(tenantId: string): Promise<HiringSyncResult> {
@@ -128,7 +130,10 @@ export class HiringService {
   }
 
   async analytics(tenantId: string, filters: { dateFrom?: string; dateTo?: string; stage?: string; source?: string }) {
-    await this._syncIgnoreErrors(tenantId);
+    const cacheKey = this.cache.buildKey(tenantId, "hiring", "analytics", filters.dateFrom, filters.dateTo, filters.stage, filters.source);
+    const cached = this.cache.get<unknown>(cacheKey);
+    if (cached !== undefined) return cached;
+
     const where: Prisma.ApplicantWhereInput = { tenantId };
 
     if (filters.dateFrom || filters.dateTo) {
@@ -189,13 +194,15 @@ export class HiringService {
 
     const hired = byStage["hired"] ?? 0;
 
-    return {
+    const result = {
       totalApplicants: total,
       hireRate: total > 0 ? hired / total : 0,
       byStage,
       bySource,
       byMonth: Object.entries(byMonth).sort(([a], [b]) => a.localeCompare(b)).map(([month, count]) => ({ month, count })),
     };
+    this.cache.set(cacheKey, result);
+    return result;
   }
 
   async exportData(tenantId: string, format: "csv" | "json"): Promise<{ contentType: string; data: string }> {

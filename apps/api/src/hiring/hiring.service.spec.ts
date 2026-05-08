@@ -16,7 +16,14 @@ describe("HiringService", () => {
     getJobs: jest.fn(),
     getJobStats: jest.fn(),
   };
-  const service = new HiringService(prismaMock as never, ingestionMock as never);
+  const cacheMock = {
+    get: jest.fn().mockReturnValue(undefined),
+    set: jest.fn(),
+    buildKey: jest.fn().mockImplementation((...parts: string[]) => parts.join(":")),
+    invalidatePrefix: jest.fn(),
+    size: jest.fn().mockReturnValue(0),
+  };
+  const service = new HiringService(prismaMock as never, ingestionMock as never, cacheMock as never);
 
   let pullSpy: jest.SpyInstance;
   beforeEach(() => {
@@ -86,10 +93,10 @@ describe("HiringService", () => {
     expect(pullSpy).toHaveBeenCalledWith("tenant-b");
   });
 
-  it("auto-syncs before analytics", async () => {
+  it("does not auto-sync on analytics read (sync is now background-only)", async () => {
     prismaMock.applicant.findMany.mockResolvedValue([]);
     await service.analytics("tenant-b", {});
-    expect(pullSpy).toHaveBeenCalledWith("tenant-b");
+    expect(pullSpy).not.toHaveBeenCalled();
   });
 
   it("auto-syncs before topApplicants", async () => {
@@ -104,10 +111,9 @@ describe("HiringService", () => {
     expect(pullSpy).toHaveBeenCalledWith("tenant-b");
   });
 
-  it("does not throw when auto-sync fails — DB read still proceeds", async () => {
-    pullSpy.mockRejectedValueOnce(new Error("sheet unreachable"));
+  it("returns empty analytics when no applicants exist", async () => {
     prismaMock.applicant.findMany.mockResolvedValue([]);
-    const result = await service.analytics("tenant-b", {});
+    const result = await service.analytics("tenant-b", {}) as { totalApplicants: number };
     expect(result.totalApplicants).toBe(0);
     expect(prismaMock.applicant.findMany).toHaveBeenCalled();
   });
@@ -153,7 +159,8 @@ describe("HiringService", () => {
         ],
       },
     });
-    expect(result.totalApplicants).toBe(2);
-    expect(result.byMonth).toEqual([{ month: "2026-01", count: 2 }]);
+    const typed = result as { totalApplicants: number; byMonth: { month: string; count: number }[] };
+    expect(typed.totalApplicants).toBe(2);
+    expect(typed.byMonth).toEqual([{ month: "2026-01", count: 2 }]);
   });
 });

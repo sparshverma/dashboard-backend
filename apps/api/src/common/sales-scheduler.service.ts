@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SalesSyncService } from "./sales-sync.service";
+import { AnalyticsCacheService } from "./analytics-cache.service";
 
 type SchedulerTenantRecord = {
   tenantId: string;
@@ -19,6 +20,7 @@ export class SalesSchedulerService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly salesSync: SalesSyncService,
+    private readonly cache: AnalyticsCacheService,
   ) {}
 
   onModuleInit() {
@@ -74,6 +76,8 @@ export class SalesSchedulerService implements OnModuleInit, OnModuleDestroy {
 
         try {
           const syncedCount = await this.salesSync.refreshConfiguredSalesSource(session.tenantId);
+          await this.salesSync.refreshConfiguredSalesRecords(session.tenantId);
+          this.cache.invalidatePrefix(`${session.tenantId}:sales:`);
           if (syncedCount > 0) {
             syncedTenants++;
           }
