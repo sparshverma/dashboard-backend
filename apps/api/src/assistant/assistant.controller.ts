@@ -49,7 +49,7 @@ export class AssistantController {
     return {
       status: "ok",
       openAiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()),
-      model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-4o-mini",
+      model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini",
     };
   }
 }

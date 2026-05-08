@@ -143,7 +143,7 @@ const TOOLS: OpenAiTool[] = [
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
   private readonly openAiBaseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  private readonly model = process.env.OPENAI_ANALYSIS_MODEL || "gpt-4o-mini";
+  private readonly model = process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini";
   private readonly timeoutMs = Number(process.env.OPENAI_ANALYSIS_TIMEOUT_MS || 30000);
   private readonly maxHistoryTurns = parseInt(process.env.ASSISTANT_MAX_HISTORY_TURNS ?? "10", 10);
 

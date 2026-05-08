@@ -81,10 +81,7 @@ export class AiService {
   private readonly mlBaseUrl = process.env.ML_SERVICE_URL?.trim() || null;
   private readonly logger = new Logger(AiService.name);
   private readonly openAiBaseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  // Default to a real, currently-released model. The previous default ("gpt-5.4-mini")
-  // is not a valid OpenAI model identifier, which silently forced every call to fall
-  // back to the heuristic dashboard analysis.
-  private readonly openAiModel = process.env.OPENAI_ANALYSIS_MODEL || "gpt-4o-mini";
+  private readonly openAiModel = process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini";
 
   /** Exposes whether OpenAI is configured for diagnostic / health endpoints. */
   get isOpenAiConfigured(): boolean {
