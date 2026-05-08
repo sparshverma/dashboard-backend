@@ -15,6 +15,7 @@ import {
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { formatCurrency } from "../lib/currency";
+import { WaveLoader } from "./WaveLoader";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
@@ -553,8 +554,9 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   if (loading) {
     return (
       <section aria-busy="true" aria-label="Loading analytics">
-        <div className="loading-skeleton">
-          <div className="skeleton-block analytics-loading-block" />
+        <div className="wave-loader-section">
+          <WaveLoader size="lg" label="Loading analytics" />
+          <span className="wave-loader-caption">Loading analytics…</span>
         </div>
       </section>
     );

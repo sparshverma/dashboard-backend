@@ -3,6 +3,7 @@
 import React from "react";
 import { useEffect, useState } from "react";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
+import { WaveLoader } from "./WaveLoader";
 
 type Task = {
   id: string;
@@ -78,7 +79,11 @@ export function TaskList() {
         <button onClick={createTask} aria-label="Add task">Add</button>
       </div>
       <ul className="task-list" role="list" aria-label="Tasks">
-        {loading ? <li aria-busy="true">Loading tasks...</li> : null}
+        {loading ? (
+          <li aria-busy="true" className="task-list-loading">
+            <WaveLoader size="sm" label="Loading tasks" />
+          </li>
+        ) : null}
         {error ? <li role="alert">Task error: {error}</li> : null}
         {!loading && !error && tasks.length === 0 ? (
           <li className="empty-state">No tasks yet. Add one above.</li>

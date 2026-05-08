@@ -15,6 +15,7 @@ import {
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { formatCurrency } from "../lib/currency";
+import { WaveLoader } from "./WaveLoader";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
 
@@ -284,31 +285,18 @@ export function HomeAnalyticsSummary() {
   if (loading) {
     return (
       <div className="home-analytics-summary" aria-busy="true" aria-label="Loading dashboard analytics">
-        {/* AI insights skeleton */}
-        <div className="loading-skeleton">
-          <div className="skeleton-row">
-            <div className="skeleton-block skeleton-block--insights" />
-          </div>
+        <div className="wave-loader-section">
+          <WaveLoader size="lg" label="Loading AI insights" />
+          <span className="wave-loader-caption">AI Insights</span>
         </div>
-        {/* Analytics columns skeleton */}
         <div className="analytics-columns">
-          <div className="loading-skeleton">
-            <div className="skeleton-row">
-              <div className="skeleton-block skeleton-block--short" />
-              <div className="skeleton-block skeleton-block--short" />
-            </div>
-            <div className="skeleton-row">
-              <div className="skeleton-block skeleton-block--tall" />
-            </div>
+          <div className="wave-loader-section">
+            <WaveLoader size="md" label="Loading sales analytics" />
+            <span className="wave-loader-caption">Sales</span>
           </div>
-          <div className="loading-skeleton">
-            <div className="skeleton-row">
-              <div className="skeleton-block skeleton-block--short" />
-              <div className="skeleton-block skeleton-block--short" />
-            </div>
-            <div className="skeleton-row">
-              <div className="skeleton-block skeleton-block--tall" />
-            </div>
+          <div className="wave-loader-section">
+            <WaveLoader size="md" label="Loading hiring analytics" />
+            <span className="wave-loader-caption">Hiring</span>
           </div>
         </div>
       </div>
