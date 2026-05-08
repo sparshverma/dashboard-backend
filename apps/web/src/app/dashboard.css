@@ -4115,6 +4115,80 @@ button {
 }
 
 /* ────────────────────────────────────────────────
+   Home bottom grid — TaskList + Inline Assistant
+──────────────────────────────────────────────── */
+.home-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.inline-assistant {
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  min-height: 280px;
+  max-height: 480px;
+}
+
+[data-theme="dark"] .inline-assistant {
+  background: rgba(19, 24, 33, 0.7);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.inline-assistant__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.07), transparent);
+}
+
+.inline-assistant__title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.inline-assistant__messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  scroll-behavior: smooth;
+  min-height: 0;
+}
+
+.inline-assistant__messages::-webkit-scrollbar { width: 4px; }
+.inline-assistant__messages::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+.inline-assistant__footer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .home-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ────────────────────────────────────────────────
    AI Data Assistant Chat Widget
 ──────────────────────────────────────────────── */
 .chat-widget-bubble {

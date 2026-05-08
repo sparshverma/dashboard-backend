@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
 
 type Message = {
@@ -27,6 +28,8 @@ function getOrCreateSessionId(): string {
 }
 
 export function ChatWidget() {
+  const pathname = usePathname();
+
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -97,6 +100,8 @@ export function ChatWidget() {
     setMessages([]);
     setError(null);
   };
+
+  if (pathname === "/") return null;
 
   return (
     <>
