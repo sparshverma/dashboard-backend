@@ -568,7 +568,6 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           borderWidth: 2,
           fill: false,
           tension: 0.3,
-          type: "bar" as const,
           yAxisID: "y1",
         }] : []),
       ],
