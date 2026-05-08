@@ -174,12 +174,20 @@ export class AssistantService {
       try {
         finalReply = await this.runAgenticLoop(tenantId, messages, toolsUsed, apiKey);
       } catch (err) {
-        this.logger.warn(`[Assistant] Chat failed for tenant ${tenantId}: ${(err as Error).message}`);
+        const axiosErr = err as { response?: { status?: number; data?: unknown }; message?: string };
+        const detail = axiosErr.response?.data
+          ? `HTTP ${axiosErr.response.status ?? "?"} — ${JSON.stringify(axiosErr.response.data)}`
+          : (axiosErr.message ?? String(err));
+        this.logger.error(`[Assistant] Chat failed for tenant ${tenantId}: ${detail}`);
         finalReply = "I encountered an error while processing your question. Please try again.";
       }
     }
 
-    await this.persistMessages(tenantId, sessionId, message, finalReply, toolsUsed);
+    try {
+      await this.persistMessages(tenantId, sessionId, message, finalReply, toolsUsed);
+    } catch (persistErr) {
+      this.logger.warn(`[Assistant] Failed to persist messages for session ${sessionId}: ${(persistErr as Error).message}`);
+    }
 
     return { sessionId, reply: finalReply, model: this.model, toolsUsed };
   }
@@ -226,7 +234,12 @@ export class AssistantService {
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const response = await this.callOpenAi(messages, apiKey);
-      const choice = response.choices[0];
+      const choice = response.choices?.[0];
+
+      if (!choice) {
+        this.logger.warn(`[Assistant] OpenAI returned no choices (round ${round})`);
+        return "I could not generate a response. Please try again.";
+      }
 
       if (choice.finish_reason === "stop" || !choice.message.tool_calls?.length) {
         return choice.message.content ?? "I could not generate a response. Please try again.";
