@@ -8,7 +8,8 @@ export type SheetInfo = {
   gid: number;
 };
 
-const SALES_TAB_KEYWORDS = ["sales", "revenue", "transactions", "records", "orders", "log"];
+const SALES_TAB_KEYWORDS = ["sales", "revenue", "transactions", "records", "orders", "log", "daily"];
+const SALES_TAB_NEGATIVE_KEYWORDS = ["catalog", "catalogue", "product", "inventory", "config", "settings", "lookup"];
 const HIRING_TAB_KEYWORDS = ["hiring", "applicants", "recruitment", "candidates", "applications", "hires"];
 
 /**
@@ -43,6 +44,7 @@ export async function selectBestSheetTab(
 
   const keywords = purpose === "sales" ? SALES_TAB_KEYWORDS : HIRING_TAB_KEYWORDS;
   const otherKeywords = purpose === "sales" ? HIRING_TAB_KEYWORDS : SALES_TAB_KEYWORDS;
+  const negativeKeywords = purpose === "sales" ? SALES_TAB_NEGATIVE_KEYWORDS : [];
 
   // 1. Try exact keyword match or contains
   const matches = sheets
@@ -56,6 +58,8 @@ export async function selectBestSheetTab(
       if (keywords.some((k) => lower.includes(k))) s.score += 10;
       // Negative match (it looks like the other purpose)
       if (otherKeywords.some((k) => lower.includes(k))) s.score -= 20;
+      // Penalise catalog/config tabs that are not sales data
+      if (negativeKeywords.some((k) => lower.includes(k))) s.score -= 15;
       return s;
     });
 

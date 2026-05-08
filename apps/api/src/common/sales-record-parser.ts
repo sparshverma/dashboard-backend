@@ -26,6 +26,12 @@ export type ParsedSalesRecord = {
   laborCostPct: number | null;
   netProfit: number | null;
   rawRow: unknown[];
+  /** Long-format only: product/item name (e.g. "Wireless Earbuds") */
+  product: string | null;
+  /** Long-format only: sales channel (e.g. "Amazon", "Flipkart") */
+  channel: string | null;
+  /** Long-format only: product category label (e.g. "Audio", "Peripherals") */
+  productCategory: string | null;
 };
 
 export type ParsedSalesSheet = {
@@ -40,6 +46,8 @@ export type ParsedSalesSheet = {
   currencySymbol: string | null;
   currencyDisplayName: string | null;
   currencySource: "cell-value" | "header" | "text" | null;
+  /** Detected table layout — wide (column-per-category) or long (row-per-transaction) */
+  tableFormat: "wide" | "long";
   records: ParsedSalesRecord[];
 };
 
@@ -109,6 +117,24 @@ const NET_PROFIT_ALIASES = new Set([
   "netprofit", "profit", "np", "netsurplus",
 ]);
 
+// Product / item name column (long-format sheets: one row per transaction)
+const PRODUCT_ALIASES = new Set([
+  "product", "productname", "item", "itemname",
+  "sku", "productsku", "productcode", "productid",
+]);
+
+// Sales channel column (Amazon, Flipkart, Direct, etc.)
+const CHANNEL_ALIASES = new Set([
+  "channel", "saleschannel", "platform", "marketplace",
+  "salesplatform", "channelname", "outlet", "storetype",
+]);
+
+// Product-category label column (Audio, Peripherals, etc.) — text, not revenue
+const PRODUCT_CATEGORY_ALIASES = new Set([
+  "category", "productcategory", "itemcategory", "type",
+  "segment", "producttype", "productgroup",
+]);
+
 const SKIP_ALIASES = new Set([
   ...ID_ALIASES,
   "notes",
@@ -153,7 +179,7 @@ type ColumnClassification = {
   index: number;
   originalName: string;
   normalizedName: string;
-  role: "date" | "id" | "total" | "category" | "covers" | "foodcost" | "laborcost" | "netprofit" | "skip";
+  role: "date" | "id" | "total" | "category" | "covers" | "foodcost" | "laborcost" | "netprofit" | "skip" | "product" | "channel" | "productcategory";
 };
 
 function classifyColumns(headerRow: unknown[]): ColumnClassification[] {
@@ -177,6 +203,12 @@ function classifyColumns(headerRow: unknown[]): ColumnClassification[] {
       role = "laborcost";
     } else if (NET_PROFIT_ALIASES.has(normalized)) {
       role = "netprofit";
+    } else if (PRODUCT_ALIASES.has(normalized)) {
+      role = "product";
+    } else if (CHANNEL_ALIASES.has(normalized)) {
+      role = "channel";
+    } else if (PRODUCT_CATEGORY_ALIASES.has(normalized)) {
+      role = "productcategory";
     } else if (SKIP_ALIASES.has(normalized) || normalized.length === 0) {
       role = "skip";
     } else if (normalized.endsWith("percent") || original.endsWith("%")) {
@@ -368,6 +400,29 @@ function parseRecordDate(value: unknown, rowIndex: number): Date {
   return fallback;
 }
 
+// ── Sheet identity validator ──────────────────────────────────────────
+
+/**
+ * Returns true when `rows` look like a sales/revenue sheet:
+ *   - a detectable header row exists (scoreHeaderRow ≥ 3), AND
+ *   - that header row contains at least one date-like column, AND
+ *   - at least one revenue/category column
+ *
+ * Used by the sync layer to reject the wrong tab (e.g. a Product Catalog)
+ * that a public CSV export may return when no `gid` is embedded in the URL.
+ */
+export function hasSalesHeaders(rows: unknown[][]): boolean {
+  if (rows.length < 2) return false;
+  const detection = detectHeaderRow(rows);
+  if (!detection.hasHeaders) return false;
+  const hasDate = detection.columns.some((c) => c.role === "date");
+  // Accept wide-format (explicit revenue col) OR long-format (product col implies transactions)
+  const hasRevenue = detection.columns.some(
+    (c) => c.role === "category" || c.role === "total" || c.role === "product",
+  );
+  return hasDate && hasRevenue;
+}
+
 // ── Main parser ───────────────────────────────────────────────────────
 
 export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
@@ -386,6 +441,7 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       currencySymbol: detectedCurrency?.symbol ?? null,
       currencyDisplayName: detectedCurrency?.displayName ?? null,
       currencySource: detectedCurrency?.source ?? null,
+      tableFormat: "wide",
       records: [],
     };
   }
@@ -412,8 +468,17 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       currencySymbol: detectedCurrency?.symbol ?? null,
       currencyDisplayName: detectedCurrency?.displayName ?? null,
       currencySource: detectedCurrency?.source ?? null,
+      tableFormat: "wide",
       records: [],
     };
+  }
+
+  // ── Long-format detection: if the header row has a product or channel column,
+  //    this is a row-per-transaction sheet, not a column-per-category sheet.
+  const hasProductCol = detection.columns.some((c) => c.role === "product");
+  const hasChannelCol = detection.columns.some((c) => c.role === "channel");
+  if (hasProductCol || hasChannelCol) {
+    return parseLongFormatSheet(detection, dataStartIndex, dataRows, detectedCurrency);
   }
 
   // Re-validate category columns against actual data
@@ -497,6 +562,9 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
       laborCostPct,
       netProfit,
       rawRow: row,
+      product: null,
+      channel: null,
+      productCategory: null,
     });
   }
 
@@ -512,6 +580,7 @@ export function parseSalesSheet(rows: unknown[][]): ParsedSalesSheet {
     currencySymbol: detectedCurrency?.symbol ?? null,
     currencyDisplayName: detectedCurrency?.displayName ?? null,
     currencySource: detectedCurrency?.source ?? null,
+    tableFormat: "wide",
     records,
   };
 }
@@ -553,6 +622,9 @@ function parseFallbackSheet(
       laborCostPct: null,
       netProfit: null,
       rawRow: row,
+      product: null,
+      channel: null,
+      productCategory: null,
     });
   }
 
@@ -570,6 +642,105 @@ function parseFallbackSheet(
     currencySymbol: detectedCurrency?.symbol ?? null,
     currencyDisplayName: detectedCurrency?.displayName ?? null,
     currencySource: detectedCurrency?.source ?? null,
+    tableFormat: "wide",
+    records,
+  };
+}
+
+// ── Long-format parser (row-per-transaction) ───────────────────────────
+//
+// Handles sheets structured as: Date | Product | Channel | Units | Revenue
+// Each row is one (date × product × channel) transaction.
+// Produces one ParsedSalesRecord per row; externalId encodes the key dimensions.
+
+function parseLongFormatSheet(
+  detection: HeaderDetectionResult,
+  dataStartIndex: number,
+  dataRows: unknown[][],
+  detectedCurrency: ReturnType<typeof inferSalesCurrency>,
+): ParsedSalesSheet {
+  const cols = detection.columns;
+
+  const dateCol       = cols.find((c) => c.role === "date") ?? null;
+  const idCol         = cols.find((c) => c.role === "id") ?? null;
+  const productCol    = cols.find((c) => c.role === "product") ?? null;
+  const channelCol    = cols.find((c) => c.role === "channel") ?? null;
+  const prodCatCol    = cols.find((c) => c.role === "productcategory") ?? null;
+  const unitsCol      = cols.find((c) => c.role === "covers") ?? null;
+  const totalCol      = cols.find((c) => c.role === "total") ?? null;
+
+  // Fall back to first surviving numeric (category) column when no explicit total
+  const numericCols   = cols.filter((c) => c.role === "category");
+  const revenueCol    = totalCol ?? numericCols[numericCols.length - 1] ?? null;
+
+  const records: ParsedSalesRecord[] = [];
+
+  for (let i = 0; i < dataRows.length; i++) {
+    const row = dataRows[i];
+    if (!row || !row.some((cell) => String(cell ?? "").trim().length > 0)) continue;
+
+    const recordDate = dateCol
+      ? parseRecordDate(row[dateCol.index], i)
+      : parseRecordDate(undefined, i);
+
+    const product        = productCol ? String(row[productCol.index] ?? "").trim() || null : null;
+    const channel        = channelCol ? String(row[channelCol.index] ?? "").trim() || null : null;
+    const productCategory = prodCatCol ? String(row[prodCatCol.index] ?? "").trim() || null : null;
+
+    const unitsSoldRaw  = unitsCol  ? parseNumericValue(row[unitsCol.index])  : null;
+    const unitsSold     = unitsSoldRaw !== null && unitsSoldRaw > 0 ? unitsSoldRaw : null;
+
+    const revenue       = revenueCol ? parseNumericValue(row[revenueCol.index]) : 0;
+
+    // Build a unique externalId from the key dimensions.
+    // Use the raw cell string (not toISOString()) to avoid timezone rollback when
+    // parseRecordDate creates local-midnight Dates in non-UTC environments.
+    const rawDateStr = dateCol ? String(row[dateCol.index] ?? "").trim() : "";
+    const dateStr    = rawDateStr || recordDate.toISOString().split("T")[0];
+    const externalId = idCol
+      ? String(row[idCol.index] ?? "").trim() || [dateStr, product, channel].filter(Boolean).join("|")
+      : [dateStr, product, channel].filter(Boolean).join("|") || `row-${dataStartIndex + i + 1}`;
+
+    // Use product name (or channel) as the category so existing category-distribution
+    // charts automatically show per-product revenue breakdown.
+    const categoryValues: Record<string, number> = {};
+    const categoryKey = product ?? channel;
+    if (categoryKey) categoryValues[categoryKey] = revenue;
+
+    records.push({
+      externalId,
+      recordDate,
+      categoryValues,
+      totalValue: revenue,
+      covers: unitsSold,
+      foodCostPct: null,
+      laborCostPct: null,
+      netProfit: null,
+      rawRow: row,
+      product,
+      channel,
+      productCategory,
+    });
+  }
+
+  // Derive category list from unique product names (or channels as fallback)
+  const categories = [
+    ...new Set(records.map((r) => r.product ?? r.channel ?? "").filter(Boolean)),
+  ];
+
+  return {
+    categories,
+    tableFormat: "long",
+    totalColumn:    totalCol?.originalName ?? null,
+    dateColumn:     dateCol?.originalName  ?? null,
+    coversColumn:   unitsCol?.originalName ?? null,
+    foodCostColumn: null,
+    laborCostColumn: null,
+    netProfitColumn: null,
+    currencyCode:        detectedCurrency?.code        ?? null,
+    currencySymbol:      detectedCurrency?.symbol      ?? null,
+    currencyDisplayName: detectedCurrency?.displayName ?? null,
+    currencySource:      detectedCurrency?.source      ?? null,
     records,
   };
 }

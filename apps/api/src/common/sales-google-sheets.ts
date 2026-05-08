@@ -94,6 +94,7 @@ export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<Sales
 
   let rows: unknown[][] = [];
   let lastIssue: SalesSyncIssue | null = null;
+
   try {
     rows = await fetchPublicGoogleSheetRows(link);
   } catch (error) {
@@ -109,7 +110,7 @@ export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<Sales
   }
 
   if (!rows.length) {
-    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
+    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "No parseable sales rows were found in the configured Google Sheet.");
   }
 
   const { headerMap, hasHeaders, headerRowIndex } = findHeaderSelection(rows);
@@ -310,7 +311,7 @@ function toSalesSyncIssue(error: unknown): SalesSyncIssue {
 // ── Transactional Sales Record Functions ──────────────────────────────
 // These operate on the new SalesRecord model for true data-analytic parsing.
 
-import { parseSalesSheet, type ParsedSalesSheet } from "./sales-record-parser";
+import { parseSalesSheet, hasSalesHeaders, type ParsedSalesSheet } from "./sales-record-parser";
 
 export async function loadSalesRecordsFromGoogleSheet(
   link: string,
@@ -325,7 +326,16 @@ export async function loadSalesRecordsFromGoogleSheet(
   let lastIssue: SalesSyncIssue | null = null;
 
   try {
-    rows = await fetchPublicGoogleSheetRows(link);
+    const publicRows = await fetchPublicGoogleSheetRows(link);
+    if (hasSalesHeaders(publicRows)) {
+      rows = publicRows;
+    } else {
+      salesSheetLogger.warn(
+        `Public CSV export for spreadsheet ${spreadsheetId} does not contain a recognisable sales header ` +
+        `(no date + revenue columns found). The URL likely returned a non-sales tab (e.g. a product catalogue). ` +
+        `Falling back to Sheets API tab-selection.`,
+      );
+    }
   } catch (error) {
     lastIssue = toSalesSyncIssue(error);
   }
@@ -367,10 +377,14 @@ export async function persistSalesRecords(
         foodCostPct: record.foodCostPct ?? null,
         laborCostPct: record.laborCostPct ?? null,
         netProfit: record.netProfit ?? null,
+        product: record.product ?? null,
+        channel: record.channel ?? null,
         metadata: sanitizeMetadata({
           rawRow: record.rawRow,
           currencyCode: parsed.currencyCode,
           currencySymbol: parsed.currencySymbol,
+          productCategory: record.productCategory ?? undefined,
+          tableFormat: parsed.tableFormat,
         }),
       },
       create: {
@@ -382,10 +396,14 @@ export async function persistSalesRecords(
         foodCostPct: record.foodCostPct ?? null,
         laborCostPct: record.laborCostPct ?? null,
         netProfit: record.netProfit ?? null,
+        product: record.product ?? null,
+        channel: record.channel ?? null,
         metadata: sanitizeMetadata({
           rawRow: record.rawRow,
           currencyCode: parsed.currencyCode,
           currencySymbol: parsed.currencySymbol,
+          productCategory: record.productCategory ?? undefined,
+          tableFormat: parsed.tableFormat,
         }),
       },
     });
