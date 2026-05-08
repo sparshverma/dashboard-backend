@@ -369,3 +369,16 @@ model SalesRecordAggregate {
   @@unique([tenantId, period, categoryName])
   @@index([tenantId, period])
 }
+
+model ChatMessage {
+  id         String   @id @default(uuid())
+  tenantId   String
+  sessionId  String
+  role       String
+  content    String   @db.Text
+  toolCalls  Json?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, sessionId, createdAt])
+  @@index([tenantId, createdAt])
+}
