@@ -146,6 +146,9 @@ export async function syncSalesLeadsFromConfiguredGoogleSheet(prisma: PrismaServ
     throw new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "No parseable sales rows were found in the configured Google Sheet.");
   }
 
+  // Replace strategy: purge all existing leads for this tenant so switching
+  // to a different sheet never leaves orphaned rows from the previous source.
+  await prisma.salesLead.deleteMany({ where: { tenantId } });
   await persistSalesLeads(prisma, tenantId, leads);
   return leads.length;
 }
@@ -438,6 +441,10 @@ export async function syncSalesRecordsFromConfiguredGoogleSheet(
     );
   }
 
+  // Replace strategy: purge all existing records for this tenant so switching
+  // to a different sheet never leaves orphaned rows from the previous source.
+  // SalesRecordCategory rows cascade-delete automatically via onDelete: Cascade.
+  await prisma.salesRecord.deleteMany({ where: { tenantId } });
   const recordCount = await persistSalesRecords(prisma, tenantId, parsed);
   await persistInferredSalesCurrency(prisma, tenantId, parsed);
   return { recordCount, categories: parsed.categories, currencyCode: parsed.currencyCode };
