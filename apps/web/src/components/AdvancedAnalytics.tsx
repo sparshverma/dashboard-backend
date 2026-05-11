@@ -288,7 +288,8 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [activeTab, setActiveTab] = useState<"sales" | "hiring">(mode === "hiring" ? "hiring" : "sales");
   const [refreshToken, setRefreshToken] = useState(0);
   const visibleTab = mode === "both" ? activeTab : mode;
-  const [chartType, setChartType] = useState<"bar" | "line" | "pie">("bar");
+  const [dailyChartType, setDailyChartType] = useState<"bar" | "line">("bar");
+  const [monthlyChartType, setMonthlyChartType] = useState<"bar" | "line" | "pie">("bar");
   const [productFilter, setProductFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [products, setProducts] = useState<string[]>([]);
@@ -556,7 +557,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           backgroundColor: "rgba(3, 98, 76, 0.6)",
           borderColor: "#03624c",
           borderWidth: 2,
-          fill: chartType === "line",
+          fill: dailyChartType === "line",
           tension: 0.3,
           yAxisID: hasUnits ? "y" : undefined,
         },
@@ -572,7 +573,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
         }] : []),
       ],
     };
-  }, [salesData, chartType]);
+  }, [salesData, dailyChartType]);
 
   const salesMonthlyChart = useMemo(() => {
     if (!salesData?.monthly?.length) return null;
@@ -736,22 +737,6 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
           )}
         </div>
 
-        {visibleTab === "sales" && (
-          <div className="analytics-preset-row analytics-chart-type-row" role="group" aria-label="Chart type">
-            <span className="analytics-field-label">Chart type:</span>
-            {(["bar", "line", "pie"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`analytics-preset-chip ${chartType === t ? "active" : ""}`}
-                onClick={() => setChartType(t)}
-                aria-pressed={chartType === t}
-              >
-                {t === "bar" ? "Bar" : t === "line" ? "Line" : "Pie"}
-              </button>
-            ))}
-          </div>
-        )}
 
         {timePreset === "custom" && (
           <div className="analytics-range-grid">
@@ -869,65 +854,90 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 )}
               </div>
 
-              {salesDailyChart && (
-                <article className="card">
-                  <h3>Daily Sales</h3>
-                  <p className="chart-subtitle">
-                    {[productFilter, channelFilter].filter(Boolean).join(" · ") || "All products & channels"}
-                  </p>
-                  {chartType === "line" ? (
-                    <Line
-                      data={salesDailyChart}
-                      options={{
-                        scales: {
-                          y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
-                          ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
-                        },
-                      }}
-                    />
-                  ) : (
-                    <Bar
-                      data={salesDailyChart}
-                      options={{
-                        scales: {
-                          y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
-                          ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
-                        },
-                      }}
-                    />
-                  )}
-                </article>
-              )}
+              <div className="chart-grid chart-grid--revenue">
+                {salesDailyChart && (
+                  <article className="card">
+                    <h3>Daily Sales</h3>
+                    <p className="chart-subtitle">
+                      {[productFilter, channelFilter].filter(Boolean).join(" · ") || "All products & channels"}
+                    </p>
+                    {dailyChartType === "line" ? (
+                      <Line
+                        data={salesDailyChart}
+                        options={{
+                          scales: {
+                            y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                            ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
+                          },
+                        }}
+                      />
+                    ) : (
+                      <Bar
+                        data={salesDailyChart}
+                        options={{
+                          scales: {
+                            y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                            ...(salesDailyChart.datasets.length > 1 ? { y1: { position: "right" as const, title: { display: true, text: "Units" }, grid: { drawOnChartArea: false } } } : {}),
+                          },
+                        }}
+                      />
+                    )}
+                    <div className="chart-type-row" role="group" aria-label="Daily chart type">
+                      {(["bar", "line"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`analytics-preset-chip analytics-preset-chip--sm ${dailyChartType === t ? "active" : ""}`}
+                          onClick={() => setDailyChartType(t)}
+                          aria-pressed={dailyChartType === t}
+                        >
+                          {t === "bar" ? "Bar" : "Line"}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                )}
 
-              {salesMonthlyChart && chartType !== "pie" && (
-                <article className="card">
-                  <h3>Monthly Revenue</h3>
-                  {chartType === "line" ? (
-                    <Line
-                      data={salesMonthlyChart}
-                      options={{ scales: { y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } } } }}
-                    />
-                  ) : (
-                    <Bar
-                      data={salesMonthlyChart}
-                      options={{
-                        scales: {
-                          x: { stacked: true },
-                          y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
-                        },
-                      }}
-                    />
-                  )}
-                </article>
-              )}
-
-              {salesMonthlyPieChart && chartType === "pie" && (
-                <article className="card">
-                  <h3>Revenue by Product / Category</h3>
-                  <p className="chart-subtitle">Aggregated across selected period</p>
-                  <Doughnut data={salesMonthlyPieChart} options={{ plugins: { legend: { position: "bottom" } } }} />
-                </article>
-              )}
+                {(salesMonthlyChart ?? salesMonthlyPieChart) && (
+                  <article className="card">
+                    <h3>Monthly Revenue</h3>
+                    {monthlyChartType === "pie" && salesMonthlyPieChart ? (
+                      <>
+                        <p className="chart-subtitle">Aggregated across selected period</p>
+                        <Doughnut data={salesMonthlyPieChart} options={{ plugins: { legend: { position: "bottom" } } }} />
+                      </>
+                    ) : monthlyChartType === "line" && salesMonthlyChart ? (
+                      <Line
+                        data={salesMonthlyChart}
+                        options={{ scales: { y: { title: { display: true, text: `Revenue (${salesData.currencyCode})` } } } }}
+                      />
+                    ) : salesMonthlyChart ? (
+                      <Bar
+                        data={salesMonthlyChart}
+                        options={{
+                          scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, title: { display: true, text: `Revenue (${salesData.currencyCode})` } },
+                          },
+                        }}
+                      />
+                    ) : null}
+                    <div className="chart-type-row" role="group" aria-label="Monthly chart type">
+                      {(["bar", "line", "pie"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`analytics-preset-chip analytics-preset-chip--sm ${monthlyChartType === t ? "active" : ""}`}
+                          onClick={() => setMonthlyChartType(t)}
+                          aria-pressed={monthlyChartType === t}
+                        >
+                          {t === "bar" ? "Bar" : t === "line" ? "Line" : "Pie"}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                )}
+              </div>
 
               {/* Drill-down table */}
               <article className="card analytics-drilldown-card">

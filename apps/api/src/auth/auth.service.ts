@@ -328,10 +328,12 @@ export class AuthService {
     }
 
     const profile = await this.exchangeCodeForProfile(provider, code);
-    const issued = this.issueTokens(profile.email, profile.fullName, parsed.tenantId, parsed.role || "member");
+    const resolvedTenantId = await this.resolveTenantIdForSupabaseLogin(profile.email, parsed.tenantId);
+    await this.ensureTenantMembership(profile.email, profile.fullName, resolvedTenantId, parsed.role || "member");
+    const issued = this.issueTokens(profile.email, profile.fullName, resolvedTenantId, parsed.role || "member");
 
     await this.audit.log({
-      tenantId: parsed.tenantId,
+      tenantId: resolvedTenantId,
       actorEmail: profile.email,
       action: "auth.oauth.login",
       resource: "auth",

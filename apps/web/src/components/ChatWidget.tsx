@@ -101,7 +101,11 @@ export function ChatWidget() {
     setError(null);
   };
 
-  if (pathname === "/") return null;
+  const isHiddenPath =
+    pathname === "/" ||
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/auth");
+  if (isHiddenPath) return null;
 
   return (
     <>
