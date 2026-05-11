@@ -259,6 +259,8 @@ export function OnboardingWizard() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [completionPhase, setCompletionPhase] = useState<"idle" | "launching" | "success">("idle");
+  const [progressPct, setProgressPct] = useState(0);
 
   const [pluginScope, setPluginScope] = useState<PluginScope | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -289,6 +291,22 @@ export function OnboardingWizard() {
 
   const steps = useMemo(() => flowForScope(pluginScope), [pluginScope]);
   const currentStep = steps[currentStepIndex] || "plugin-selection";
+
+  useEffect(() => {
+    if (completionPhase !== "launching") return;
+    setProgressPct(0);
+    const schedule: Array<[number, number]> = [
+      [120,  22],
+      [480,  45],
+      [900,  63],
+      [1400, 80],
+      [1900, 88],
+    ];
+    const timers = schedule.map(([delay, pct]) =>
+      setTimeout(() => setProgressPct(pct), delay),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [completionPhase]);
 
   useEffect(() => {
     let cancelled = false;
@@ -564,25 +582,34 @@ export function OnboardingWizard() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      await saveStep(currentStep, tenantId);
-
-      if (currentStep === "review") {
+    if (currentStep === "review") {
+      setCompletionPhase("launching");
+      setSubmitting(true);
+      try {
+        await saveStep(currentStep, tenantId);
         const completeRes = await fetchWithAuth(
           `${API_BASE}/onboarding/complete`,
           { method: "POST" },
           tenantId,
         );
-
-        if (!completeRes.ok) {
-          throw new Error("Failed to complete onboarding");
-        }
-
+        if (!completeRes.ok) throw new Error("Failed to complete onboarding");
+        setProgressPct(100);
+        setCompletionPhase("success");
+        await new Promise((r) => setTimeout(r, 1400));
         router.replace("/");
         return;
+      } catch (e) {
+        setCompletionPhase("idle");
+        setProgressPct(0);
+        setError((e as Error).message);
+        setSubmitting(false);
+        return;
       }
+    }
 
+    setSubmitting(true);
+    try {
+      await saveStep(currentStep, tenantId);
       setCurrentStepIndex((idx) => Math.min(idx + 1, steps.length - 1));
     } catch (e) {
       setError((e as Error).message);
@@ -942,32 +969,112 @@ export function OnboardingWizard() {
             </div>
           )}
 
-          {currentStep === "review" && (
-            <div className="onboarding-step-grid">
-              <p>
-                Review complete. Click <strong>Finish setup</strong> to activate your selected plugin scope and enter the dashboard.
+          {currentStep === "review" && completionPhase === "idle" && (
+            <div className="ob-review-panel">
+              <div className="ob-review-icon" aria-hidden="true">
+                <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                  <path d="M2 17l10 5 10-5" />
+                  <path d="M2 12l10 5 10-5" />
+                </svg>
+              </div>
+              <h2 className="ob-review-title">Everything looks good</h2>
+              <p className="ob-review-subtitle">Your workspace is configured and ready to launch.</p>
+              <div className="ob-review-chips">
+                <span className="ob-review-chip">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                  {pluginScope === "both" ? "Sales + Hiring" : pluginScope === "sales" ? "Sales analytics" : "Hiring analytics"}
+                </span>
+                {organizationName && (
+                  <span className="ob-review-chip">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M9 9h6M9 13h4" /></svg>
+                    {organizationName}
+                  </span>
+                )}
+                {timezone && (
+                  <span className="ob-review-chip">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                    {timezone}
+                  </span>
+                )}
+                {(pluginScope === "sales" || pluginScope === "both") && salesSource && (
+                  <span className="ob-review-chip">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+                    Sales via {salesSource}
+                  </span>
+                )}
+                {(pluginScope === "hiring" || pluginScope === "both") && hiringSource && (
+                  <span className="ob-review-chip">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                    Hiring via {hiringSource}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {currentStep === "review" && completionPhase !== "idle" && (
+            <div className="ob-launch-overlay" aria-live="polite" aria-label="Setting up your workspace">
+              <div className="ob-orbit-system">
+                <div className="ob-orbit-ring ob-orbit-ring--outer">
+                  <span className="ob-orbit-dot ob-orbit-dot--a" />
+                  <span className="ob-orbit-dot ob-orbit-dot--c" />
+                </div>
+                <div className="ob-orbit-ring ob-orbit-ring--inner">
+                  <span className="ob-orbit-dot ob-orbit-dot--b" />
+                </div>
+                <div className={`ob-orbit-core ${completionPhase === "success" ? "ob-orbit-core--success" : ""}`}>
+                  {completionPhase === "success" ? (
+                    <svg className="ob-checkmark" viewBox="0 0 52 52" aria-label="Setup complete">
+                      <circle className="ob-checkmark-circle" cx="26" cy="26" r="23" />
+                      <path className="ob-checkmark-path" d="M14 27l8 8 16-16" />
+                    </svg>
+                  ) : (
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="ob-launch-icon" aria-hidden="true">
+                      <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                      <path d="M2 17l10 5 10-5" />
+                      <path d="M2 12l10 5 10-5" />
+                    </svg>
+                  )}
+                </div>
+              </div>
+
+              <p className="ob-launch-label">
+                {completionPhase === "success"
+                  ? "Workspace activated!"
+                  : progressPct < 30
+                  ? "Saving your configuration…"
+                  : progressPct < 65
+                  ? "Activating workspace…"
+                  : "Almost there…"}
               </p>
-              <p>
-                Scope: <strong>{pluginScope || "not selected"}</strong>
-              </p>
+
+              <div className="ob-launch-progress-track" role="progressbar" aria-label="Setup progress" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+                <div
+                  className={`ob-launch-progress-fill ${completionPhase === "success" ? "ob-launch-progress-fill--success" : ""}`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </div>
           )}
 
           {error ? <p className="auth-error">{error}</p> : null}
 
-          <div className="onboarding-actions">
-            <button
-              type="button"
-              onClick={onBack}
-              disabled={currentStepIndex === 0 || submitting}
-              className="onboarding-btn-secondary"
-            >
-              Back
-            </button>
-            <button type="button" onClick={() => void onNext()} disabled={submitting} className="onboarding-btn-primary">
-              {currentStep === "review" ? (submitting ? "Finishing..." : "Finish setup") : submitting ? "Saving..." : "Save and continue"}
-            </button>
-          </div>
+          {completionPhase === "idle" && (
+            <div className="onboarding-actions">
+              <button
+                type="button"
+                onClick={onBack}
+                disabled={currentStepIndex === 0 || submitting}
+                className="onboarding-btn-secondary"
+              >
+                Back
+              </button>
+              <button type="button" onClick={() => void onNext()} disabled={submitting} className={`onboarding-btn-primary ${currentStep === "review" ? "ob-finish-btn" : ""}`}>
+                {currentStep === "review" ? "Launch workspace" : submitting ? "Saving…" : "Save and continue"}
+              </button>
+            </div>
+          )}
         </article>
       </div>
     </section>

@@ -1651,6 +1651,306 @@ body {
   }
 }
 
+/* ────────────────────────────────────────────────
+   Onboarding – Review step & Launch animation
+──────────────────────────────────────────────── */
+
+/* Review idle panel */
+.ob-review-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.5rem 0.5rem 0.75rem;
+  text-align: center;
+}
+
+.ob-review-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1.5px solid rgba(20, 184, 166, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  animation: ob-icon-breathe 3s ease-in-out infinite;
+}
+
+@keyframes ob-icon-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
+  50%       { box-shadow: 0 0 0 10px rgba(20, 184, 166, 0.12); }
+}
+
+.ob-review-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.ob-review-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.68;
+  max-width: 44ch;
+}
+
+.ob-review-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.ob-review-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--accent-soft);
+  border: 1px solid rgba(20, 184, 166, 0.25);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.ob-review-chip svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Finish/Launch button accent */
+.ob-finish-btn {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+  border-color: transparent;
+  box-shadow: 0 4px 18px rgba(20, 184, 166, 0.38);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.ob-finish-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 28px rgba(20, 184, 166, 0.52);
+}
+
+/* ── Launch overlay ── */
+.ob-launch-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 2rem 1rem 1.25rem;
+  animation: ob-overlay-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ob-overlay-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Orbit system */
+.ob-orbit-system {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(20, 184, 166, 0.22);
+}
+
+.ob-orbit-ring--outer {
+  animation: ob-spin-cw 3.2s linear infinite;
+}
+
+.ob-orbit-ring--inner {
+  inset: 22px;
+  border-color: rgba(139, 92, 246, 0.28);
+  animation: ob-spin-ccw 2.1s linear infinite;
+}
+
+@keyframes ob-spin-cw {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes ob-spin-ccw {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-360deg); }
+}
+
+/* Orbit dots – positioned at the edge of their parent ring via transform */
+.ob-orbit-dot {
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ob-orbit-dot--a {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(20, 184, 166, 0.8);
+}
+
+.ob-orbit-dot--b {
+  background: #a78bfa;
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.8);
+}
+
+.ob-orbit-dot--c {
+  top: auto;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  width: 7px;
+  height: 7px;
+  background: rgba(20, 184, 166, 0.55);
+  box-shadow: 0 0 6px rgba(20, 184, 166, 0.5);
+}
+
+/* Core icon circle */
+.ob-orbit-core {
+  position: relative;
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1.5px solid rgba(20, 184, 166, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+.ob-orbit-core--success {
+  background: rgba(20, 184, 166, 0.15);
+  border-color: var(--accent);
+  animation: ob-core-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ob-core-pop {
+  0%   { transform: scale(0.8); }
+  60%  { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.ob-launch-icon {
+  animation: ob-icon-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ob-icon-pulse {
+  0%, 100% { opacity: 1;    transform: scale(1); }
+  50%       { opacity: 0.75; transform: scale(0.92); }
+}
+
+/* Checkmark SVG draw */
+.ob-checkmark {
+  width: 36px;
+  height: 36px;
+  overflow: visible;
+}
+
+.ob-checkmark-circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: ob-stroke-in 0.5s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.ob-checkmark-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: ob-stroke-in 0.35s 0.35s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+@keyframes ob-stroke-in {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Status label */
+.ob-launch-label {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.88;
+  min-height: 1.4em;
+  transition: opacity 0.3s ease;
+}
+
+/* Progress bar */
+.ob-launch-progress-track {
+  width: min(320px, 100%);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.ob-launch-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-purple));
+  transition: width 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.ob-launch-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%);
+  animation: ob-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes ob-shimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(200%); }
+}
+
+.ob-launch-progress-fill--success {
+  background: linear-gradient(90deg, var(--accent) 0%, #34d399 100%);
+}
+
+.ob-launch-progress-fill--success::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-orbit-ring,
+  .ob-launch-icon,
+  .ob-review-icon,
+  .ob-launch-progress-fill::after {
+    animation: none !important;
+  }
+  .ob-checkmark-circle,
+  .ob-checkmark-path {
+    stroke-dashoffset: 0 !important;
+    animation: none !important;
+  }
+}
+
 /* ── Cards with glassmorphism ── */
 .card {
   background: var(--card-bg);
