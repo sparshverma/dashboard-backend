@@ -20,6 +20,7 @@ import { TaskList } from "./TaskList";
 import { PluginSetup } from "./PluginSetup";
 import { OrganizationManager } from "./OrganizationManager";
 import { ChatWidget } from "./ChatWidget";
+import { InlineAssistantPanel } from "./InlineAssistantPanel";
 const BILLING_ROUTE = "/billing" as const;
 
 const crmLinks = [
@@ -186,6 +187,7 @@ export function DashboardShell() {
               <HomeAnalyticsSummary />
               <div className="home-bottom-grid">
                 <TaskList />
+                <InlineAssistantPanel />
               </div>
             </div>
           )}
