@@ -22,6 +22,12 @@ type BillingStatus = {
   lastInvoiceStatus?: string | null;
 };
 
+type AiUsage = {
+  used: number;
+  limit: number;
+  resetAt: string;
+};
+
 type BillingEntitlements = {
   tier: "free" | "starter" | "pro" | "enterprise";
   active: boolean;
@@ -388,6 +394,7 @@ export function ProfileWorkspace() {
   const [onboardingIntegrations, setOnboardingIntegrations] = useState<OnboardingIntegrationsDraft>(DEFAULT_ONBOARDING_INTEGRATIONS);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [currentRole, setCurrentRole] = useState<"owner" | "admin" | "member">("member");
+  const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -396,12 +403,13 @@ export function ProfileWorkspace() {
     setError(null);
 
     try {
-      const [statusRes, entitlementsRes, meRes, onboardingRes, organizationRes] = await Promise.all([
+      const [statusRes, entitlementsRes, meRes, onboardingRes, organizationRes, aiUsageRes] = await Promise.all([
         fetchWithAuth(`${API_BASE}/billing/status`, {}),
         fetchWithAuth(`${API_BASE}/billing/entitlements`, {}),
         fetchWithAuth(`${API_BASE}/auth/me`, {}),
         fetchWithAuth(`${API_BASE}/onboarding/status`, {}),
         fetchWithAuth(`${API_BASE}/organization`, {}),
+        fetchWithAuth(`${API_BASE}/assistant/usage`, {}).catch(() => null),
       ]);
 
       if (!statusRes.ok || !entitlementsRes.ok) {
@@ -410,6 +418,9 @@ export function ProfileWorkspace() {
 
       setStatus((await statusRes.json()) as BillingStatus);
       setEntitlements((await entitlementsRes.json()) as BillingEntitlements);
+      if (aiUsageRes && aiUsageRes.ok) {
+        setAiUsage((await aiUsageRes.json()) as AiUsage);
+      }
 
       const me = meRes.ok ? (await meRes.json()) as AuthMeResponse : null;
       const onboarding = onboardingRes.ok ? (await onboardingRes.json()) as OnboardingStatusResponse : null;
@@ -504,7 +515,7 @@ export function ProfileWorkspace() {
       endLabel: "N/A",
     };
   }, [organization?.createdAt, status?.currentPeriodEnd, status?.currentPeriodStart, status?.tier]);
-  const planMeta = cycleProgress.endLabel === "N/A" ? plan.price : `${cycleProgress.endPrefix} ${cycleProgress.endLabel} · ${plan.price}`;
+  const planMeta = cycleProgress.endLabel === "N/A" ? null : `${cycleProgress.endPrefix} ${cycleProgress.endLabel}`;
 
   const showSalesExternalId = onboardingIntegrations.salesSource === "crm" || onboardingIntegrations.salesSource === "webhook";
   const showSalesGoogleSheetsLink = onboardingIntegrations.salesSource === "google-sheets";
@@ -1123,11 +1134,8 @@ export function ProfileWorkspace() {
           <div className="account-plan-summary">
             <div>
               <p className="account-plan-title">{planLabel}</p>
-              <p className="account-plan-meta">
-                {planMeta}
-              </p>
+              {planMeta && <p className="account-plan-meta">{planMeta}</p>}
             </div>
-            <span className="account-plan-badge">{plan.label.toUpperCase()}</span>
           </div>
 
           <div className="account-usage-list">
@@ -1145,6 +1153,20 @@ export function ProfileWorkspace() {
                 aria-label="Time left"
               />
             </div>
+            {aiUsage && (
+              <div className="account-usage-item">
+                <div className="account-usage-row">
+                  <span>AI assistant messages today</span>
+                  <strong>{aiUsage.used} / {aiUsage.limit}</strong>
+                </div>
+                <progress
+                  className="account-meter account-meter--accent"
+                  value={aiUsage.used}
+                  max={aiUsage.limit}
+                  aria-label="AI messages used today"
+                />
+              </div>
+            )}
           </div>
 
           <div className="account-plan-footer">

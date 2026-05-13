@@ -1,6 +1,7 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import axios from "axios";
 import { PrismaService } from "../prisma/prisma.service";
+import { BillingService } from "../billing/billing.service";
 import { AssistantToolsService } from "./assistant-tools.service";
 import {
   ChatRequest,
@@ -12,6 +13,13 @@ import {
   ToolFilters,
   ToolName,
 } from "./assistant.types";
+
+const DAILY_MSG_LIMITS: Record<"free" | "starter" | "pro" | "enterprise", number> = {
+  free: 5,
+  starter: 15,
+  pro: 30,
+  enterprise: 50,
+};
 
 const TOOLS: OpenAiTool[] = [
   {
@@ -149,11 +157,30 @@ export class AssistantService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly billing: BillingService,
     private readonly tools: AssistantToolsService,
   ) {}
 
+  async getDailyUsage(tenantId: string): Promise<{ used: number; limit: number; resetAt: string }> {
+    const tier = await this.getTenantTier(tenantId);
+    const limit = DAILY_MSG_LIMITS[tier];
+    const used = await this.countTodayMessages(tenantId);
+    const resetAt = new Date();
+    resetAt.setUTCHours(24, 0, 0, 0);
+    return { used, limit, resetAt: resetAt.toISOString() };
+  }
+
   async chat(tenantId: string, req: ChatRequest): Promise<ChatResponse> {
     const { sessionId, message } = req;
+
+    const tier = await this.getTenantTier(tenantId);
+    const limit = DAILY_MSG_LIMITS[tier];
+    const used = await this.countTodayMessages(tenantId);
+    if (used >= limit) {
+      throw new ForbiddenException(
+        `Daily AI assistant limit reached (${used}/${limit} messages). Your limit resets at midnight UTC.`,
+      );
+    }
 
     const history = await this.loadHistory(tenantId, sessionId);
     const systemPrompt = await this.buildSystemPrompt(tenantId);
@@ -341,6 +368,23 @@ Rules:
 5. Do not discuss competitors, general market trends, or anything outside the available tools.
 6. If a question cannot be answered with the tools, explain what you CAN answer instead.
 7. When calculating derived metrics (e.g. average price per unit), show the formula.`;
+  }
+
+  private async getTenantTier(tenantId: string): Promise<"free" | "starter" | "pro" | "enterprise"> {
+    try {
+      const status = await this.billing.getBillingStatus(tenantId);
+      return status.tier;
+    } catch {
+      return "free";
+    }
+  }
+
+  private async countTodayMessages(tenantId: string): Promise<number> {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    return this.prisma.chatMessage.count({
+      where: { tenantId, role: "user", createdAt: { gte: startOfDay } },
+    });
   }
 
   private async getTenantCurrency(tenantId: string): Promise<string> {

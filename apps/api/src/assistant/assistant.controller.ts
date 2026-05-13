@@ -43,6 +43,12 @@ export class AssistantController {
     return this.assistant.clearSession(req.tenantId, sessionId);
   }
 
+  @Get("usage")
+  @Roles("owner", "admin", "member")
+  usage(@Req() req: TenantRequest) {
+    return this.assistant.getDailyUsage(req.tenantId);
+  }
+
   @Get("health")
   @Roles("owner", "admin", "member")
   health() {

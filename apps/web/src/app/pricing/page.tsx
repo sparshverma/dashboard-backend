@@ -57,6 +57,7 @@ const DEFAULT_TRIAL_DAYS = 7;
 const PRICING_FEATURES_BY_TIER: Record<PaidTier, string[]> = {
   starter: [
     "Everything in Free",
+    "15 AI assistant messages/day",
     "Unlimited team members",
     "5,000 CRM contacts",
     "AI recommendations",
@@ -65,6 +66,7 @@ const PRICING_FEATURES_BY_TIER: Record<PaidTier, string[]> = {
   ],
   pro: [
     "Everything in Free and Starter",
+    "30 AI assistant messages/day",
     "Unlimited team members",
     "Advanced analytics",
     "Customizable dashboards",
@@ -76,6 +78,7 @@ const PRICING_FEATURES_BY_TIER: Record<PaidTier, string[]> = {
   ],
   enterprise: [
     "Everything in Free, Starter, and Pro",
+    "50 AI assistant messages/day",
     "Analytics export",
     "Manage org members",
     "Shared views, notes, and activity streams",
