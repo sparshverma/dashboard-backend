@@ -37,6 +37,12 @@ export class AssistantController {
     return this.assistant.listSessions(req.tenantId);
   }
 
+  @Get("sessions/:sessionId/messages")
+  @Roles("owner", "admin", "member")
+  sessionMessages(@Req() req: TenantRequest, @Param("sessionId") sessionId: string) {
+    return this.assistant.getSessionMessages(req.tenantId, sessionId);
+  }
+
   @Delete("sessions/:sessionId")
   @Roles("owner", "admin", "member")
   clearSession(@Req() req: TenantRequest, @Param("sessionId") sessionId: string) {

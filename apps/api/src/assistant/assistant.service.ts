@@ -246,6 +246,19 @@ export class AssistantService {
     }));
   }
 
+  async getSessionMessages(tenantId: string, sessionId: string): Promise<{ messages: { role: string; content: string; createdAt: string }[] }> {
+    const rows = await this.prisma.chatMessage.findMany({
+      where: { tenantId, sessionId },
+      orderBy: { createdAt: "asc" },
+      select: { role: true, content: true, createdAt: true },
+    });
+    return {
+      messages: rows
+        .filter((r) => r.role === "user" || r.role === "assistant")
+        .map((r) => ({ role: r.role, content: r.content, createdAt: r.createdAt.toISOString() })),
+    };
+  }
+
   async clearSession(tenantId: string, sessionId: string): Promise<{ deleted: number }> {
     const result = await this.prisma.chatMessage.deleteMany({ where: { tenantId, sessionId } });
     return { deleted: result.count };

@@ -4785,6 +4785,71 @@ button {
   cursor: not-allowed;
 }
 
+/* ── Chat History Panel ── */
+.chat-widget-history {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.chat-widget-history::-webkit-scrollbar { width: 4px; }
+.chat-widget-history::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+.chat-history-item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  font-family: inherit;
+}
+
+.chat-history-item:hover {
+  background: var(--accent-soft);
+  border-color: rgba(20, 184, 166, 0.3);
+}
+
+.chat-history-item--active {
+  border-color: var(--accent);
+  background: rgba(20, 184, 166, 0.08);
+}
+
+.chat-history-item__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.chat-history-item__time {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.chat-history-item__count {
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: var(--line);
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+}
+
+.chat-history-item__preview {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+
 @media (max-width: 480px) {
   .chat-widget-panel {
     width: calc(100vw - 2rem);
