@@ -54,6 +54,15 @@ type CheckoutErrorReason =
 
 const DEFAULT_TRIAL_DAYS = 7;
 
+const FREE_FEATURES: string[] = [
+  "5 AI assistant messages/day",
+  "Up to 2 team members",
+  "Basic CRM (Deals, Contacts, Companies)",
+  "Sales & hiring analytics",
+  "100 CRM contacts",
+  "Desktop home with task list",
+];
+
 const PRICING_FEATURES_BY_TIER: Record<PaidTier, string[]> = {
   starter: [
     "Everything in Free",
@@ -311,6 +320,43 @@ export default function PricingPage() {
         ) : null}
 
         <section className="pricing-grid" aria-label="Pricing plans">
+          {/* ── Free plan (static) ── */}
+          <article
+            className={`card plan-card pricing-card${status?.tier === "free" ? " plan-card--active pricing-card--active" : ""}`}
+            aria-label="Free plan"
+          >
+            <div className="pricing-card-head">
+              <h2>Free</h2>
+            </div>
+            <p className="pricing-card-summary">Everything you need to get started, forever free.</p>
+            <p className="pricing-card-audience">Best for individuals and early-stage exploration</p>
+            <p className="pricing-card-capacity">Up to 2 invites and 2 members</p>
+            <p className="pricing-price-row">
+              <span className="plan-price">$0</span>
+              <span className="pricing-per">/month</span>
+            </p>
+            <p className="pricing-trial-note">No credit card required</p>
+            <ul className="pricing-feature-list">
+              {FREE_FEATURES.map((feature) => (
+                <li key={feature}>
+                  <span className="pricing-check" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" focusable="false" aria-hidden="true">
+                      <path d="M6.4 11.2 3.6 8.4l-1 1 3.8 3.8L13.4 6.2l-1-1-6 6z" />
+                    </svg>
+                  </span>
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              className="account-save-button pricing-card-action"
+              type="button"
+              disabled
+            >
+              {status?.tier === "free" ? "Current plan" : "Free forever"}
+            </button>
+          </article>
+
           {isCatalogLoading ? (
             <article className="card pricing-note-card" role="status" aria-live="polite">
               <p>Loading the latest plan and trial details...</p>
