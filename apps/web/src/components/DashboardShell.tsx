@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  BriefcaseBusiness,
   Building2,
   ChevronDown,
   ChevronRight,
@@ -17,7 +17,6 @@ import {
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { TaskList } from "./TaskList";
-import { PluginSetup } from "./PluginSetup";
 import { OrganizationManager } from "./OrganizationManager";
 import { ChatWidget } from "./ChatWidget";
 import { InlineAssistantPanel } from "./InlineAssistantPanel";
@@ -31,7 +30,6 @@ const crmLinks = [
 
 const mainNav = [
   { key: "home", label: "Desktop Home", icon: LayoutDashboard },
-  { key: "plugins", label: "Plug-ins", icon: BriefcaseBusiness },
   { key: "organization", label: "Organization", icon: Building2 },
 ] as const;
 
@@ -39,7 +37,6 @@ const panelTitles: Record<string, string> = {
   home: "Desktop Home",
   "sales-analytics": "Sales Analytics",
   "hiring-analytics": "Hiring Analytics",
-  plugins: "Plugins",
   organization: "Organization",
 };
 
@@ -71,7 +68,8 @@ export function DashboardShell() {
   };
 
   /* ── Data ── */
-  const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "plugins" | "organization">("home");
+  const pathname = usePathname();
+  const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "organization">("home");
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
 
   useEffect(() => {
@@ -153,8 +151,14 @@ export function DashboardShell() {
             <span className="sidebar-section-label">CRM</span>
             {crmLinks.map((link) => {
               const Icon = link.icon;
+              const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
               return (
-                <Link key={link.href} href={link.href} className="sidebar-link sidebar-link-secondary">
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`sidebar-link${isActive ? " active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                >
                   <span className="sidebar-link-icon"><Icon size={17} strokeWidth={2.1} /></span>
                   <span className="sidebar-link-label">{link.label}</span>
                 </Link>
@@ -201,12 +205,6 @@ export function DashboardShell() {
           {activePanel === "hiring-analytics" && (
             <div role="tabpanel" id="panel-hiring-analytics" aria-labelledby="tab-hiring-analytics">
               <AdvancedAnalytics mode="hiring" />
-            </div>
-          )}
-
-          {activePanel === "plugins" && (
-            <div role="tabpanel" id="panel-plugins" aria-labelledby="tab-plugins">
-              <PluginSetup />
             </div>
           )}
 

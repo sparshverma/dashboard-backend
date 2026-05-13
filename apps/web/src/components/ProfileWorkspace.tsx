@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { API_BASE, fetchWithAuth } from "../lib/auth";
+import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 
 type BillingStatus = {
   tier: "free" | "starter" | "pro" | "enterprise";
@@ -395,6 +396,7 @@ export function ProfileWorkspace() {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [currentRole, setCurrentRole] = useState<"owner" | "admin" | "member">("member");
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
+  const router = useRouter();
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -794,6 +796,11 @@ export function ProfileWorkspace() {
     );
 
     setBannerMessage("Profile data exported as JSON and Excel.");
+  }
+
+  function handleLogout() {
+    clearSessionCache();
+    router.push("/");
   }
 
   function handleDeleteAccount() {
@@ -1328,6 +1335,15 @@ export function ProfileWorkspace() {
         </div>
 
         <div className="account-danger-list">
+          <div className="account-danger-row">
+            <div>
+              <strong>Sign out</strong>
+              <p>End your current session and return to the login screen.</p>
+            </div>
+            <button className="account-secondary-button" type="button" onClick={handleLogout}>
+              Sign out
+            </button>
+          </div>
           <div className="account-danger-row">
             <div>
               <strong>Export all data</strong>
