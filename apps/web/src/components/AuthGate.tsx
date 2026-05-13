@@ -2,6 +2,7 @@
 
 import React, { ReactNode, useEffect, useState } from "react";
 import { API_BASE, clearSessionCache, ensureSessionProfile, rememberIssuedSession } from "../lib/auth";
+import { supabase } from "../lib/supabase";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "app";
 const DEV_LOGIN_TIMEOUT_MS = 12000;
@@ -87,6 +88,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isProduction = process.env.NODE_ENV === "production"
     && process.env.NEXT_PUBLIC_ALLOW_DEV_LOGIN !== "true";
 
+  async function signInWithProvider(provider: "google" | "azure" | "twitter") {
+    setError(null);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?returnTo=/`,
+      },
+    });
+    if (oauthError) {
+      setError(oauthError.message);
+    }
+  }
+
   if (session) {
     return <>{children}</>;
   }
@@ -99,30 +113,24 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <p>Use Google OAuth for production or dev login while credentials are being wired.</p>
 
         <div className="auth-actions">
-          <a
+          <button
             className="oauth-link"
-            href={`${API_BASE}/auth/oauth/google/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+            onClick={() => void signInWithProvider("google")}
           >
             Continue with Google
-          </a>
-          <a
+          </button>
+          <button
             className="oauth-link"
-            href={`${API_BASE}/auth/oauth/microsoft/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+            onClick={() => void signInWithProvider("azure")}
           >
             Continue with Microsoft
-          </a>
-          <a
+          </button>
+          <button
             className="oauth-link"
-            href={`${API_BASE}/auth/oauth/auth0/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
+            onClick={() => void signInWithProvider("twitter")}
           >
-            Continue with Auth0
-          </a>
-          <a
-            className="oauth-link"
-            href={`${API_BASE}/auth/oauth/clerk/start?tenantId=${encodeURIComponent(tenantId)}&role=${role}&returnTo=/`}
-          >
-            Continue with Clerk
-          </a>
+            Continue with Twitter / X
+          </button>
         </div>
 
         {!isProduction && (

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { API_BASE, ensureSessionProfile, rememberIssuedSession } from "../../../lib/auth";
+import { supabase } from "../../../lib/supabase";
 
 const CALLBACK_TIMEOUT_MS = 12000;
 const SIGNUP_TENANT_MAP_STORAGE_KEY = "zitboard_signup_tenant_map";
@@ -44,7 +45,68 @@ export default function AuthCallbackPage() {
       const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
 
       try {
+        const supabaseError = params.get("error");
+        if (supabaseError) {
+          throw new Error(`Authentication failed: ${params.get("error_description") || supabaseError}`);
+        }
+
+        const supabaseCode = params.get("code");
         const bridgeToken = params.get("bridge_token");
+
+        if (supabaseCode && !bridgeToken) {
+          const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(supabaseCode);
+          if (exchangeError || !data.session) {
+            throw new Error(exchangeError?.message || "Failed to exchange Supabase code for session");
+          }
+
+          const response = await fetchWithTimeout(
+            `${authApiBase}/auth/supabase-login`,
+            {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                accessToken: data.session.access_token,
+                tenantId: "app",
+                role: "member",
+              }),
+            },
+            CALLBACK_TIMEOUT_MS,
+          );
+
+          if (!response.ok) {
+            throw new Error(`Supabase bridge failed with ${response.status}`);
+          }
+
+          const responseBody = (await response.json().catch(() => null)) as {
+            accessToken?: string;
+            refreshToken?: string;
+            tokenType?: string;
+            email?: string;
+            fullName?: string;
+            tenantId?: string;
+            role?: string;
+          } | null;
+
+          rememberIssuedSession(responseBody);
+
+          if (responseBody?.email && responseBody?.tenantId) {
+            rememberTenantForEmail(responseBody.email, responseBody.tenantId);
+          }
+
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete("code");
+          window.history.replaceState(null, "", cleanUrl.toString());
+
+          const verifiedSession = await ensureSessionProfile(true);
+          if (verifiedSession) {
+            window.location.replace(returnTo);
+            return;
+          }
+
+          throw new Error("Session verification failed after Supabase OAuth");
+        }
+
         console.log("[Auth Callback] Starting sign-in flow", {
           hasBridgeToken: !!bridgeToken,
           hasWindowName: !!window.name,

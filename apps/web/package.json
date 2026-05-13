@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@dashboard/shared": "file:../../packages/shared",
+    "@supabase/supabase-js": "^2.49.4",
     "chart.js": "^4.4.7",
     "lucide-react": "^1.7.0",
     "next": "^15.0.4",
