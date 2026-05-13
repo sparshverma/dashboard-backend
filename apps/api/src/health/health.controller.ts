@@ -6,7 +6,7 @@ import { Roles } from "../common/roles.decorator";
 
 /**
  * Operational health endpoints. Helps verify whether the deployed Azure
- * container is serving the expected commit and whether the OpenAI integration
+ * container is serving the expected commit and whether the Groq integration
  * is actually configured at runtime.
  *
  * /api/health/version is intentionally public so deployment scripts and
@@ -36,10 +36,10 @@ export class HealthController {
   @Roles("owner", "admin")
   ai_() {
     return {
-      openAiConfigured: this.ai.isOpenAiConfigured,
-      model: this.ai.openAiModelName,
-      baseUrl: (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
-      timeoutMs: Number(process.env.OPENAI_ANALYSIS_TIMEOUT_MS || 12000),
+      groqConfigured: this.ai.isGroqConfigured,
+      model: this.ai.groqModelName,
+      baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, ""),
+      timeoutMs: Number(process.env.GROQ_TIMEOUT_MS || 12000),
     };
   }
 }

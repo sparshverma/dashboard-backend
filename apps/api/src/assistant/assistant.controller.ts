@@ -48,8 +48,8 @@ export class AssistantController {
   health() {
     return {
       status: "ok",
-      openAiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()),
-      model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini",
+      groqConfigured: Boolean(process.env.GROQ_API_KEY?.trim()),
+      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
     };
   }
 }

@@ -40,7 +40,7 @@ export type DashboardAnalysisResult = {
   highlights: string[];
   actions: string[];
   riskLevel: "low" | "medium" | "high";
-  source: "openai" | "heuristic";
+  source: "groq" | "heuristic";
   generatedAt: string;
   salesCurrencyCode: string;
 };
@@ -71,7 +71,7 @@ export type SalesInsightResult = {
   insights: string[];
   recommendation: string;
   riskLevel: "low" | "medium" | "high";
-  source: "openai" | "heuristic";
+  source: "groq" | "heuristic";
   generatedAt: string;
   currencyCode: string;
 };
@@ -80,17 +80,17 @@ export type SalesInsightResult = {
 export class AiService {
   private readonly mlBaseUrl = process.env.ML_SERVICE_URL?.trim() || null;
   private readonly logger = new Logger(AiService.name);
-  private readonly openAiBaseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  private readonly openAiModel = process.env.OPENAI_ANALYSIS_MODEL || "gpt-5.4-mini";
+  private readonly groqBaseUrl = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+  private readonly groqModel = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
-  /** Exposes whether OpenAI is configured for diagnostic / health endpoints. */
-  get isOpenAiConfigured(): boolean {
-    return Boolean(process.env.OPENAI_API_KEY?.trim());
+  /** Exposes whether Groq is configured for diagnostic / health endpoints. */
+  get isGroqConfigured(): boolean {
+    return Boolean(process.env.GROQ_API_KEY?.trim());
   }
 
   /** Currently-resolved model identifier (env-var if set, otherwise default). */
-  get openAiModelName(): string {
-    return this.openAiModel;
+  get groqModelName(): string {
+    return this.groqModel;
   }
 
   constructor(private readonly prisma: PrismaService) {}
@@ -258,19 +258,19 @@ export class AiService {
   }
 
   private async generateOpenAiSalesInsight(input: SalesInsightInput): Promise<SalesInsightResult | null> {
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    const apiKey = process.env.GROQ_API_KEY?.trim();
     if (!apiKey) {
-      this.logger.debug(`OpenAI sales insight skipped for tenant ${input.tenantId}: OPENAI_API_KEY not configured.`);
+      this.logger.debug(`Groq sales insight skipped for tenant ${input.tenantId}: GROQ_API_KEY not configured.`);
       return null;
     }
 
-    this.logger.log(`OpenAI sales insight requested for tenant ${input.tenantId} | model=${this.openAiModel}`);
+    this.logger.log(`Groq sales insight requested for tenant ${input.tenantId} | model=${this.groqModel}`);
 
     try {
       const response = await axios.post(
-        `${this.openAiBaseUrl}/chat/completions`,
+        `${this.groqBaseUrl}/chat/completions`,
         {
-          model: this.openAiModel,
+          model: this.groqModel,
           response_format: { type: "json_object" },
           messages: [
             {
@@ -300,7 +300,7 @@ export class AiService {
         },
         {
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          timeout: Number(process.env.OPENAI_ANALYSIS_TIMEOUT_MS || 12000),
+          timeout: Number(process.env.GROQ_TIMEOUT_MS || 12000),
         },
       );
 
@@ -315,10 +315,10 @@ export class AiService {
 
       if (!summary || insights.length === 0 || !recommendation || !riskLevel) return null;
 
-      this.logger.log(`OpenAI sales insight succeeded for tenant ${input.tenantId}`);
-      return { model: this.openAiModel, summary, insights, recommendation, riskLevel, source: "openai", generatedAt: new Date().toISOString(), currencyCode: input.currencyCode };
+      this.logger.log(`Groq sales insight succeeded for tenant ${input.tenantId}`);
+      return { model: this.groqModel, summary, insights, recommendation, riskLevel, source: "groq", generatedAt: new Date().toISOString(), currencyCode: input.currencyCode };
     } catch (error) {
-      this.logger.warn(`OpenAI sales insight fell back to heuristics for tenant ${input.tenantId}: ${(error as Error).message}`);
+      this.logger.warn(`Groq sales insight fell back to heuristics for tenant ${input.tenantId}: ${(error as Error).message}`);
       return null;
     }
   }
@@ -395,23 +395,23 @@ export class AiService {
   }
 
   private async generateOpenAiDashboardAnalysis(input: DashboardAnalysisInput): Promise<DashboardAnalysisResult | null> {
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    const apiKey = process.env.GROQ_API_KEY?.trim();
     if (!apiKey) {
       this.logger.debug(
-        `OpenAI dashboard analysis skipped for tenant ${input.tenantId}: OPENAI_API_KEY is not configured.`,
+        `Groq dashboard analysis skipped for tenant ${input.tenantId}: GROQ_API_KEY is not configured.`,
       );
       return null;
     }
 
     this.logger.log(
-      `OpenAI dashboard analysis requested for tenant ${input.tenantId} | model=${this.openAiModel}`,
+      `Groq dashboard analysis requested for tenant ${input.tenantId} | model=${this.groqModel}`,
     );
 
     try {
       const response = await axios.post(
-        `${this.openAiBaseUrl}/chat/completions`,
+        `${this.groqBaseUrl}/chat/completions`,
         {
-          model: this.openAiModel,
+          model: this.groqModel,
           response_format: { type: "json_object" },
           messages: [
             {
@@ -441,7 +441,7 @@ export class AiService {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
           },
-          timeout: Number(process.env.OPENAI_ANALYSIS_TIMEOUT_MS || 12000),
+          timeout: Number(process.env.GROQ_TIMEOUT_MS || 12000),
         },
       );
 
@@ -461,21 +461,21 @@ export class AiService {
       }
 
       this.logger.log(
-        `OpenAI dashboard analysis succeeded for tenant ${input.tenantId} | model=${this.openAiModel}`,
+        `Groq dashboard analysis succeeded for tenant ${input.tenantId} | model=${this.groqModel}`,
       );
       return {
-        model: this.openAiModel,
+        model: this.groqModel,
         summary,
         highlights,
         actions,
         riskLevel,
-        source: "openai",
+        source: "groq",
         generatedAt: new Date().toISOString(),
         salesCurrencyCode: input.salesCurrencyCode,
       };
     } catch (error) {
       this.logger.warn(
-        `OpenAI dashboard analysis fell back to heuristics for tenant ${input.tenantId} | model=${this.openAiModel} | ${(error as Error).message}`,
+        `Groq dashboard analysis fell back to heuristics for tenant ${input.tenantId} | model=${this.groqModel} | ${(error as Error).message}`,
       );
       return null;
     }
