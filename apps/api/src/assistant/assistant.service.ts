@@ -169,7 +169,7 @@ export class AssistantService {
 
     const apiKey = process.env.GROQ_API_KEY?.trim();
     if (!apiKey) {
-      finalReply = "The AI assistant is not configured yet (missing GROQ_API_KEY). Please contact your administrator.":
+      finalReply = "The AI assistant is not configured yet (missing GROQ_API_KEY). Please contact your administrator.";
     } else {
       try {
         finalReply = await this.runAgenticLoop(tenantId, messages, toolsUsed, apiKey);
