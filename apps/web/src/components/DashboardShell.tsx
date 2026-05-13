@@ -217,7 +217,7 @@ export function DashboardShell() {
           )}
         </div>
       </main>
-      {activePanel !== "home" && <ChatWidget />}
+      {activePanel !== "home" && <ChatWidget alwaysShow />}
     </div>
   );
 }

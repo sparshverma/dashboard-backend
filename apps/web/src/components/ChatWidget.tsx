@@ -27,7 +27,7 @@ function getOrCreateSessionId(): string {
   return id;
 }
 
-export function ChatWidget() {
+export function ChatWidget({ alwaysShow = false }: { alwaysShow?: boolean }) {
   const pathname = usePathname();
 
   const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ export function ChatWidget() {
     pathname === "/" ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/auth");
-  if (isHiddenPath) return null;
+  if (!alwaysShow && isHiddenPath) return null;
 
   return (
     <>
@@ -113,7 +113,7 @@ export function ChatWidget() {
         className="chat-widget-bubble"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close assistant" : "Open data assistant"}
-        aria-expanded={open}
+        aria-expanded={open ? "true" : "false"}
       >
         {open ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
