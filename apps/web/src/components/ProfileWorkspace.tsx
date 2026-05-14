@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { parseSalesFile } from "../lib/parse-sales-file";
 
 type BillingStatus = {
   tier: "free" | "starter" | "pro" | "enterprise";
@@ -393,6 +394,7 @@ export function ProfileWorkspace() {
   const [profile, setProfile] = useState<ProfileDraft>(DEFAULT_PROFILE);
   const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatusResponse | null>(null);
   const [onboardingIntegrations, setOnboardingIntegrations] = useState<OnboardingIntegrationsDraft>(DEFAULT_ONBOARDING_INTEGRATIONS);
+  const [salesUploadFile, setSalesUploadFile] = useState<File | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [currentRole, setCurrentRole] = useState<"owner" | "admin" | "member">("member");
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
@@ -882,6 +884,27 @@ export function ProfileWorkspace() {
         }
 
         latestStatus = await saveOnboardingStep("sales-required", salesPayload);
+
+        if (salesSource === "csv-excel" && salesUploadFile) {
+          const { leads } = await parseSalesFile(salesUploadFile);
+          if (leads.length === 0) {
+            throw new Error(
+              "No valid sales records found in the uploaded file. Check that it has columns like Company, Value, and Status.",
+            );
+          }
+          const ingestRes = await fetchWithAuth(
+            `${API_BASE}/sales/ingest`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ leads }),
+            },
+          );
+          if (!ingestRes.ok) {
+            const body = (await ingestRes.json().catch(() => null)) as { message?: string } | null;
+            throw new Error(body?.message || `Sales data ingestion failed (${ingestRes.status})`);
+          }
+        }
       }
 
       if (hasOnboardingStep(onboardingStatus, "hiring-required")) {
@@ -1239,6 +1262,22 @@ export function ProfileWorkspace() {
                     onChange={(event) => handleOnboardingField("salesExternalId", event.target.value)}
                     placeholder="Sales record external ID"
                   />
+                </label>
+              )}
+
+              {onboardingIntegrations.salesSource === "csv-excel" && (
+                <label className="account-field">
+                  <span>Upload sales file (CSV or Excel)</span>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      setSalesUploadFile(event.target.files?.[0] ?? null)
+                    }
+                  />
+                  {salesUploadFile && (
+                    <small>{salesUploadFile.name} ({(salesUploadFile.size / 1024).toFixed(1)} KB)</small>
+                  )}
                 </label>
               )}
             </section>

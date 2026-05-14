@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE, ensureSessionProfile, fetchWithAuth } from "../lib/auth";
+import { parseSalesFile } from "../lib/parse-sales-file";
 
 type PluginScope = "sales" | "hiring" | "both";
 type StepKey =
@@ -470,6 +471,33 @@ export function OnboardingWizard() {
     return null;
   }
 
+  async function ingestSalesLeads(file: File, tenantId: string): Promise<number> {
+    const { leads } = await parseSalesFile(file);
+
+    if (leads.length === 0) {
+      throw new Error(
+        "No valid sales records found in the uploaded file. Check that it has columns like Company, Value, and Status.",
+      );
+    }
+
+    const res = await fetchWithAuth(
+      `${API_BASE}/sales/ingest`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leads }),
+      },
+      tenantId,
+    );
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(body?.message || `Sales data ingestion failed (${res.status})`);
+    }
+
+    return leads.length;
+  }
+
   async function saveStep(step: StepKey, tenantId: string) {
 
     if (step === "plugin-selection") {
@@ -610,6 +638,12 @@ export function OnboardingWizard() {
     setSubmitting(true);
     try {
       await saveStep(currentStep, tenantId);
+
+      if (currentStep === "sales-required" && salesSource === "csv-excel" && salesUploadFile) {
+        const count = await ingestSalesLeads(salesUploadFile, tenantId);
+        console.log(`[Onboarding] Ingested ${count} sales leads from uploaded file`);
+      }
+
       setCurrentStepIndex((idx) => Math.min(idx + 1, steps.length - 1));
     } catch (e) {
       setError((e as Error).message);
