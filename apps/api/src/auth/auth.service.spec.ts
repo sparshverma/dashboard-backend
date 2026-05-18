@@ -16,6 +16,11 @@ describe("AuthService", () => {
   };
 
   const auditMock = { log: jest.fn().mockResolvedValue(undefined) };
+  const mailMock = {
+    sendWelcome: jest.fn().mockResolvedValue(undefined),
+    sendLoginNotification: jest.fn().mockResolvedValue(undefined),
+    sendLogoutNotification: jest.fn().mockResolvedValue(undefined),
+  };
   const prismaMock = {
     user: {
       findUnique: jest.fn().mockResolvedValue(null),
@@ -32,7 +37,7 @@ describe("AuthService", () => {
       findUnique: jest.fn().mockResolvedValue(null),
     },
   };
-  const service = new AuthService(auditMock as never, prismaMock as never);
+  const service = new AuthService(auditMock as never, prismaMock as never, mailMock as never);
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -72,7 +77,7 @@ describe("AuthService", () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     try {
-      const isolatedService = new AuthService(auditMock as never, prismaMock as never);
+      const isolatedService = new AuthService(auditMock as never, prismaMock as never, mailMock as never);
       await expect(
         isolatedService.loginWithSupabaseToken("supabase-access-token", "tenant-supabase", "admin"),
       ).rejects.toThrow(

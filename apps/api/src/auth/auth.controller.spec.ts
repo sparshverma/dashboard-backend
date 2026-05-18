@@ -15,7 +15,13 @@ describe("AuthController", () => {
     validate: jest.fn(),
   } as unknown as jest.Mocked<AuthServiceMock>;
 
-  const controller = new AuthController(authMock as unknown as AuthService);
+  const mailMock = {
+    sendWelcome: jest.fn().mockResolvedValue(undefined),
+    sendLoginNotification: jest.fn().mockResolvedValue(undefined),
+    sendLogoutNotification: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const controller = new AuthController(authMock as never, mailMock as never);
 
   function createResponseMock() {
     const headers = new Map<string, string | string[]>();

@@ -7,6 +7,7 @@ import axios from "axios";
 import { AuditService } from "../audit/audit.service";
 import { AuthUser, UserRole } from "../common/tenant-context";
 import { PrismaService } from "../prisma/prisma.service";
+import { MailService } from "../common/mail.service";
 
 export type OAuthProvider = "google" | "microsoft" | "twitter" | "auth0" | "clerk";
 
@@ -75,6 +76,7 @@ export class AuthService {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly mail: MailService,
   ) {}
 
   private isProduction() {
@@ -477,6 +479,9 @@ export class AuthService {
   }
 
   private async ensureTenantMembership(email: string, fullName: string, tenantId: string, role: UserRole) {
+    const existingUser = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    const isNewUser = !existingUser;
+
     const user = await this.prisma.user.upsert({
       where: { email },
       create: {
@@ -487,6 +492,10 @@ export class AuthService {
         fullName,
       },
     });
+
+    if (isNewUser) {
+      void this.mail.sendWelcome(email, fullName);
+    }
 
     const organization = await this.prisma.organization.upsert({
       where: { tenantId },
@@ -582,6 +591,8 @@ export class AuthService {
       outcome: "success",
       details: "Supabase token bridged to dashboard session",
     });
+
+    void this.mail.sendLoginNotification(profile.email, profile.fullName);
 
     return {
       ...issued,

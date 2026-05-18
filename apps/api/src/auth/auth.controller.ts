@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, Logger, Param, Post, Query, Req, Res, U
 import { Throttle } from "@nestjs/throttler";
 import { IsEmail, IsIn, IsOptional, IsString } from "class-validator";
 import { AuthService } from "./auth.service";
+import { MailService } from "../common/mail.service";
 import { TenantRequest } from "../common/tenant-context";
 import { Request, Response } from "express";
 import { ACCESS_COOKIE_NAMES, REFRESH_COOKIE_NAMES, resolveAccessToken, resolveRefreshToken } from "./auth-session";
@@ -69,7 +70,10 @@ class BridgeTokenDto {
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly mail: MailService,
+  ) {}
 
   private getSessionCookieDomain() {
     const configuredDomain = process.env.SESSION_COOKIE_DOMAIN?.trim();
@@ -343,7 +347,16 @@ export class AuthController {
 
   @Post("logout")
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  logout(@Res() res: Response) {
+  async logout(@Req() req: Request, @Res() res: Response) {
+    const token = resolveAccessToken(req);
+    if (token) {
+      try {
+        const payload = this.auth.validate(token, "access");
+        void this.mail.sendLogoutNotification(payload.email, payload.fullName);
+      } catch {
+        // Token already expired or invalid — proceed with logout regardless
+      }
+    }
     this.clearSessionCookies(res);
     return res.status(200).json({ ok: true });
   }
