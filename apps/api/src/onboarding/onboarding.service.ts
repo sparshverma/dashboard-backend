@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { MailService } from "../common/mail.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { OnboardingProvisioningResult, OnboardingProvisioningService } from "./onboarding-provisioning.service";
 
@@ -32,6 +33,7 @@ export class OnboardingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly provisioning: OnboardingProvisioningService,
+    private readonly mail: MailService,
   ) {}
 
   private get db(): {
@@ -223,6 +225,8 @@ export class OnboardingService {
 
     const status = await this.getStatus(tenantId);
 
+    void this.sendWelcomeEmailForTenant(tenantId, session.answers);
+
     return {
       ...status,
       provisioning,
@@ -384,5 +388,24 @@ export class OnboardingService {
 
   private isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  private async sendWelcomeEmailForTenant(tenantId: string, answers: unknown): Promise<void> {
+    try {
+      const membership = await this.prisma.membership.findFirst({
+        where: { organization: { tenantId } },
+        include: { user: { select: { email: true, fullName: true } } },
+      });
+
+      if (!membership?.user?.email) {
+        this.logger.warn(`sendWelcomeEmailForTenant: no user found for tenant ${tenantId}`);
+        return;
+      }
+
+      const { email, fullName } = membership.user;
+      await this.mail.sendOnboardingComplete(email, fullName || email, answers);
+    } catch (err) {
+      this.logger.error(`sendWelcomeEmailForTenant failed for tenant ${tenantId}: ${String(err)}`);
+    }
   }
 }

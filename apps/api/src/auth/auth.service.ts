@@ -479,9 +479,6 @@ export class AuthService {
   }
 
   private async ensureTenantMembership(email: string, fullName: string, tenantId: string, role: UserRole) {
-    const existingUser = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
-    const isNewUser = !existingUser;
-
     const user = await this.prisma.user.upsert({
       where: { email },
       create: {
@@ -492,10 +489,6 @@ export class AuthService {
         fullName,
       },
     });
-
-    if (isNewUser) {
-      void this.mail.sendWelcome(email, fullName);
-    }
 
     const organization = await this.prisma.organization.upsert({
       where: { tenantId },

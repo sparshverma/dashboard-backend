@@ -1,4 +1,4 @@
-import { OnboardingProvisioningService } from "./onboarding-provisioning.service";
+import type { OnboardingProvisioningService } from "./onboarding-provisioning.service";
 import { OnboardingService } from "./onboarding.service";
 
 describe("OnboardingService", () => {
@@ -18,15 +18,25 @@ describe("OnboardingService", () => {
     onboardingStep: {
       upsert: stepUpsert,
     },
+    membership: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
   };
 
   const provisioningMock = {
     provision: jest.fn(),
   };
 
+  const mailMock = {
+    sendOnboardingComplete: jest.fn().mockResolvedValue(undefined),
+    sendLoginNotification: jest.fn().mockResolvedValue(undefined),
+    sendLogoutNotification: jest.fn().mockResolvedValue(undefined),
+  };
+
   const service = new OnboardingService(
     prismaMock as never,
     provisioningMock as unknown as OnboardingProvisioningService,
+    mailMock as never,
   );
 
   beforeEach(() => {
