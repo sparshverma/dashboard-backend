@@ -344,7 +344,19 @@ export class AuthService {
     });
 
     const redirectUrl = new URL(`${this.getDashboardUrl()}/auth/callback`);
-    // Route post-auth token exchange through the dashboard /api proxy so host-only cookies bind to the dashboard origin by default.
+    const bridgeToken = randomBytes(32).toString("hex");
+    this.bridgeTokenStore.set(bridgeToken, {
+      accessToken: issued.accessToken,
+      refreshToken: issued.refreshToken,
+      email: profile.email,
+      fullName: profile.fullName,
+      tenantId: resolvedTenantId,
+      role: parsed.role || "member",
+      expiresAt: Date.now() + BRIDGE_TOKEN_TTL_MS,
+    });
+    this.purgeStaleBridgeTokens();
+
+    redirectUrl.searchParams.set("bridge_token", bridgeToken);
     redirectUrl.searchParams.set("apiBase", this.getCallbackApiBase());
     redirectUrl.searchParams.set("returnTo", parsed.returnTo || "/");
 
