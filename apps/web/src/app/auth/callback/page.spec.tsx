@@ -3,15 +3,26 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AuthCallbackPage from "./page";
 
-const { ensureSessionProfileMock, rememberIssuedSessionMock } = vi.hoisted(() => ({
+const { ensureSessionProfileMock, rememberIssuedSessionMock, getSessionMock, exchangeCodeMock } = vi.hoisted(() => ({
   ensureSessionProfileMock: vi.fn(),
   rememberIssuedSessionMock: vi.fn(),
+  getSessionMock: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+  exchangeCodeMock: vi.fn(),
 }));
 
 vi.mock("../../../lib/auth", () => ({
   API_BASE: "/api",
   ensureSessionProfile: ensureSessionProfileMock,
   rememberIssuedSession: rememberIssuedSessionMock,
+}));
+
+vi.mock("../../../lib/supabase", () => ({
+  supabase: {
+    auth: {
+      getSession: getSessionMock,
+      exchangeCodeForSession: exchangeCodeMock,
+    },
+  },
 }));
 
 describe("AuthCallbackPage", () => {
@@ -21,6 +32,7 @@ describe("AuthCallbackPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", vi.fn());
+    vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
     window.sessionStorage.clear();
     window.localStorage.clear();
     window.name = "";

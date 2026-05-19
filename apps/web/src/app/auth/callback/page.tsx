@@ -54,9 +54,13 @@ export default function AuthCallbackPage() {
         const bridgeToken = params.get("bridge_token");
 
         if (supabaseCode && !bridgeToken) {
-          const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(supabaseCode);
-          if (exchangeError || !data.session) {
-            throw new Error(exchangeError?.message || "Failed to exchange Supabase code for session");
+          let session = (await supabase.auth.getSession()).data.session;
+          if (!session) {
+            const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(supabaseCode);
+            if (exchangeError || !data.session) {
+              throw new Error(exchangeError?.message || "Failed to exchange Supabase code for session");
+            }
+            session = data.session;
           }
 
           const response = await fetchWithTimeout(
@@ -66,7 +70,7 @@ export default function AuthCallbackPage() {
               credentials: "include",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                accessToken: data.session.access_token,
+                accessToken: session.access_token,
                 tenantId: "app",
                 role: "member",
               }),
