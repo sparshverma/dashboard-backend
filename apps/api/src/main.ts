@@ -123,9 +123,6 @@ async function bootstrap() {
     "https://app.zitboard.dev",
     "https://www.zitboard.dev",
     "https://zitboard.dev",
-    "https://app.sidboard.dev",
-    "https://www.sidboard.dev",
-    "https://sidboard.dev",
     "https://zitboard.vercel.app",
     "https://www.zitboard.com",
     "http://localhost:3000",
@@ -140,7 +137,6 @@ async function bootstrap() {
 
   const dynamicOriginMatchers: RegExp[] = [
     /^https:\/\/([a-z0-9-]+\.)*zitboard\.dev$/i,
-    /^https:\/\/([a-z0-9-]+\.)*sidboard\.dev$/i,
     /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
   ];
