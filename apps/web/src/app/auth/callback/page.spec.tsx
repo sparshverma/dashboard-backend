@@ -184,6 +184,108 @@ describe("AuthCallbackPage", () => {
     expect(window.localStorage.getItem("zitboard_signup_tenant_map")).toContain("tenant-cross");
   });
 
+  it("handles Supabase OAuth code when session is already established (detectSessionInUrl race)", async () => {
+    const fetchMock = vi.mocked(fetch);
+    getSessionMock.mockResolvedValueOnce({
+      data: { session: { access_token: "supabase-at" } },
+      error: null,
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        accessToken: "dashboard-access",
+        refreshToken: "dashboard-refresh",
+        email: "user@example.com",
+        tenantId: "tenant-abc",
+      }),
+    } as Response);
+    ensureSessionProfileMock.mockResolvedValueOnce({
+      tenantId: "tenant-abc",
+      email: "user@example.com",
+    });
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...originalLocation,
+        search: "?code=supabase-pkce-code&returnTo=%2F",
+        href: "http://localhost:3000/auth/callback?code=supabase-pkce-code&returnTo=%2F",
+        replace: replaceMock,
+      },
+    });
+
+    render(<AuthCallbackPage />);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/auth/supabase-login",
+        expect.objectContaining({ method: "POST", credentials: "include" }),
+      );
+    });
+
+    expect(exchangeCodeMock).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(rememberIssuedSessionMock).toHaveBeenCalledWith(
+        expect.objectContaining({ accessToken: "dashboard-access" }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/");
+    });
+  });
+
+  it("handles Supabase OAuth code by calling exchangeCodeForSession when no session exists yet", async () => {
+    const fetchMock = vi.mocked(fetch);
+    exchangeCodeMock.mockResolvedValueOnce({
+      data: { session: { access_token: "supabase-at-exchanged" } },
+      error: null,
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        accessToken: "dashboard-access-2",
+        refreshToken: "dashboard-refresh-2",
+        email: "user2@example.com",
+        tenantId: "tenant-xyz",
+      }),
+    } as Response);
+    ensureSessionProfileMock.mockResolvedValueOnce({
+      tenantId: "tenant-xyz",
+      email: "user2@example.com",
+    });
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...originalLocation,
+        search: "?code=supabase-pkce-code-2&returnTo=%2F",
+        href: "http://localhost:3000/auth/callback?code=supabase-pkce-code-2&returnTo=%2F",
+        replace: replaceMock,
+      },
+    });
+
+    render(<AuthCallbackPage />);
+
+    await waitFor(() => {
+      expect(exchangeCodeMock).toHaveBeenCalledWith("supabase-pkce-code-2");
+    });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/auth/supabase-login",
+        expect.objectContaining({ method: "POST", credentials: "include" }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/");
+    });
+  });
+
   it("uses refresh fallback when no bridge payload exists but the session can be restored", async () => {
     const fetchMock = vi.mocked(fetch);
     ensureSessionProfileMock
