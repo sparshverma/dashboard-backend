@@ -1,7 +1,7 @@
 "use client";
 
 import React, { ReactNode, useEffect, useState } from "react";
-import { API_BASE, clearSessionCache, ensureSessionProfile, rememberIssuedSession } from "../lib/auth";
+import { API_BASE, clearSessionCache, ensureSessionProfile, hasIssuedSession, rememberIssuedSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
 const DEFAULT_TENANT = process.env.NEXT_PUBLIC_DEFAULT_TENANT || "app";
@@ -22,11 +22,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     async function bootstrapSession() {
       setIsMounted(true);
-      const activeSession = await ensureSessionProfile();
+      let activeSession = await ensureSessionProfile();
+
+      if (!activeSession && hasIssuedSession()) {
+        await new Promise((r) => setTimeout(r, 500));
+        activeSession = await ensureSessionProfile(true);
+      }
+
       if (activeSession) {
         setSession(activeSession);
       } else {
-        clearSessionCache();
+        if (!hasIssuedSession()) {
+          clearSessionCache();
+        }
         setSession(null);
       }
 

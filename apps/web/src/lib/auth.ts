@@ -141,12 +141,20 @@ export function rememberIssuedSession(session: IssuedSession | null | undefined)
   window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 }
 
-export function clearSessionCache() {
+function softClearSessionCache() {
   cachedSessionProfile = null;
   sessionProfilePromise = null;
+}
+
+export function clearSessionCache() {
+  softClearSessionCache();
   if (canUseSessionStorage()) {
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
   }
+}
+
+export function hasIssuedSession(): boolean {
+  return !!readIssuedSession()?.accessToken;
 }
 
 async function refreshSessionCookies(): Promise<boolean> {
@@ -195,9 +203,12 @@ async function fetchSessionProfile(): Promise<SessionProfile | null> {
         return setCachedSessionProfile(profile);
       }
     }
+
+    clearSessionCache();
+    return null;
   }
 
-  clearSessionCache();
+  softClearSessionCache();
   return null;
 }
 
