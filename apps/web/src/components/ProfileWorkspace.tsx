@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { API_BASE, buildAuthHeaders, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { parseSalesFile } from "../lib/parse-sales-file";
 
 type BillingStatus = {
@@ -800,9 +800,18 @@ export function ProfileWorkspace() {
     setBannerMessage("Profile data exported as JSON and Excel.");
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: buildAuthHeaders(),
+      });
+    } catch {
+      // Proceed with client-side logout even if the server call fails
+    }
     clearSessionCache();
-    router.push("/");
+    window.location.replace("https://www.zitboard.dev");
   }
 
   function handleDeleteAccount() {

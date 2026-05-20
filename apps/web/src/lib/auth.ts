@@ -86,7 +86,7 @@ function readIssuedSession(): IssuedSession | null {
   }
 }
 
-function buildAuthHeaders(headers?: HeadersInit) {
+export function buildAuthHeaders(headers?: HeadersInit) {
   const nextHeaders = new Headers(headers);
   const issuedSession = readIssuedSession();
 
