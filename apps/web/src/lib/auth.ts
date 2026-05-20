@@ -19,6 +19,8 @@ export type IssuedSession = {
 };
 
 const SESSION_STORAGE_KEY = "dashboard_issued_session";
+const PROFILE_CACHE_KEY = "dashboard_session_profile";
+const PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_LOCAL_API_ORIGIN = "http://127.0.0.1:4000";
 
 function normalizeApiBase(rawBase: string): string {
@@ -125,7 +127,28 @@ function buildTenantAwareHeaders(defaultTenant: string | undefined, headers?: He
 
 function setCachedSessionProfile(profile: SessionProfile | null) {
   cachedSessionProfile = profile;
+  if (profile && canUseSessionStorage()) {
+    try {
+      window.sessionStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify({ profile, ts: Date.now() }));
+    } catch { /* ignore */ }
+  }
   return profile;
+}
+
+function readPersistedProfile(): SessionProfile | null {
+  if (!canUseSessionStorage()) return null;
+  try {
+    const raw = window.sessionStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const { profile, ts } = JSON.parse(raw) as { profile: SessionProfile; ts: number };
+    if (Date.now() - ts > PROFILE_CACHE_TTL_MS) {
+      window.sessionStorage.removeItem(PROFILE_CACHE_KEY);
+      return null;
+    }
+    return profile;
+  } catch {
+    return null;
+  }
 }
 
 export function rememberIssuedSession(session: IssuedSession | null | undefined) {
@@ -150,6 +173,7 @@ export function clearSessionCache() {
   softClearSessionCache();
   if (canUseSessionStorage()) {
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(PROFILE_CACHE_KEY);
   }
 }
 
@@ -215,6 +239,14 @@ async function fetchSessionProfile(): Promise<SessionProfile | null> {
 export async function ensureSessionProfile(forceRefresh = false): Promise<SessionProfile | null> {
   if (!forceRefresh && cachedSessionProfile) {
     return cachedSessionProfile;
+  }
+
+  if (!forceRefresh) {
+    const persisted = readPersistedProfile();
+    if (persisted) {
+      cachedSessionProfile = persisted;
+      return persisted;
+    }
   }
 
   if (!forceRefresh && sessionProfilePromise) {
