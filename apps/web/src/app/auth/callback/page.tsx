@@ -40,7 +40,8 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     async function completeSignIn() {
       const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get("returnTo") || "/";
+      const isSignupFlow = params.get("signup") === "1";
+      const returnTo = isSignupFlow ? "/onboarding" : params.get("returnTo") || "/";
       const apiBaseOverride = params.get("apiBase");
       const authApiBase = normalizeApiBase(apiBaseOverride || API_BASE);
 
@@ -166,6 +167,7 @@ export default function AuthCallbackPage() {
           const cleanUrl = new URL(window.location.href);
           console.log("[Auth Callback] Step 4: Cleaning URL", { originalUrl: window.location.href, cleanUrl: cleanUrl.toString() });
           cleanUrl.searchParams.delete("bridge_token");
+          cleanUrl.searchParams.delete("signup");
           window.history.replaceState(null, "", cleanUrl.toString());
           console.log("[Auth Callback] Step 5: URL cleaned, verifying session");
 
