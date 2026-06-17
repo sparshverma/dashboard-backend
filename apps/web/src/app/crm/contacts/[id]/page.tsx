@@ -139,7 +139,7 @@ export default function ContactDetailPage() {
           email: formData.email.trim(),
           phone: formData.phone.trim() || undefined,
           jobTitle: formData.jobTitle.trim() || undefined,
-          companyId: formData.companyId || undefined,
+          companyId: formData.companyId || null,
         }),
       });
 

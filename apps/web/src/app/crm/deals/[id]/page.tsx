@@ -147,9 +147,9 @@ export default function DealDetailPage() {
           amount: Number(formData.amount),
           currency: formData.currency,
           stage: formData.stage,
-          expectedCloseDate: formData.expectedCloseDate || undefined,
-          contactId: formData.contactId || undefined,
-          companyId: formData.companyId || undefined,
+          expectedCloseDate: formData.expectedCloseDate || null,
+          contactId: formData.contactId || null,
+          companyId: formData.companyId || null,
         }),
       });
 

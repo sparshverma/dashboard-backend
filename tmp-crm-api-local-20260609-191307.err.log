@@ -1,0 +1,14 @@
+Set-Location : A positional parameter cannot be found that accepts argument 'Code\Agents\Dashboard\apps\api'.
+At line:1 char:1
++ Set-Location B:\VS Code\Agents\Dashboard\apps\api
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Set-Location], ParameterBindingException
+    + FullyQualifiedErrorId : PositionalParameterNotFound,Microsoft.PowerShell.Commands.SetLocationCommand
+ 
+Get-Content : Cannot find path 'B:\VS Code\Agents\.env' because it does not exist.
+At line:2 char:1
++ Get-Content .env | ForEach-Object {
++ ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (B:\VS Code\Agents\.env:String) [Get-Content], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+ 

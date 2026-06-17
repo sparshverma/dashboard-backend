@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import crypto from "node:crypto";
+import * as crypto from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 

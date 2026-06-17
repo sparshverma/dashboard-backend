@@ -1,0 +1,130 @@
+Set-Location : A positional parameter cannot be found that accepts argument 'Code\Agents\Dashboard\apps\api'.
+At line:1 char:1
++ Set-Location B:\VS Code\Agents\Dashboard\apps\api
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Set-Location], ParameterBindingException
+    + FullyQualifiedErrorId : PositionalParameterNotFound,Microsoft.PowerShell.Commands.SetLocationCommand
+ 
+Get-Content : Cannot find path 'B(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+[31m[Nest] 28152  - [39m09/06/2026, 7:30:34 pm [31m  ERROR[39m [38;5;3m[SalesSyncService] [39m[31mSales record sync failed unexpectedly for tenant signup-1yyih1i from google-sheets[39m
+PrismaClientKnownRequestError: 
+Invalid `prisma.salesRecord.upsert()` invocation in
+B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:251:51
+
+  248 async function persistSalesRecords(prisma, tenantId, parsed) {
+  249     let persisted = 0;
+  250     for (const record of parsed.records) {
+→ 251         const upserted = await prisma.salesRecord.upsert(
+Server has closed the connection.
+    at $n.handleRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:7315)
+    at $n.handleAndLogRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at async l (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at async persistSalesRecords (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:251:26)
+    at async syncSalesRecordsFromConfiguredGoogleSheet (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:325:25)
+    at async SalesSyncService._doRefreshConfiguredSalesRecordsWithDiagnostics (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:97:28)
+    at async SalesSyncService.refreshConfiguredSalesRecords (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:81:25)
+    at async SalesSchedulerService.runScheduledSync (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-scheduler.service.js:74:21)
+[31m[Nest] 28152  - [39m09/06/2026, 7:30:44 pm [31m  ERROR[39m [38;5;3m[SalesSyncService] [39m[31mSales sync failed unexpectedly for tenant app from google-sheets[39m
+PrismaClientKnownRequestError: 
+Invalid `prisma.onboardingSession.findUnique()` invocation in
+B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:52
+
+  32     status: ["status", "stage", "dealstatus", "pipelinestatus"],
+  33 };
+  34 async function getConfiguredSalesGoogleSheetsLink(prisma, tenantId) {
+→ 35     const session = await prisma.onboardingSession.findUnique(
+Timed out fetching a new connection from the connection pool. More info: http://pris.ly/d/connection-pool (Current connection pool timeout: 10, connection limit: 17)
+    at $n.handleRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:7315)
+    at $n.handleAndLogRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at async l (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at async getConfiguredSalesGoogleSheetsLink (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:21)
+    at async syncSalesLeadsFromConfiguredGoogleSheet (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:91:18)
+    at async SalesSyncService._doRefreshConfiguredSalesSourceWithDiagnostics (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:45:33)
+    at async SalesSyncService.refreshConfiguredSalesSource (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:29:25)
+    at async SalesSchedulerService.runScheduledSync (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-scheduler.service.js:73:41)
+[31m[Nest] 28152  - [39m09/06/2026, 7:30:54 pm [31m  ERROR[39m [38;5;3m[SalesSyncService] [39m[31mSales sync failed unexpectedly for tenant signup-11rqqwx from google-sheets[39m
+PrismaClientKnownRequestError: 
+Invalid `prisma.onboardingSession.findUnique()` invocation in
+B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:52
+
+  32     status: ["status", "stage", "dealstatus", "pipelinestatus"],
+  33 };
+  34 async function getConfiguredSalesGoogleSheetsLink(prisma, tenantId) {
+→ 35     const session = await prisma.onboardingSession.findUnique(
+Can't reach database server at `aws-1-ap-southeast-1.pooler.supabase.com:6543`
+
+Please make sure your database server is running at `aws-1-ap-southeast-1.pooler.supabase.com:6543`.
+    at $n.handleRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:7315)
+    at $n.handleAndLogRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at async l (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at async getConfiguredSalesGoogleSheetsLink (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:21)
+    at async syncSalesLeadsFromConfiguredGoogleSheet (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:91:18)
+    at async SalesSyncService._doRefreshConfiguredSalesSourceWithDiagnostics (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:45:33)
+    at async SalesSyncService.refreshConfiguredSalesSource (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:29:25)
+    at async SalesSchedulerService.runScheduledSync (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-scheduler.service.js:73:41)
+[31m[Nest] 28152  - [39m09/06/2026, 7:30:54 pm [31m  ERROR[39m [38;5;3m[SalesSyncService] [39m[31mSales sync failed unexpectedly for tenant signup-p5o1vz from google-sheets[39m
+PrismaClientKnownRequestError: 
+Invalid `prisma.onboardingSession.findUnique()` invocation in
+B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:52
+
+  32     status: ["status", "stage", "dealstatus", "pipelinestatus"],
+  33 };
+  34 async function getConfiguredSalesGoogleSheetsLink(prisma, tenantId) {
+→ 35     const session = await prisma.onboardingSession.findUnique(
+Can't reach database server at `aws-1-ap-southeast-1.pooler.supabase.com:6543`
+
+Please make sure your database server is running at `aws-1-ap-southeast-1.pooler.supabase.com:6543`.
+    at $n.handleRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:7315)
+    at $n.handleAndLogRequestError (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at async l (B:\VS Code\Agents\Dashboard\node_modules\.pnpm\@prisma+client@5.22.0_prisma@5.22.0\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at async getConfiguredSalesGoogleSheetsLink (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:35:21)
+    at async syncSalesLeadsFromConfiguredGoogleSheet (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-google-sheets.js:91:18)
+    at async SalesSyncService._doRefreshConfiguredSalesSourceWithDiagnostics (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:45:33)
+    at async SalesSyncService.refreshConfiguredSalesSource (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-sync.service.js:29:25)
+    at async SalesSchedulerService.runScheduledSync (B:\VS Code\Agents\Dashboard\apps\api\dist\common\sales-scheduler.service.js:73:41)
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN
+(node:28152) MetadataLookupWarning: received unexpected error = network timeout at: http://169.254.169.254/computeMetadata/v1/instance code = UNKNOWN

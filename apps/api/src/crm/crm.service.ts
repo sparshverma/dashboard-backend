@@ -187,9 +187,18 @@ export class CrmService {
     industry?: string;
     website?: string;
     annualRevenue?: number;
-  }) {
+  }, actorEmail?: string) {
     await this.assertCompanyTenant(tenantId, id);
-    return this.prisma.crmCompany.update({ where: { id }, data });
+    const updated = await this.prisma.crmCompany.update({ where: { id }, data });
+    await this.audit.log({
+      tenantId,
+      actorEmail,
+      action: "crm.company.updated",
+      resource: "company",
+      outcome: "success",
+      details: `id=${id}`,
+    });
+    return updated;
   }
 
   async deleteCompany(tenantId: string, id: string, actorEmail?: string) {
@@ -237,7 +246,7 @@ export class CrmService {
     return deal;
   }
 
-  createDeal(tenantId: string, data: {
+  async createDeal(tenantId: string, data: {
     name: string;
     amount?: number;
     currency?: string;
@@ -245,8 +254,8 @@ export class CrmService {
     expectedCloseDate?: string;
     contactId?: string;
     companyId?: string;
-  }) {
-    return this.prisma.crmDeal.create({
+  }, actorEmail?: string) {
+    const deal = await this.prisma.crmDeal.create({
       data: {
         tenantId,
         name: data.name,
@@ -258,6 +267,15 @@ export class CrmService {
         companyId: data.companyId,
       },
     });
+    await this.audit.log({
+      tenantId,
+      actorEmail,
+      action: "crm.deal.created",
+      resource: "deal",
+      outcome: "success",
+      details: `id=${deal.id} name=${deal.name}`,
+    });
+    return deal;
   }
 
   async updateDeal(tenantId: string, id: string, data: {
@@ -268,9 +286,9 @@ export class CrmService {
     expectedCloseDate?: string | null;
     contactId?: string | null;
     companyId?: string | null;
-  }) {
+  }, actorEmail?: string) {
     await this.assertDealTenant(tenantId, id);
-    return this.prisma.crmDeal.update({
+    const updated = await this.prisma.crmDeal.update({
       where: { id },
       data: {
         ...data,
@@ -282,11 +300,29 @@ export class CrmService {
               : new Date(data.expectedCloseDate),
       },
     });
+    await this.audit.log({
+      tenantId,
+      actorEmail,
+      action: "crm.deal.updated",
+      resource: "deal",
+      outcome: "success",
+      details: `id=${id}`,
+    });
+    return updated;
   }
 
-  async updateDealStage(tenantId: string, id: string, stage: string) {
+  async updateDealStage(tenantId: string, id: string, stage: string, actorEmail?: string) {
     await this.assertDealTenant(tenantId, id);
-    return this.prisma.crmDeal.update({ where: { id }, data: { stage } });
+    const updated = await this.prisma.crmDeal.update({ where: { id }, data: { stage } });
+    await this.audit.log({
+      tenantId,
+      actorEmail,
+      action: "crm.deal.stage_updated",
+      resource: "deal",
+      outcome: "success",
+      details: `id=${id} stage=${stage}`,
+    });
+    return updated;
   }
 
   async deleteDeal(tenantId: string, id: string, actorEmail?: string) {
@@ -326,10 +362,20 @@ export class CrmService {
     return { items, total, page, pageSize };
   }
 
-  createActivity(
+  async createActivity(
     tenantId: string,
     data: { type: string; content: string; authorId?: string; contactId?: string; dealId?: string },
+    actorEmail?: string,
   ) {
-    return this.prisma.crmActivity.create({ data: { ...data, tenantId } });
+    const activity = await this.prisma.crmActivity.create({ data: { ...data, tenantId } });
+    await this.audit.log({
+      tenantId,
+      actorEmail,
+      action: "crm.activity.created",
+      resource: "activity",
+      outcome: "success",
+      details: `id=${activity.id} type=${activity.type} contactId=${activity.contactId || "none"} dealId=${activity.dealId || "none"}`,
+    });
+    return activity;
   }
 }

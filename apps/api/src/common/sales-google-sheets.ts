@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import type { PrismaService } from "../prisma/prisma.service";
+import { randomUUID } from "node:crypto";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
 import { selectBestSheetTab } from "./sheet-selector";
 import {
@@ -127,13 +128,22 @@ export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<Sales
 }
 
 export async function persistSalesLeads(prisma: PrismaService, tenantId: string, leads: SalesLeadRecord[]) {
-  for (const lead of leads) {
-    await prisma.salesLead.upsert({
-      where: { tenantId_externalId: { tenantId, externalId: lead.externalId } },
-      create: { tenantId, ...lead },
-      update: { ...lead },
-    });
-  }
+  if (leads.length === 0) return;
+  const data = leads.map((lead) => ({
+    id: randomUUID(),
+    tenantId,
+    source: lead.source,
+    externalId: lead.externalId,
+    companyName: lead.companyName,
+    valueEstimate: lead.valueEstimate,
+    status: lead.status,
+    score: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await prisma.salesLead.createMany({
+    data,
+  });
 }
 
 export async function syncSalesLeadsFromConfiguredGoogleSheet(prisma: PrismaService, tenantId: string): Promise<number> {
@@ -360,78 +370,55 @@ export async function persistSalesRecords(
   tenantId: string,
   parsed: ParsedSalesSheet,
 ): Promise<number> {
-  let persisted = 0;
+  const records = parsed.records;
+  if (records.length === 0) return 0;
 
-  for (const record of parsed.records) {
-    const upserted = await prisma.salesRecord.upsert({
-      where: {
-        tenantId_externalId: {
-          tenantId,
-          externalId: record.externalId,
-        },
-      },
-      update: {
-        recordDate: record.recordDate,
-        totalValue: record.totalValue,
-        covers: record.covers ?? null,
-        foodCostPct: record.foodCostPct ?? null,
-        laborCostPct: record.laborCostPct ?? null,
-        netProfit: record.netProfit ?? null,
-        product: record.product ?? null,
-        channel: record.channel ?? null,
-        metadata: sanitizeMetadata({
-          rawRow: record.rawRow,
-          currencyCode: parsed.currencyCode,
-          currencySymbol: parsed.currencySymbol,
-          productCategory: record.productCategory ?? undefined,
-          tableFormat: parsed.tableFormat,
-        }),
-      },
-      create: {
-        tenantId,
-        externalId: record.externalId,
-        recordDate: record.recordDate,
-        totalValue: record.totalValue,
-        covers: record.covers ?? null,
-        foodCostPct: record.foodCostPct ?? null,
-        laborCostPct: record.laborCostPct ?? null,
-        netProfit: record.netProfit ?? null,
-        product: record.product ?? null,
-        channel: record.channel ?? null,
-        metadata: sanitizeMetadata({
-          rawRow: record.rawRow,
-          currencyCode: parsed.currencyCode,
-          currencySymbol: parsed.currencySymbol,
-          productCategory: record.productCategory ?? undefined,
-          tableFormat: parsed.tableFormat,
-        }),
-      },
+  const salesRecordsToCreate = [];
+  const categoriesToCreate = [];
+
+  for (const record of records) {
+    const recordId = randomUUID();
+    const metadata = sanitizeMetadata({
+      rawRow: record.rawRow,
+      currencyCode: parsed.currencyCode,
+      currencySymbol: parsed.currencySymbol,
+      productCategory: record.productCategory ?? undefined,
+      tableFormat: parsed.tableFormat,
     });
 
-    // Upsert categories for this record in parallel
-    await Promise.all(
-      Object.entries(record.categoryValues).map(([categoryName, value]) =>
-        prisma.salesRecordCategory.upsert({
-          where: {
-            salesRecordId_categoryName: {
-              salesRecordId: upserted.id,
-              categoryName,
-            },
-          },
-          update: { value },
-          create: {
-            salesRecordId: upserted.id,
-            categoryName,
-            value,
-          },
-        }),
-      ),
-    );
+    salesRecordsToCreate.push({
+      id: recordId,
+      tenantId,
+      externalId: record.externalId,
+      recordDate: record.recordDate,
+      totalValue: record.totalValue,
+      covers: record.covers ?? null,
+      foodCostPct: record.foodCostPct ?? null,
+      laborCostPct: record.laborCostPct ?? null,
+      netProfit: record.netProfit ?? null,
+      product: record.product ?? null,
+      channel: record.channel ?? null,
+      metadata: metadata ?? undefined,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
 
-    persisted++;
+    for (const [categoryName, value] of Object.entries(record.categoryValues)) {
+      categoriesToCreate.push({
+        id: randomUUID(),
+        salesRecordId: recordId,
+        categoryName,
+        value,
+      });
+    }
   }
 
-  return persisted;
+  await prisma.$transaction([
+    prisma.salesRecord.createMany({ data: salesRecordsToCreate }),
+    prisma.salesRecordCategory.createMany({ data: categoriesToCreate }),
+  ]);
+
+  return records.length;
 }
 
 export async function syncSalesRecordsFromConfiguredGoogleSheet(

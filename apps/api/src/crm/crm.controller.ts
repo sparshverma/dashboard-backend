@@ -232,7 +232,7 @@ export class CrmController {
   @Post("contacts")
   @Roles("owner", "admin")
   createContact(@Req() req: TenantRequest, @Body() dto: CreateContactDto) {
-    return this.crm.createContact(req.tenantId, dto);
+    return this.crm.createContact(req.tenantId, dto, req.user?.email);
   }
 
   @Get("contacts/:id")
@@ -244,13 +244,13 @@ export class CrmController {
   @Patch("contacts/:id")
   @Roles("owner", "admin")
   updateContact(@Req() req: TenantRequest, @Param("id") id: string, @Body() dto: UpdateContactDto) {
-    return this.crm.updateContact(req.tenantId, id, dto);
+    return this.crm.updateContact(req.tenantId, id, dto, req.user?.email);
   }
 
   @Delete("contacts/:id")
   @Roles("owner", "admin")
   deleteContact(@Req() req: TenantRequest, @Param("id") id: string) {
-    return this.crm.deleteContact(req.tenantId, id);
+    return this.crm.deleteContact(req.tenantId, id, req.user?.email);
   }
 
   @Get("companies")
@@ -262,7 +262,7 @@ export class CrmController {
   @Post("companies")
   @Roles("owner", "admin")
   createCompany(@Req() req: TenantRequest, @Body() dto: CreateCompanyDto) {
-    return this.crm.createCompany(req.tenantId, dto);
+    return this.crm.createCompany(req.tenantId, dto, req.user?.email);
   }
 
   @Get("companies/:id")
@@ -274,13 +274,13 @@ export class CrmController {
   @Patch("companies/:id")
   @Roles("owner", "admin")
   updateCompany(@Req() req: TenantRequest, @Param("id") id: string, @Body() dto: UpdateCompanyDto) {
-    return this.crm.updateCompany(req.tenantId, id, dto);
+    return this.crm.updateCompany(req.tenantId, id, dto, req.user?.email);
   }
 
   @Delete("companies/:id")
   @Roles("owner", "admin")
   deleteCompany(@Req() req: TenantRequest, @Param("id") id: string) {
-    return this.crm.deleteCompany(req.tenantId, id);
+    return this.crm.deleteCompany(req.tenantId, id, req.user?.email);
   }
 
   @Get("deals")
@@ -298,25 +298,25 @@ export class CrmController {
   @Post("deals")
   @Roles("owner", "admin")
   createDeal(@Req() req: TenantRequest, @Body() dto: CreateDealDto) {
-    return this.crm.createDeal(req.tenantId, dto);
+    return this.crm.createDeal(req.tenantId, dto, req.user?.email);
   }
 
   @Patch("deals/:id")
   @Roles("owner", "admin")
   updateDeal(@Req() req: TenantRequest, @Param("id") id: string, @Body() dto: UpdateDealDto) {
-    return this.crm.updateDeal(req.tenantId, id, dto);
+    return this.crm.updateDeal(req.tenantId, id, dto, req.user?.email);
   }
 
   @Patch("deals/:id/stage")
   @Roles("owner", "admin")
   updateDealStage(@Req() req: TenantRequest, @Param("id") id: string, @Body() dto: UpdateDealStageDto) {
-    return this.crm.updateDealStage(req.tenantId, id, dto.stage);
+    return this.crm.updateDealStage(req.tenantId, id, dto.stage, req.user?.email);
   }
 
   @Delete("deals/:id")
   @Roles("owner", "admin")
   deleteDeal(@Req() req: TenantRequest, @Param("id") id: string) {
-    return this.crm.deleteDeal(req.tenantId, id);
+    return this.crm.deleteDeal(req.tenantId, id, req.user?.email);
   }
 
   @Get("activities")
@@ -331,6 +331,6 @@ export class CrmController {
     return this.crm.createActivity(req.tenantId, {
       ...dto,
       authorId: req.user?.sub,
-    });
+    }, req.user?.email);
   }
 }

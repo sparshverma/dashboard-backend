@@ -1,0 +1,159 @@
+
+> @dashboard/api@0.1.0 start B:\VS Code\Agents\Dashboard\apps\api
+> node dist/main
+
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[33m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [33m   WARN[39m [38;5;3m[MailService] [39m[33mRESEND_API_KEY is not set — transactional emails are disabled[39m
+[33m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [33m   WARN[39m [38;5;3m[MailService] [39m[33mRESEND_API_KEY is not set — transactional emails are disabled[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +11ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mThrottlerModule dependencies initialized[39m[38;5;3m +7ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitoringModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +7ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTasksModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAiModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBillingModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAssistantModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHiringModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSalesModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPluginsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOnboardingModule dependencies initialized[39m[38;5;3m +1ms[39m
+[Startup] Integration readiness:
+ ENV                         │ STATUS               │ NOTE
+ ─────────────────────────────┼──────────────────────┼──────────────────────────────────────────
+ DATABASE_URL                │ ✓ set                │ Required
+ JWT_SECRET                  │ ✓ set                │ Required
+ GOOGLE_SERVICE_ACCOUNT_JSON │ ✗ missing (degraded) │ Private Google Sheets sync (falls back to public CSV)
+ DIRECT_URL                  │ ✓ configured         │ Prisma direct DB connection for migrations (falls back to DATABASE_URL)
+ STRIPE_SECRET_KEY           │ ✓ configured         │ Stripe billing webhooks
+ STRIPE_WEBHOOK_SECRET       │ ✓ configured         │ Stripe webhook signature verification
+ OPENAI_API_KEY              │ ✗ missing (degraded) │ OpenAI / AI recommendations
+ FRONTEND_URL                │ ✗ missing (degraded) │ Extra allowed CORS origins
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOrganizationController {/api/organization}:[39m[38;5;3m +91ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization, GET} route[39m[38;5;3m +5ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization/members, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization/members, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization/members/:membershipId, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/organization/members/:membershipId, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTasksController {/api/tasks}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/tasks, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/tasks, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/tasks/:id, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPluginsController {/api/plugins}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/plugins, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/plugins/analytics/refresh/sales, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/plugins/analytics/refresh/hiring, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/plugins/analytics/sales, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/plugins/analytics/hiring, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSalesController {/api/sales}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/diagnostics, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/ingest, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/trends, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/top, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/analytics, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/jobs, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/jobs/stats, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/export, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/products, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/channels, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/daily, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/monthly, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/categories, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/categories/trends, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/insights, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/sales/schema, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAiController {/api/ai}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/ai/recommendations, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/ai/train, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/ai/models/:dataType, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/ai/models/:dataType/rollback, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBillingController {/api/billing}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/plans, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/entitlements, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/invoices, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/checkout, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/portal, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/change-plan, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/cancel, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/resume, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/billing/webhook, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHiringController {/api/hiring}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/diagnostics, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/sync, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/sync/google-sheets, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/funnel, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/top, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/analytics, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/jobs, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/jobs/stats, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/hiring/export, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/api/auth}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/public-config, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/oauth/:provider/start, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/oauth/:provider/callback, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/oauth/google/start, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/oauth/google/callback, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/dev-login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/bridge-token, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/exchange-bridge-token/:token, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/supabase-login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/refresh, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/logout, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/me, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitoringController {/api}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/health, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/metrics, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCrmController {/api/crm}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/contacts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/contacts, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/contacts/:id, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/contacts/:id, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/contacts/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/companies, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/companies, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/companies/:id, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/companies/:id, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/companies/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals/:id, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals/:id, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals/:id/stage, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/deals/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/activities, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/crm/activities, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAnalyticsController {/api/analytics}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/analytics/sales-trend, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/analytics/sales-forecast, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/analytics/hiring-funnel, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/analytics/recommendations, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOnboardingController {/api/onboarding}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/onboarding/status, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/onboarding/start, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/onboarding/step, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/onboarding/complete, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHealthController {/api/health}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/health/version, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/health/ai, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminController {/api/admin}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/admin/tenant-audit, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAssistantController {/api/assistant}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/chat, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/sessions, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/sessions/:sessionId/messages, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/sessions/:sessionId, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/usage, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/assistant/health, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[SalesSchedulerService] [39m[32mSales sync scheduler enabled with interval 900000ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[HiringSchedulerService] [39m[32mHiring sync scheduler enabled with interval 900000ms[39m
+[32m[Nest] 24360  - [39m09/06/2026, 7:14:12 pm [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +5ms[39m
+ ELIFECYCLE  Command failed with exit code 1.
