@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { randomUUID } from "node:crypto";
 import { createGoogleSheetsClient } from "./google-sheets-auth";
@@ -129,7 +130,7 @@ export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<Sales
 
 export async function persistSalesLeads(prisma: PrismaService, tenantId: string, leads: SalesLeadRecord[]) {
   if (leads.length === 0) return;
-  const data = leads.map((lead) => ({
+  const data: Prisma.SalesLeadCreateManyInput[] = leads.map((lead) => ({
     id: randomUUID(),
     tenantId,
     source: lead.source,
@@ -373,8 +374,8 @@ export async function persistSalesRecords(
   const records = parsed.records;
   if (records.length === 0) return 0;
 
-  const salesRecordsToCreate = [];
-  const categoriesToCreate = [];
+  const salesRecordsToCreate: Prisma.SalesRecordCreateManyInput[] = [];
+  const categoriesToCreate: Prisma.SalesRecordCategoryCreateManyInput[] = [];
 
   for (const record of records) {
     const recordId = randomUUID();
