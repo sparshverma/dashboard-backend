@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { GoogleSheetsSalesConnector } from "./sales-connectors";
+import { SalesConnectorFactory } from "./sales-connector-factory";
 import { SalesSyncIssue, type SalesSyncIssueCode } from "./sales-google-sheets";
 import { IngestionService } from "./ingestion.service";
 
@@ -7,7 +7,7 @@ export type SalesRefreshOutcome = {
   ok: boolean;
   sourceKey: string;
   syncedCount: number;
-  errorCode?: SalesSyncIssueCode | "SALES_SYNC_UNKNOWN";
+  errorCode?: SalesSyncIssueCode | "SALES_SYNC_UNKNOWN" | "CRM_CREDENTIALS_MISSING";
   message?: string;
 };
 
@@ -17,7 +17,7 @@ export type SalesRecordsRefreshOutcome = {
   syncedCount: number;
   categories: string[];
   currencyCode: string | null;
-  errorCode?: SalesSyncIssueCode | "SALES_SYNC_UNKNOWN";
+  errorCode?: SalesSyncIssueCode | "SALES_SYNC_UNKNOWN" | "CRM_CREDENTIALS_MISSING";
   message?: string;
 };
 
@@ -28,7 +28,7 @@ export class SalesSyncService {
   private readonly activeRecordsSyncs = new Map<string, Promise<SalesRecordsRefreshOutcome>>();
 
   constructor(
-    private readonly googleSheetsConnector: GoogleSheetsSalesConnector,
+    private readonly connectorFactory: SalesConnectorFactory,
     private readonly ingestion: IngestionService,
   ) {}
 
@@ -52,31 +52,37 @@ export class SalesSyncService {
   }
 
   private async _doRefreshConfiguredSalesSourceWithDiagnostics(tenantId: string): Promise<SalesRefreshOutcome> {
+    let sourceKey = "unknown";
     try {
-      const syncedCount = await this.googleSheetsConnector.refresh(tenantId);
+      const connector = await this.connectorFactory.getConnectorForTenant(tenantId);
+      sourceKey = connector.sourceKey;
+      
+      const syncedCount = await connector.refresh(tenantId);
 
       if (syncedCount > 0) {
-        this.logger.log(`Synced ${syncedCount} sales leads for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey}`);
+        this.logger.log(`Synced ${syncedCount} sales leads for tenant ${tenantId} from ${sourceKey}`);
       }
       
       await this.ingestion.logSyncSuccess(tenantId, "sales", syncedCount);
 
       return {
         ok: true,
-        sourceKey: this.googleSheetsConnector.sourceKey,
+        sourceKey,
         syncedCount,
       };
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      
       if (error instanceof SalesSyncIssue) {
         this.logger.warn(
-          `Sales sync issue for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey} [${error.code}]: ${error.message}`,
+          `Sales sync issue for tenant ${tenantId} from ${sourceKey} [${error.code}]: ${error.message}`,
         );
 
         await this.ingestion.logSyncError(tenantId, "sales", error.code, error.message);
 
         return {
           ok: false,
-          sourceKey: this.googleSheetsConnector.sourceKey,
+          sourceKey,
           syncedCount: 0,
           errorCode: error.code,
           message: error.message,
@@ -84,19 +90,18 @@ export class SalesSyncService {
       }
 
       this.logger.error(
-        `Sales sync failed unexpectedly for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey}`,
+        `Sales sync failed unexpectedly for tenant ${tenantId} from ${sourceKey}`,
         error instanceof Error ? error.stack : undefined,
       );
 
-      const msg = error instanceof Error ? error.message : "Sales data sync failed due to an unexpected error.";
-      await this.ingestion.logSyncError(tenantId, "sales", "SALES_SYNC_UNKNOWN", msg);
+      await this.ingestion.logSyncError(tenantId, "sales", "SALES_SYNC_UNKNOWN", errorMsg);
 
       return {
         ok: false,
-        sourceKey: this.googleSheetsConnector.sourceKey,
+        sourceKey,
         syncedCount: 0,
         errorCode: "SALES_SYNC_UNKNOWN",
-        message: "Sales data sync failed due to an unexpected error.",
+        message: errorMsg,
       };
     }
   }
@@ -121,29 +126,35 @@ export class SalesSyncService {
   }
 
   private async _doRefreshConfiguredSalesRecordsWithDiagnostics(tenantId: string): Promise<SalesRecordsRefreshOutcome> {
+    let sourceKey = "unknown";
     try {
-      const result = await this.googleSheetsConnector.refreshRecords(tenantId);
+      const connector = await this.connectorFactory.getConnectorForTenant(tenantId);
+      sourceKey = connector.sourceKey;
+      
+      const result = await connector.refreshRecords(tenantId);
 
       if (result.recordCount > 0) {
-        this.logger.log(`Synced ${result.recordCount} sales records for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey}`);
+        this.logger.log(`Synced ${result.recordCount} sales records for tenant ${tenantId} from ${sourceKey}`);
       }
 
       return {
         ok: true,
-        sourceKey: this.googleSheetsConnector.sourceKey,
+        sourceKey,
         syncedCount: result.recordCount,
         categories: result.categories,
         currencyCode: result.currencyCode,
       };
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+
       if (error instanceof SalesSyncIssue) {
         this.logger.warn(
-          `Sales sync issue for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey} [${error.code}]: ${error.message}`,
+          `Sales sync issue for tenant ${tenantId} from ${sourceKey} [${error.code}]: ${error.message}`,
         );
 
         return {
           ok: false,
-          sourceKey: this.googleSheetsConnector.sourceKey,
+          sourceKey,
           syncedCount: 0,
           categories: [],
           currencyCode: null,
@@ -153,18 +164,18 @@ export class SalesSyncService {
       }
 
       this.logger.error(
-        `Sales record sync failed unexpectedly for tenant ${tenantId} from ${this.googleSheetsConnector.sourceKey}`,
+        `Sales record sync failed unexpectedly for tenant ${tenantId} from ${sourceKey}`,
         error instanceof Error ? error.stack : undefined,
       );
 
       return {
         ok: false,
-        sourceKey: this.googleSheetsConnector.sourceKey,
+        sourceKey,
         syncedCount: 0,
         categories: [],
         currencyCode: null,
         errorCode: "SALES_SYNC_UNKNOWN",
-        message: "Sales record data sync failed due to an unexpected error.",
+        message: errorMsg,
       };
     }
   }

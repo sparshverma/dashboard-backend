@@ -382,3 +382,16 @@ model ChatMessage {
   @@index([tenantId, sessionId, createdAt])
   @@index([tenantId, createdAt])
 }
+
+model IntegrationCredential {
+  id           String   @id @default(uuid())
+  tenantId     String
+  provider     String
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, provider])
+}

@@ -5,7 +5,9 @@ import { IngestionService } from "../common/ingestion.service";
 import { AuditModule } from "../audit/audit.module";
 import { AiModule } from "../ai/ai.module";
 import { SalesSyncService } from "../common/sales-sync.service";
-import { GoogleSheetsSalesConnector } from "../common/sales-connectors";
+import { GoogleSheetsSalesConnector, HubspotSalesConnector, SalesforceSalesConnector } from "../common/sales-connectors";
+import { SalesConnectorFactory } from "../common/sales-connector-factory";
+import { OAuthController } from "../common/oauth.controller";
 import { SalesSchedulerService } from "../common/sales-scheduler.service";
 import { SalesMetricsService } from "../common/sales-metrics.service";
 import { SalesForecastService } from "../common/sales-forecast.service";
@@ -14,7 +16,20 @@ import { AnalyticsCacheService } from "../common/analytics-cache.service";
 
 @Module({
   imports: [AuditModule, AiModule],
-  controllers: [SalesController],
-  providers: [SalesService, IngestionService, SalesSyncService, GoogleSheetsSalesConnector, SalesSchedulerService, SalesMetricsService, SalesForecastService, DiagnosticsService, AnalyticsCacheService],
+  controllers: [SalesController, OAuthController],
+  providers: [
+    SalesService,
+    IngestionService,
+    SalesSyncService,
+    GoogleSheetsSalesConnector,
+    HubspotSalesConnector,
+    SalesforceSalesConnector,
+    SalesConnectorFactory,
+    SalesSchedulerService,
+    SalesMetricsService,
+    SalesForecastService,
+    DiagnosticsService,
+    AnalyticsCacheService,
+  ],
 })
 export class SalesModule {}
