@@ -252,7 +252,7 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private async getAccessToken(tenantId: string): Promise<string> {
+  private async getAccessToken(tenantId: string): Promise<{ token: string; instanceUrl: string }> {
     const cred = await this.prisma.integrationCredential.findUnique({
       where: {
         tenantId_provider: {
@@ -266,21 +266,37 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
       throw new Error("Salesforce integration not configured. Please connect your account.");
     }
 
+    let parsedAccess: { token: string; instanceUrl: string };
+    try {
+      parsedAccess = JSON.parse(decrypt(cred.accessToken));
+    } catch {
+      // Fallback if the token was stored as a raw string previously
+      parsedAccess = { token: decrypt(cred.accessToken), instanceUrl: "https://login.salesforce.com" };
+    }
+
     if (new Date() >= new Date(cred.expiresAt)) {
       this.logger.log(`Salesforce access token expired for tenant ${tenantId}. Refreshing...`);
-      const decryptedRefreshToken = decrypt(cred.refreshToken);
+      
+      let refreshToken = "";
+      try {
+        const parsedRefresh = JSON.parse(decrypt(cred.refreshToken));
+        refreshToken = parsedRefresh.token;
+      } catch {
+        refreshToken = decrypt(cred.refreshToken);
+      }
 
       try {
         const response = await axios.post("https://login.salesforce.com/services/oauth2/token", new URLSearchParams({
           grant_type: "refresh_token",
           client_id: process.env.SALESFORCE_CLIENT_ID || "",
           client_secret: process.env.SALESFORCE_CLIENT_SECRET || "",
-          refresh_token: decryptedRefreshToken,
+          refresh_token: refreshToken,
         }), {
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
         });
 
-        const { access_token, expires_in } = response.data;
+        const { access_token, expires_in, instance_url } = response.data;
+        const newInstanceUrl = instance_url || parsedAccess.instanceUrl;
 
         const expiresAt = new Date();
         if (expires_in) {
@@ -292,32 +308,33 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
         await this.prisma.integrationCredential.update({
           where: { id: cred.id },
           data: {
-            accessToken: encrypt(access_token),
+            accessToken: encrypt(JSON.stringify({ token: access_token, instanceUrl: newInstanceUrl })),
             expiresAt,
           },
         });
 
-        return access_token;
+        return { token: access_token, instanceUrl: newInstanceUrl };
       } catch (error) {
         this.logger.error(`Failed to refresh Salesforce token: ${error instanceof Error ? error.message : String(error)}`);
         throw new Error("Failed to refresh Salesforce credentials. Please re-authenticate.");
       }
     }
 
-    return decrypt(cred.accessToken);
+    return parsedAccess;
   }
 
   async refresh(tenantId: string): Promise<number> {
-    const token = await this.getAccessToken(tenantId);
+    const { token, instanceUrl } = await this.getAccessToken(tenantId);
+    const baseUrl = instanceUrl.replace(/\/$/, "");
     
-    this.logger.log(`Fetching Salesforce leads for tenant ${tenantId}...`);
+    this.logger.log(`Fetching Salesforce leads for tenant ${tenantId} via ${baseUrl}...`);
     try {
       const leads: any[] = [];
       let nextUrl: string | undefined = undefined;
       let hasMore = true;
       const maxRecords = 10000;
 
-      const response = await axios.get("https://login.salesforce.com/services/data/v57.0/query", {
+      const response = await axios.get(`${baseUrl}/services/data/v57.0/query`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { q: "SELECT Id, Name, Company, Status FROM Lead" },
       });
@@ -327,7 +344,7 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
       hasMore = !response.data.done && !!nextUrl;
 
       while (hasMore && leads.length < maxRecords && nextUrl) {
-        const pageResponse = await axios.get(`https://login.salesforce.com${nextUrl}`, {
+        const pageResponse = await axios.get(`${baseUrl}${nextUrl}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -368,16 +385,17 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
   }
 
   async refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }> {
-    const token = await this.getAccessToken(tenantId);
+    const { token, instanceUrl } = await this.getAccessToken(tenantId);
+    const baseUrl = instanceUrl.replace(/\/$/, "");
     
-    this.logger.log(`Fetching Salesforce opportunities for tenant ${tenantId}...`);
+    this.logger.log(`Fetching Salesforce opportunities for tenant ${tenantId} via ${baseUrl}...`);
     try {
       const opportunities: any[] = [];
       let nextUrl: string | undefined = undefined;
       let hasMore = true;
       const maxRecords = 10000;
 
-      const response = await axios.get("https://login.salesforce.com/services/data/v57.0/query", {
+      const response = await axios.get(`${baseUrl}/services/data/v57.0/query`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { q: "SELECT Id, Name, Amount, CloseDate, StageName FROM Opportunity" },
       });
@@ -387,7 +405,7 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
       hasMore = !response.data.done && !!nextUrl;
 
       while (hasMore && opportunities.length < maxRecords && nextUrl) {
-        const pageResponse = await axios.get(`https://login.salesforce.com${nextUrl}`, {
+        const pageResponse = await axios.get(`${baseUrl}${nextUrl}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 

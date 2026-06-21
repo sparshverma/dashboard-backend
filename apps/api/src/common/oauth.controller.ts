@@ -155,13 +155,13 @@ export class OAuthController {
         create: {
           tenantId,
           provider: "salesforce",
-          accessToken: encrypt(access_token),
-          refreshToken: encrypt(refresh_token || ""),
+          accessToken: encrypt(JSON.stringify({ token: access_token, instanceUrl: instance_url })),
+          refreshToken: encrypt(JSON.stringify({ token: refresh_token || "", instanceUrl: instance_url })),
           expiresAt,
         },
         update: {
-          accessToken: encrypt(access_token),
-          refreshToken: refresh_token ? encrypt(refresh_token) : undefined,
+          accessToken: encrypt(JSON.stringify({ token: access_token, instanceUrl: instance_url })),
+          refreshToken: refresh_token ? encrypt(JSON.stringify({ token: refresh_token, instanceUrl: instance_url })) : undefined,
           expiresAt,
         },
       });
