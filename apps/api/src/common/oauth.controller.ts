@@ -1,5 +1,5 @@
-import { Controller, Get, Query, Res, BadRequestException } from "@nestjs/common";
-import { Response } from "express";
+import { Controller, Get, Query, Res, Req, BadRequestException } from "@nestjs/common";
+import { Request, Response } from "express";
 import { PrismaService } from "../prisma/prisma.service";
 import { encrypt } from "./crypto-helper";
 import axios from "axios";
@@ -11,13 +11,21 @@ export class OAuthController {
   // ── HubSpot OAuth ───────────────────────────────────────────────────
 
   @Get("hubspot/authorize")
-  async authorizeHubspot(@Query("tenantId") tenantId: string, @Res() res: Response) {
+  async authorizeHubspot(
+    @Query("tenantId") tenantId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     if (!tenantId) {
       throw new BadRequestException("tenantId query parameter is required");
     }
 
+    const host = req.get("host");
+    const protocol = req.protocol;
+    const defaultRedirect = `${protocol}://${host}/api/integrations/hubspot/callback`;
+
     const clientId = process.env.HUBSPOT_CLIENT_ID || "";
-    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || "http://localhost:4000/api/integrations/hubspot/callback";
+    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || defaultRedirect;
     const scopes = "crm.objects.deals.read crm.objects.contacts.read oauth";
 
     const authorizationUrl = `https://app.hubspot.com/oauth/authorize?` + new URLSearchParams({
@@ -34,15 +42,20 @@ export class OAuthController {
   async hubspotCallback(
     @Query("code") code: string,
     @Query("state") tenantId: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     if (!code || !tenantId) {
       throw new BadRequestException("Missing code or state context");
     }
 
+    const host = req.get("host");
+    const protocol = req.protocol;
+    const defaultRedirect = `${protocol}://${host}/api/integrations/hubspot/callback`;
+
     const clientId = process.env.HUBSPOT_CLIENT_ID || "";
     const clientSecret = process.env.HUBSPOT_CLIENT_SECRET || "";
-    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || "http://localhost:4000/api/integrations/hubspot/callback";
+    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || defaultRedirect;
 
     try {
       const response = await axios.post("https://api.hubapi.com/oauth/v1/token", new URLSearchParams({
@@ -81,25 +94,45 @@ export class OAuthController {
         },
       });
 
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-      return res.redirect(`${frontendUrl}/onboarding?syncSource=hubspot&status=success`);
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+
+      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=hubspot&status=success`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-      return res.redirect(`${frontendUrl}/onboarding?syncSource=hubspot&status=error&message=${encodeURIComponent(msg)}`);
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+      
+      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=hubspot&status=error&message=${encodeURIComponent(msg)}`);
     }
   }
 
   // ── Salesforce OAuth ────────────────────────────────────────────────
 
   @Get("salesforce/authorize")
-  async authorizeSalesforce(@Query("tenantId") tenantId: string, @Res() res: Response) {
+  async authorizeSalesforce(
+    @Query("tenantId") tenantId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     if (!tenantId) {
       throw new BadRequestException("tenantId query parameter is required");
     }
 
+    const host = req.get("host");
+    const protocol = req.protocol;
+    const defaultRedirect = `${protocol}://${host}/api/integrations/salesforce/callback`;
+
     const clientId = process.env.SALESFORCE_CLIENT_ID || "";
-    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || "http://localhost:4000/api/integrations/salesforce/callback";
+    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || defaultRedirect;
 
     const authorizationUrl = `https://login.salesforce.com/services/oauth2/authorize?` + new URLSearchParams({
       response_type: "code",
@@ -115,15 +148,20 @@ export class OAuthController {
   async salesforceCallback(
     @Query("code") code: string,
     @Query("state") tenantId: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     if (!code || !tenantId) {
       throw new BadRequestException("Missing code or state context");
     }
 
+    const host = req.get("host");
+    const protocol = req.protocol;
+    const defaultRedirect = `${protocol}://${host}/api/integrations/salesforce/callback`;
+
     const clientId = process.env.SALESFORCE_CLIENT_ID || "";
     const clientSecret = process.env.SALESFORCE_CLIENT_SECRET || "";
-    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || "http://localhost:4000/api/integrations/salesforce/callback";
+    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || defaultRedirect;
 
     try {
       const response = await axios.post("https://login.salesforce.com/services/oauth2/token", new URLSearchParams({
@@ -136,7 +174,7 @@ export class OAuthController {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
       });
 
-      const { access_token, refresh_token, expires_in } = response.data;
+      const { access_token, refresh_token, expires_in, instance_url } = response.data;
 
       const expiresAt = new Date();
       if (expires_in) {
@@ -166,12 +204,43 @@ export class OAuthController {
         },
       });
 
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-      return res.redirect(`${frontendUrl}/onboarding?syncSource=salesforce&status=success`);
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+
+      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=salesforce&status=success`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-      return res.redirect(`${frontendUrl}/onboarding?syncSource=salesforce&status=error&message=${encodeURIComponent(msg)}`);
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+
+      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=salesforce&status=error&message=${encodeURIComponent(msg)}`);
     }
+  }
+
+  @Get("status")
+  async getConnectionStatus(@Query("tenantId") tenantId: string, @Query("provider") provider: string) {
+    if (!tenantId || !provider) {
+      throw new BadRequestException("Missing tenantId or provider");
+    }
+    const cred = await this.prisma.integrationCredential.findUnique({
+      where: {
+        tenantId_provider: {
+          tenantId,
+          provider,
+        },
+      },
+    });
+    return {
+      connected: !!cred,
+      expiresAt: cred ? cred.expiresAt.toISOString() : null,
+    };
   }
 }

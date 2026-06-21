@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { API_BASE, ensureSessionProfile, fetchWithAuth } from "../lib/auth";
 import { parseSalesFile } from "../lib/parse-sales-file";
 
@@ -43,9 +43,14 @@ type DropdownOption = {
 
 const SALES_SOURCE_OPTIONS: DropdownOption[] = [
   {
-    value: "crm",
-    label: "CRM",
-    description: "Use this when sales records come from a CRM like HubSpot, Salesforce, or Pipedrive.",
+    value: "salesforce",
+    label: "Salesforce",
+    description: "Connect your Salesforce CRM account via OAuth.",
+  },
+  {
+    value: "hubspot",
+    label: "HubSpot",
+    description: "Connect your HubSpot CRM account via OAuth.",
   },
   {
     value: "csv-excel",
@@ -222,10 +227,19 @@ function normalizeSalesSource(value: unknown): string {
   if (text === "csv") {
     return "csv-excel";
   }
-  if (text === "crm" || text === "csv-excel" || text === "webhook" || text === "google-sheets") {
+  if (text === "crm") {
+    return "salesforce";
+  }
+  if (
+    text === "salesforce" ||
+    text === "hubspot" ||
+    text === "csv-excel" ||
+    text === "webhook" ||
+    text === "google-sheets"
+  ) {
     return text;
   }
-  return "crm";
+  return "salesforce";
 }
 
 const TIMEZONE_SOURCE =
@@ -275,12 +289,21 @@ export function OnboardingWizard() {
   const [timezone, setTimezone] = useState("");
   const [dedupKey, setDedupKey] = useState("externalId");
 
-  const [salesSource, setSalesSource] = useState("crm");
+  const [salesSource, setSalesSource] = useState("salesforce");
   const [salesExternalId, setSalesExternalId] = useState("");
   const [salesGoogleSheetsLink, setSalesGoogleSheetsLink] = useState("");
   const [salesValueEstimate, setSalesValueEstimate] = useState("mid");
   const [salesStatus, setSalesStatus] = useState("new");
   const [salesUploadFile, setSalesUploadFile] = useState<File | null>(null);
+
+  const [tenantId, setTenantId] = useState<string | undefined>(undefined);
+  const [crmConnected, setCrmConnected] = useState(false);
+  const [checkingConnection, setCheckingConnection] = useState(false);
+
+  const searchParams = useSearchParams();
+  const querySyncSource = searchParams.get("syncSource");
+  const queryStatus = searchParams.get("status");
+  const queryMessage = searchParams.get("message");
 
   const [hiringSource, setHiringSource] = useState("google-form");
   const [hiringExternalId, setHiringExternalId] = useState("");
@@ -292,6 +315,47 @@ export function OnboardingWizard() {
 
   const steps = useMemo(() => flowForScope(pluginScope), [pluginScope]);
   const currentStep = steps[currentStepIndex] || "plugin-selection";
+
+  useEffect(() => {
+    if (querySyncSource && queryStatus) {
+      if (queryStatus === "success") {
+        setSalesSource(querySyncSource || "salesforce");
+        setCrmConnected(true);
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      } else if (queryStatus === "error") {
+        setSalesSource(querySyncSource || "salesforce");
+        setError(queryMessage || `Failed to connect ${querySyncSource || "provider"}`);
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
+  }, [querySyncSource, queryStatus, queryMessage]);
+
+  useEffect(() => {
+    if (!tenantId) return;
+
+    if (salesSource === "salesforce" || salesSource === "hubspot") {
+      setCheckingConnection(true);
+      fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${tenantId}&provider=${salesSource}`, {}, tenantId)
+        .then((res) => {
+          if (!res.ok) throw new Error("Status check failed");
+          return res.json();
+        })
+        .then((data: any) => {
+          setCrmConnected(!!data.connected);
+        })
+        .catch((err) => {
+          console.error("[ConnectionCheck]", err);
+          setCrmConnected(false);
+        })
+        .finally(() => {
+          setCheckingConnection(false);
+        });
+    } else {
+      setCrmConnected(false);
+    }
+  }, [salesSource, tenantId]);
 
   useEffect(() => {
     if (completionPhase !== "launching") return;
@@ -313,17 +377,18 @@ export function OnboardingWizard() {
     let cancelled = false;
 
     async function loadStatus() {
-      setLoading(true);
       setError(null);
 
       const session = await ensureSessionProfile();
-      const tenantId = session?.tenantId;
-      if (!tenantId) {
+      const tId = session?.tenantId;
+      if (!tId) {
         setError("Unable to determine your tenant. Please sign in again.");
         setLoading(false);
         router.replace("/");
         return;
       }
+      setTenantId(tId);
+      const tenantId = tId;
 
       try {
         const res = await fetchWithAuth(`${API_BASE}/onboarding/status`, {}, tenantId);
@@ -435,6 +500,9 @@ export function OnboardingWizard() {
       if (!salesSource.trim()) {
         return "Sales source is required.";
       }
+      if ((salesSource === "salesforce" || salesSource === "hubspot") && !crmConnected) {
+        return `Please connect your ${salesSource === "salesforce" ? "Salesforce" : "HubSpot"} account to continue.`;
+      }
       if ((salesSource === "crm" || salesSource === "webhook") && !salesExternalId.trim()) {
         return "Sales source external ID is required.";
       }
@@ -543,7 +611,7 @@ export function OnboardingWizard() {
     } else if (step === "sales-required") {
       payload = {
         source: salesSource.trim(),
-        externalId: (salesSource === "crm" || salesSource === "webhook") ? salesExternalId.trim() : `import_${Date.now()}`,
+        externalId: (salesSource === "salesforce" || salesSource === "hubspot") ? salesSource : (salesSource === "crm" || salesSource === "webhook") ? salesExternalId.trim() : `import_${Date.now()}`,
         companyName: organizationName.trim(),
         valueEstimate: VALUE_ESTIMATE_MAP[salesValueEstimate] ?? VALUE_ESTIMATE_MAP.mid,
         status: salesStatus,
@@ -834,6 +902,63 @@ export function OnboardingWizard() {
                     }
                   }}
                 />
+
+                {(salesSource === "salesforce" || salesSource === "hubspot") && (
+                  <div className="onboarding-field onboarding-crm-connect-field" style={{ gridColumn: "1 / -1" }}>
+                    <span className="onboarding-field-label">
+                      {salesSource === "salesforce" ? "Salesforce connection" : "HubSpot connection"}
+                    </span>
+                    <span className="onboarding-field-help">
+                      {salesSource === "salesforce" 
+                        ? "Connect your Salesforce CRM to automatically sync your opportunities and leads." 
+                        : "Connect your HubSpot CRM to automatically sync your deals and contacts."}
+                    </span>
+                    
+                    <div style={{ marginTop: "1rem" }}>
+                      {checkingConnection ? (
+                        <div className="crm-connect-status checking" style={{ color: "#9CA3AF" }}>
+                          <span>⏳ Checking connection status...</span>
+                        </div>
+                      ) : crmConnected ? (
+                        <div className="crm-connect-status connected" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#10B981", fontWeight: 600 }}>
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                          </svg>
+                          <span>Connected to {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!tenantId) return;
+                            window.location.href = `${API_BASE}/integrations/${salesSource}/authorize?tenantId=${tenantId}`;
+                          }}
+                          className="onboarding-btn-primary crm-connect-btn"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.5rem",
+                            padding: "0.75rem 1.5rem",
+                            borderRadius: "0.5rem",
+                            border: "none",
+                            cursor: "pointer",
+                            fontWeight: 600,
+                            backgroundColor: salesSource === "salesforce" ? "#00A1E0" : "#FF7A59",
+                            color: "#FFFFFF",
+                            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                            transition: "all 0.2s ease"
+                          }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                          </svg>
+                          Connect {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {(salesSource === "crm" || salesSource === "webhook") && (
                   <label className="onboarding-field">
