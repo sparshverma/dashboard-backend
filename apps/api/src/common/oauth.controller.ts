@@ -3,10 +3,43 @@ import { Request, Response } from "express";
 import { PrismaService } from "../prisma/prisma.service";
 import { encrypt } from "./crypto-helper";
 import axios from "axios";
+import * as crypto from "node:crypto";
+
+// ── PKCE Helpers ──────────────────────────────────────────────────────
+
+interface OAuthStateEntry {
+  tenantId: string;
+  codeVerifier: string;
+  expiresAt: number;
+}
+
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+function generateCodeVerifier(): string {
+  // RFC 7636: 43–128 characters from [A-Z, a-z, 0-9, -, ., _, ~]
+  return crypto.randomBytes(64).toString("base64url").slice(0, 128);
+}
+
+function computeCodeChallenge(verifier: string): string {
+  return crypto.createHash("sha256").update(verifier).digest("base64url");
+}
 
 @Controller("integrations")
 export class OAuthController {
-  constructor(private readonly prisma: PrismaService) {}
+  /** Short-lived store mapping OAuth state nonces to tenantId + PKCE code verifier. */
+  private readonly oauthStateStore = new Map<string, OAuthStateEntry>();
+
+  constructor(private readonly prisma: PrismaService) { }
+
+  /** Remove expired entries from the OAuth state store. */
+  private purgeExpiredOAuthStates(): void {
+    const now = Date.now();
+    for (const [key, entry] of this.oauthStateStore) {
+      if (entry.expiresAt < now) {
+        this.oauthStateStore.delete(key);
+      }
+    }
+  }
 
   // ── HubSpot OAuth ───────────────────────────────────────────────────
 
@@ -25,7 +58,7 @@ export class OAuthController {
     const defaultRedirect = `${protocol}://${host}/api/integrations/hubspot/callback`;
 
     const clientId = process.env.HUBSPOT_CLIENT_ID || "";
-    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || defaultRedirect;
+    const redirectUri = process.env.HUBSPOT_REDIRECT_URL || defaultRedirect;
     const scopes = "crm.objects.deals.read crm.objects.contacts.read oauth";
 
     const authorizationUrl = `https://app.hubspot.com/oauth/authorize?` + new URLSearchParams({
@@ -55,7 +88,7 @@ export class OAuthController {
 
     const clientId = process.env.HUBSPOT_CLIENT_ID || "";
     const clientSecret = process.env.HUBSPOT_CLIENT_SECRET || "";
-    const redirectUri = process.env.HUBSPOT_REDIRECT_URI || defaultRedirect;
+    const redirectUri = process.env.HUBSPOT_REDIRECT_URL || defaultRedirect;
 
     try {
       const response = await axios.post("https://api.hubapi.com/oauth/v1/token", new URLSearchParams({
@@ -110,7 +143,7 @@ export class OAuthController {
         fallbackFrontend = "http://localhost:3000";
       }
       const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
-      
+
       return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=hubspot&status=error&message=${encodeURIComponent(msg)}`);
     }
   }
@@ -132,13 +165,29 @@ export class OAuthController {
     const defaultRedirect = `${protocol}://${host}/api/integrations/salesforce/callback`;
 
     const clientId = process.env.SALESFORCE_CLIENT_ID || "";
-    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || defaultRedirect;
+    const redirectUri = process.env.SALESFORCE_REDIRECT_URL || defaultRedirect;
+
+    // PKCE: Generate code_verifier and code_challenge
+    const codeVerifier = generateCodeVerifier();
+    const codeChallenge = computeCodeChallenge(codeVerifier);
+
+    // Use a random nonce as the OAuth state to avoid collisions and map back to tenantId + verifier
+    const stateNonce = crypto.randomBytes(24).toString("base64url");
+
+    this.purgeExpiredOAuthStates();
+    this.oauthStateStore.set(stateNonce, {
+      tenantId,
+      codeVerifier,
+      expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
+    });
 
     const authorizationUrl = `https://login.salesforce.com/services/oauth2/authorize?` + new URLSearchParams({
       response_type: "code",
       client_id: clientId,
       redirect_uri: redirectUri,
-      state: tenantId,
+      state: stateNonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256",
     });
 
     return res.redirect(authorizationUrl);
@@ -147,13 +196,27 @@ export class OAuthController {
   @Get("salesforce/callback")
   async salesforceCallback(
     @Query("code") code: string,
-    @Query("state") tenantId: string,
+    @Query("state") stateNonce: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (!code || !tenantId) {
+    if (!code || !stateNonce) {
       throw new BadRequestException("Missing code or state context");
     }
+
+    // Look up the stored PKCE verifier and tenantId from the state nonce
+    const stateEntry = this.oauthStateStore.get(stateNonce);
+    this.oauthStateStore.delete(stateNonce); // One-time use
+
+    if (!stateEntry) {
+      throw new BadRequestException("Invalid or expired OAuth state. Please try connecting Salesforce again.");
+    }
+
+    if (stateEntry.expiresAt < Date.now()) {
+      throw new BadRequestException("OAuth session expired. Please try connecting Salesforce again.");
+    }
+
+    const { tenantId, codeVerifier } = stateEntry;
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -161,7 +224,7 @@ export class OAuthController {
 
     const clientId = process.env.SALESFORCE_CLIENT_ID || "";
     const clientSecret = process.env.SALESFORCE_CLIENT_SECRET || "";
-    const redirectUri = process.env.SALESFORCE_REDIRECT_URI || defaultRedirect;
+    const redirectUri = process.env.SALESFORCE_REDIRECT_URL || defaultRedirect;
 
     try {
       const response = await axios.post("https://login.salesforce.com/services/oauth2/token", new URLSearchParams({
@@ -170,6 +233,7 @@ export class OAuthController {
         client_secret: clientSecret,
         redirect_uri: redirectUri,
         code,
+        code_verifier: codeVerifier,
       }), {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
       });
