@@ -35,15 +35,12 @@ type ResolveApiBaseOptions = {
 };
 
 export function resolveApiBase(options: ResolveApiBaseOptions = {}): string {
-  const configuredApiUrl = options.configuredApiUrl?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
   const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
   const windowLocation =
     options.windowLocation === undefined ? (typeof window !== "undefined" ? window.location : null) : options.windowLocation;
 
-  if (configuredApiUrl) {
-    return normalizeApiBase(configuredApiUrl);
-  }
-
+  // In the browser, always prioritize relative "/api" in production (or when not on localhost)
+  // to leverage same-domain Next.js proxying and prevent third-party cookie blocking.
   if (windowLocation) {
     const isLocalHost = windowLocation.hostname === "localhost" || windowLocation.hostname === "127.0.0.1";
     const isFileProtocol = windowLocation.protocol === "file:";
@@ -51,6 +48,12 @@ export function resolveApiBase(options: ResolveApiBaseOptions = {}): string {
     if (!isLocalHost && !isFileProtocol) {
       return normalizeApiBase("/api");
     }
+  }
+
+  // Fallback to configured URL for server-side fetches or localhost environments
+  const configuredApiUrl = options.configuredApiUrl?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configuredApiUrl) {
+    return normalizeApiBase(configuredApiUrl);
   }
 
   if (nodeEnv === "production") {

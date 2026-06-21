@@ -13,14 +13,14 @@ describe("auth", () => {
     vi.unstubAllEnvs();
   });
 
-  it("prefers the configured public API url in production browsers", () => {
+  it("uses relative same-origin proxy in production browsers even if a configured public API url is provided", () => {
     const apiBase = resolveApiBase({
       configuredApiUrl: "https://api.example.com/",
       nodeEnv: "production",
       windowLocation: { hostname: "app.example.com", protocol: "https:" },
     });
 
-    expect(apiBase).toBe("https://api.example.com/api");
+    expect(apiBase).toBe("/api");
   });
 
   it("uses the same-origin proxy in production when running on a non-localhost origin without an override", () => {
