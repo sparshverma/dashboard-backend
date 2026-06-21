@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from app.operators.pipeline import DataCleaningPipeline
 import numpy as np
 import joblib
 from sklearn.ensemble import GradientBoostingRegressor
@@ -62,6 +63,18 @@ class ModelInfo(BaseModel):
     r2Score: float
     trainedAt: str
     featureNames: Optional[List[str]] = None
+
+
+class CleanRequest(BaseModel):
+    unstructured_content: str
+    source: Optional[str] = "generic"
+    category: Optional[str] = "general"
+
+
+class CleanResponse(BaseModel):
+    cleanedContent: str
+    embedding: List[float]
+    category: str
 
 
 # ── Model registry ───────────────────────────────────────────────────
@@ -163,6 +176,21 @@ def explain_score(
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "modelDir": str(MODEL_DIR)}
+
+
+@app.post("/clean", response_model=CleanResponse)
+def clean_content(payload: CleanRequest) -> CleanResponse:
+    """Run the text-cleaning and optimization pipeline on incoming unstructured text."""
+    try:
+        pipeline = DataCleaningPipeline(source=payload.source, category=payload.category)
+        cleaned_content, embedding = pipeline.run(payload.unstructured_content)
+        return CleanResponse(
+            cleanedContent=cleaned_content,
+            embedding=embedding,
+            category=payload.category or "general"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Data cleaning pipeline failed: {str(e)}")
 
 
 @app.post("/train", response_model=TrainResponse)

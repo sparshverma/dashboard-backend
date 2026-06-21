@@ -14,7 +14,8 @@
     "format": "prettier --check \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init"
+    "prisma:migrate": "prisma migrate dev --name init",
+    "prisma:enable-vector": "ts-node enable-vector.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
@@ -34,7 +35,9 @@
     "rxjs": "^7.8.1",
     "resend": "^4.0.0",
     "stripe": "^21.0.1",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "inngest": "^3.19.2",
+    "ioredis": "^5.4.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.4.9",

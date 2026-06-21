@@ -395,3 +395,19 @@ model IntegrationCredential {
 
   @@unique([tenantId, provider])
 }
+
+model CleanedContext {
+  id                String   @id @default(uuid())
+  tenantId          String
+  source            String   
+  externalId        String   
+  canonicalMetadata Json     
+  cleanedContent    String   @db.Text
+  embedding         Unsupported("vector(384)")?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([tenantId, source, externalId])
+  @@index([tenantId, source])
+}
+
