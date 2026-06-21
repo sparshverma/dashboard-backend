@@ -256,8 +256,10 @@ export default function AuthCallbackPage() {
           CALLBACK_TIMEOUT_MS,
         );
 
+        const landingUrl = process.env.NEXT_PUBLIC_LANDING_URL || "https://www.zitboard.dev";
+
         if (!response.ok) {
-          window.location.replace(`/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
+          window.location.replace(`${landingUrl}/login.html?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
           return;
         }
 
@@ -274,7 +276,7 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        window.location.replace(`/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
+        window.location.replace(`${landingUrl}/login.html?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`);
         return;
       } catch (error) {
         window.name = "";
