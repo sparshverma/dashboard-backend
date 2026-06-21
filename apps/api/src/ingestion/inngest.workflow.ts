@@ -77,7 +77,7 @@ export const cleanPipelineWorkflow = inngest.createFunction(
 
     const payload = JSON.parse(rawContent);
 
-    const canonicalEnvelope = await step.run("harmonize-schema", async () => {
+    const canonicalEnvelope = (await step.run("harmonize-schema", async () => {
       const parsed = extractMetadataAndText(source, payload);
       return {
         tenantId,
@@ -90,7 +90,14 @@ export const cleanPipelineWorkflow = inngest.createFunction(
         },
         unstructured_content: parsed.unstructured_content,
       };
-    });
+    })) as {
+      tenantId: string;
+      source: string;
+      externalId: string;
+      timestamp: string;
+      metadata: Record<string, any> & { rawPayloadHash: string };
+      unstructured_content: string;
+    };
 
     const mlResult = await step.run("clean-and-optimize-text", async () => {
       const mlServiceUrl = (process.env.ML_SERVICE_URL || "http://localhost:8000").replace(/\/+$/, "");
