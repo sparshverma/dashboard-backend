@@ -69,7 +69,7 @@ describe('CrmController - Integration Tests', () => {
       const req = { tenantId: 'tenant-a', user: { email: 'user@example.com' } };
       const result = await controller.createContact(req as any, newContact);
 
-      expect(crmServiceMock.createContact).toHaveBeenCalledWith('tenant-a', newContact);
+      expect(crmServiceMock.createContact).toHaveBeenCalledWith('tenant-a', newContact, 'user@example.com');
       expect(result).toEqual(created);
     });
 
@@ -80,7 +80,7 @@ describe('CrmController - Integration Tests', () => {
       const req = { tenantId: 'tenant-a', user: { email: 'user@example.com' } };
       const result = await controller.deleteContact(req as any, '1');
 
-      expect(crmServiceMock.deleteContact).toHaveBeenCalledWith('tenant-a', '1');
+      expect(crmServiceMock.deleteContact).toHaveBeenCalledWith('tenant-a', '1', 'user@example.com');
       expect(result).toEqual({ id: '1', firstName: 'John', tenantId: 'tenant-a' });
     });
   });
@@ -110,7 +110,7 @@ describe('CrmController - Integration Tests', () => {
       const req = { tenantId: 'tenant-a', user: { email: 'user@example.com' } };
       const result = await controller.updateDealStage(req as any, '1', { stage: 'Won' });
 
-      expect(crmServiceMock.updateDealStage).toHaveBeenCalledWith('tenant-a', '1', 'Won');
+      expect(crmServiceMock.updateDealStage).toHaveBeenCalledWith('tenant-a', '1', 'Won', 'user@example.com');
       expect(result).toEqual(updated);
     });
   });

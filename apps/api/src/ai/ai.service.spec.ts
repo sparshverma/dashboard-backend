@@ -11,6 +11,14 @@ describe("AiService", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    salesLead: {
+      findMany: jest.fn().mockResolvedValue([{ id: "lead-1", valueEstimate: 10000, source: "crm", status: "new" }]),
+      update: jest.fn().mockResolvedValue({}),
+    },
+    applicant: {
+      findMany: jest.fn().mockResolvedValue([{ id: "app-1", stage: "applied", source: "google-sheets" }]),
+      update: jest.fn().mockResolvedValue({}),
+    },
   };
 
   afterEach(() => {
@@ -29,6 +37,10 @@ describe("AiService", () => {
     const result = await service.recommend("tenant-a");
 
     expect(post).toHaveBeenCalledTimes(2);
+    expect(prismaMock.salesLead.findMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-a" } });
+    expect(prismaMock.applicant.findMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-a" } });
+    expect(prismaMock.salesLead.update).toHaveBeenCalledWith({ where: { id: "lead-1" }, data: { score: 0.8 } });
+    expect(prismaMock.applicant.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { score: 0.7 } });
     expect(result.tenantId).toBe("tenant-a");
     expect(result.topLeads).toHaveLength(1);
     expect(result.topApplicants).toHaveLength(1);

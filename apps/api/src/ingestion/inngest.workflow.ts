@@ -34,6 +34,20 @@ function extractMetadataAndText(source: string, payload: any): {
     valueEstimate = payload.amount ? parseFloat(payload.amount) : 0;
     status = payload.dealstage || payload.hs_pipeline_stage || "";
     unstructured_content = payload.description || payload.dealname || "";
+  } else if (source === "sales-record") {
+    externalId = payload.externalId || "";
+    timestamp = payload.recordDate || new Date().toISOString();
+    companyName = payload.product || payload.channel || "";
+    valueEstimate = payload.totalValue ? parseFloat(payload.totalValue) : 0;
+    status = payload.channel || "";
+    unstructured_content = `Sales record for product "${payload.product || "N/A"}" sold via channel "${payload.channel || "N/A"}" with total value ${payload.totalValue}.`;
+  } else if (source === "hiring" || source.startsWith("hiring-") || payload.fullName) {
+    externalId = payload.externalId || "";
+    timestamp = payload.appliedAt || payload.createdAt || new Date().toISOString();
+    companyName = payload.fullName || "";
+    valueEstimate = 0;
+    status = payload.stage || "";
+    unstructured_content = `Applicant "${payload.fullName || "N/A"}" (Email: ${payload.email || "N/A"}) applied via source "${payload.source || source}" and is currently in stage "${payload.stage || "applied"}".`;
   } else {
     externalId = payload.externalId || payload.id || payload.Id || "";
     timestamp = payload.timestamp || payload.createdAt || new Date().toISOString();

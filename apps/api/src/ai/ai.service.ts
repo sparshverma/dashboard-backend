@@ -113,10 +113,41 @@ export class AiService {
       };
     }
 
+    const leads = await this.prisma.salesLead.findMany({ where: { tenantId } });
+    const scorableLeads = leads.map((l) => ({
+      id: l.id,
+      features: [l.valueEstimate, this.encodeLeadSource(l.source), this.encodeLeadStatus(l.status)],
+    }));
+
+    const applicants = await this.prisma.applicant.findMany({ where: { tenantId } });
+    const scorableApplicants = applicants.map((a) => ({
+      id: a.id,
+      features: [this.encodeApplicantStage(a.stage), this.encodeApplicantSource(a.source)],
+    }));
+
     const [leadScores, applicantScores] = await Promise.all([
-      axios.post(`${this.mlBaseUrl}/score/leads`, { tenantId }, { headers: this.getMlHeaders() }),
-      axios.post(`${this.mlBaseUrl}/score/applicants`, { tenantId }, { headers: this.getMlHeaders() }),
+      axios.post(`${this.mlBaseUrl}/score/leads`, { tenantId, items: scorableLeads }, { headers: this.getMlHeaders() }),
+      axios.post(`${this.mlBaseUrl}/score/applicants`, { tenantId, items: scorableApplicants }, { headers: this.getMlHeaders() }),
     ]);
+
+    // Save prediction scores back to database
+    if (leadScores.data.top && leadScores.data.top.length > 0) {
+      for (const item of leadScores.data.top) {
+        await this.prisma.salesLead.update({
+          where: { id: item.id },
+          data: { score: item.score },
+        });
+      }
+    }
+
+    if (applicantScores.data.top && applicantScores.data.top.length > 0) {
+      for (const item of applicantScores.data.top) {
+        await this.prisma.applicant.update({
+          where: { id: item.id },
+          data: { score: item.score },
+        });
+      }
+    }
 
     return {
       tenantId,
@@ -127,6 +158,52 @@ export class AiService {
         applicants: applicantScores.data.modelVersion ?? "heuristic",
       },
     };
+  }
+
+  private encodeLeadSource(source: string): number {
+    const mapped: Record<string, number> = {
+      "crm": 1.0,
+      "csv": 2.0,
+      "csv-excel": 3.0,
+      "webhook": 4.0,
+      "google-sheets": 5.0,
+    };
+    return mapped[source.toLowerCase()] || 0.0;
+  }
+
+  private encodeLeadStatus(status: string): number {
+    const mapped: Record<string, number> = {
+      "new": 1.0,
+      "contacted": 2.0,
+      "qualified": 3.0,
+      "won": 4.0,
+      "lost": 5.0,
+    };
+    return mapped[status.toLowerCase()] || 0.0;
+  }
+
+  private encodeApplicantStage(stage: string): number {
+    const mapped: Record<string, number> = {
+      "applied": 1.0,
+      "screening": 2.0,
+      "interview": 3.0,
+      "offer": 4.0,
+      "hired": 5.0,
+      "rejected": 6.0,
+    };
+    return mapped[stage.toLowerCase()] || 0.0;
+  }
+
+  private encodeApplicantSource(source: string): number {
+    const mapped: Record<string, number> = {
+      "google-form": 1.0,
+      "workday": 2.0,
+      "greenhouse": 3.0,
+      "csv-link": 4.0,
+      "google-sheets": 5.0,
+      "webhook": 6.0,
+    };
+    return mapped[source.toLowerCase()] || 0.0;
   }
 
   async train(tenantId: string, dataType: "leads" | "applicants", features: number[][], labels: number[], featureNames?: string[]) {

@@ -5,6 +5,7 @@ import { IngestionService, IngestionResult } from "../common/ingestion.service";
 import { getConfiguredHiringGoogleSheets, HiringSyncIssue, loadHiringApplicantsFromGoogleSheet } from "../common/hiring-google-sheets";
 import { parseHiringAppliedAt } from "../common/hiring-csv-link";
 import { AnalyticsCacheService } from "../common/analytics-cache.service";
+import { recycleThroughPipeline } from "../common/pipeline-recycle.helper";
 
 type IngestApplicantInput = {
   source: string;
@@ -74,7 +75,7 @@ export class HiringService {
   }
 
   async ingestFromGoogleSheet(tenantId: string, applicants: IngestApplicantInput[]): Promise<IngestionResult> {
-    return this.ingestion.submit(
+    const result = await this.ingestion.submit(
       tenantId,
       "hiring",
       applicants.map((a) => ({ ...a })),
@@ -88,6 +89,12 @@ export class HiringService {
         });
       },
     );
+
+    for (const applicant of applicants) {
+      await recycleThroughPipeline(tenantId, applicant.source || "hiring-sheets", applicant);
+    }
+
+    return result;
   }
 
   async funnel(tenantId: string) {

@@ -1,4 +1,5 @@
 import { PrismaService } from "../prisma/prisma.service";
+import { recycleThroughPipeline } from "./pipeline-recycle.helper";
 
 type HiringOnboardingAnswers = {
   "hiring-required"?: {
@@ -50,6 +51,11 @@ export async function syncHiringApplicantsFromConfiguredCsvLink(prisma: PrismaSe
   }
 
   await persistHiringApplicants(prisma, tenantId, applicants);
+
+  for (const applicant of applicants) {
+    await recycleThroughPipeline(tenantId, applicant.source || "hiring-csv", applicant);
+  }
+
   return applicants.length;
 }
 
@@ -337,24 +343,24 @@ export function parseHiringAppliedAt(value: string | null | undefined): Date | n
   let day = 0;
 
   if (first.length === 4) {
-    year = Number(first);
-    month = Number(second);
-    day = Number(third);
+     year = Number(first);
+     month = Number(second);
+     day = Number(third);
   } else if (third.length === 4) {
-    year = Number(third);
+     year = Number(third);
 
-    if (Number(first) > 12) {
-      day = Number(first);
-      month = Number(second);
-    } else if (Number(second) > 12) {
-      month = Number(first);
-      day = Number(second);
-    } else {
-      day = Number(first);
-      month = Number(second);
-    }
+     if (Number(first) > 12) {
+       day = Number(first);
+       month = Number(second);
+     } else if (Number(second) > 12) {
+       month = Number(first);
+       day = Number(second);
+     } else {
+       day = Number(first);
+       month = Number(second);
+     }
   } else {
-    return null;
+     return null;
   }
 
   const parsed = new Date(Date.UTC(year, month - 1, day, Number(hour), Number(minute), Number(secondValue)));

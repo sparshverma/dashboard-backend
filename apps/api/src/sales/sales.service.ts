@@ -6,6 +6,7 @@ import { SalesSyncService } from "../common/sales-sync.service";
 import { SalesMetricsService } from "../common/sales-metrics.service";
 import { AiService, SalesInsightResult } from "../ai/ai.service";
 import { AnalyticsCacheService, CACHE_TTL } from "../common/analytics-cache.service";
+import { recycleThroughPipeline } from "../common/pipeline-recycle.helper";
 
 type IngestLeadInput = {
   source: string;
@@ -31,7 +32,7 @@ export class SalesService {
   ) {}
 
   async ingest(tenantId: string, leads: IngestLeadInput[]): Promise<IngestionResult> {
-    return this.ingestion.submit(
+    const result = await this.ingestion.submit(
       tenantId,
       "sales",
       leads.map((l) => ({ ...l })),
@@ -44,6 +45,12 @@ export class SalesService {
         });
       },
     );
+
+    for (const lead of leads) {
+      await recycleThroughPipeline(tenantId, lead.source || "sales-upload", lead);
+    }
+
+    return result;
   }
 
   async trends(tenantId: string) {

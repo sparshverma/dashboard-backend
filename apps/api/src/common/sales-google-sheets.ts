@@ -16,6 +16,7 @@ import {
   type SalesStatus,
 } from "./sales-normalization";
 import { getSalesCurrencyDescriptor, normalizeSalesCurrencyCode } from "./sales-currency";
+import { recycleThroughPipeline } from "./pipeline-recycle.helper";
 
 const salesSheetLogger = new Logger("SalesGoogleSheets");
 
@@ -145,6 +146,10 @@ export async function persistSalesLeads(prisma: PrismaService, tenantId: string,
   await prisma.salesLead.createMany({
     data,
   });
+
+  for (const lead of leads) {
+    await recycleThroughPipeline(tenantId, lead.source, lead);
+  }
 }
 
 export async function syncSalesLeadsFromConfiguredGoogleSheet(prisma: PrismaService, tenantId: string): Promise<number> {
@@ -418,6 +423,10 @@ export async function persistSalesRecords(
     prisma.salesRecord.createMany({ data: salesRecordsToCreate }),
     prisma.salesRecordCategory.createMany({ data: categoriesToCreate }),
   ]);
+
+  for (const record of records) {
+    await recycleThroughPipeline(tenantId, "sales-record", record);
+  }
 
   return records.length;
 }

@@ -33,8 +33,14 @@ def verify_api_key(api_key: str = Depends(API_KEY_HEADER)):
 
 # ── Data models ──────────────────────────────────────────────────────
 
+class ScorableItem(BaseModel):
+    id: str
+    features: List[float]
+
+
 class ScoreRequest(BaseModel):
     tenantId: str
+    items: List[ScorableItem]
 
 
 class ScoredItem(BaseModel):
@@ -281,66 +287,70 @@ def train(payload: TrainRequest) -> TrainResponse:
 
 @app.post("/score/leads", response_model=ScoreResponse, dependencies=[Depends(verify_api_key)])
 def score_leads(payload: ScoreRequest) -> ScoreResponse:
+    if not payload.items:
+        return ScoreResponse(tenantId=payload.tenantId, modelVersion=None, top=[])
+
     version = registry.get_active_version(payload.tenantId, "leads")
     if version:
         pipeline = registry.load(payload.tenantId, "leads", version)
         meta = registry.get_meta(payload.tenantId, "leads", version)
         if pipeline:
-            # Generate synthetic features for top leads (in production, fetch from DB)
-            np.random.seed(hash(payload.tenantId) % 2**31)
-            n_features = pipeline.named_steps["model"].n_features_in_
-            sample_features = np.random.rand(10, n_features)
-            scores = pipeline.predict(sample_features)
+            features_array = np.array([item.features for item in payload.items])
+            scores = pipeline.predict(features_array)
             feature_names = meta.get("featureNames") if meta else None
-            ranked = sorted(enumerate(scores), key=lambda x: -x[1])[:5]
-            top = [
-                ScoredItem(
-                    id=f"lead-{idx+1}",
-                    score=round(float(s), 4),
-                    reason=explain_score(pipeline, sample_features[idx:idx+1], feature_names),
-                )
-                for idx, s in ranked
-            ]
-            return ScoreResponse(tenantId=payload.tenantId, modelVersion=version, top=top)
+            
+            scored_items = []
+            for idx, item in enumerate(payload.items):
+                score = float(scores[idx])
+                reason = explain_score(pipeline, features_array[idx:idx+1], feature_names)
+                scored_items.append(ScoredItem(id=item.id, score=round(score, 4), reason=reason))
+            
+            scored_items.sort(key=lambda x: -x.score)
+            return ScoreResponse(tenantId=payload.tenantId, modelVersion=version, top=scored_items)
 
     # Fallback: heuristic scoring when no trained model exists
-    base = np.array([0.92, 0.88, 0.81, 0.76, 0.71])
-    top = [
-        ScoredItem(id=f"lead-{idx+1}", score=float(s), reason="Heuristic score (no trained model)")
-        for idx, s in enumerate(base)
-    ]
-    return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=top)
+    scored_items = []
+    for item in payload.items:
+        val_est = item.features[0] if len(item.features) > 0 else 0.0
+        score = float(np.tanh(val_est / 50000.0) * 0.5 + 0.4) if val_est > 0 else 0.5
+        scored_items.append(ScoredItem(id=item.id, score=round(score, 4), reason="Heuristic score (no trained model)"))
+    
+    scored_items.sort(key=lambda x: -x.score)
+    return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=scored_items)
 
 
 @app.post("/score/applicants", response_model=ScoreResponse, dependencies=[Depends(verify_api_key)])
 def score_applicants(payload: ScoreRequest) -> ScoreResponse:
+    if not payload.items:
+        return ScoreResponse(tenantId=payload.tenantId, modelVersion=None, top=[])
+
     version = registry.get_active_version(payload.tenantId, "applicants")
     if version:
         pipeline = registry.load(payload.tenantId, "applicants", version)
         meta = registry.get_meta(payload.tenantId, "applicants", version)
         if pipeline:
-            np.random.seed(hash(payload.tenantId) % 2**31 + 1)
-            n_features = pipeline.named_steps["model"].n_features_in_
-            sample_features = np.random.rand(10, n_features)
-            scores = pipeline.predict(sample_features)
+            features_array = np.array([item.features for item in payload.items])
+            scores = pipeline.predict(features_array)
             feature_names = meta.get("featureNames") if meta else None
-            ranked = sorted(enumerate(scores), key=lambda x: -x[1])[:5]
-            top = [
-                ScoredItem(
-                    id=f"applicant-{idx+1}",
-                    score=round(float(s), 4),
-                    reason=explain_score(pipeline, sample_features[idx:idx+1], feature_names),
-                )
-                for idx, s in ranked
-            ]
-            return ScoreResponse(tenantId=payload.tenantId, modelVersion=version, top=top)
+            
+            scored_items = []
+            for idx, item in enumerate(payload.items):
+                score = float(scores[idx])
+                reason = explain_score(pipeline, features_array[idx:idx+1], feature_names)
+                scored_items.append(ScoredItem(id=item.id, score=round(score, 4), reason=reason))
+                
+            scored_items.sort(key=lambda x: -x.score)
+            return ScoreResponse(tenantId=payload.tenantId, modelVersion=version, top=scored_items)
 
-    base = np.array([0.94, 0.87, 0.82, 0.79, 0.7])
-    top = [
-        ScoredItem(id=f"applicant-{idx+1}", score=float(s), reason="Heuristic score (no trained model)")
-        for idx, s in enumerate(base)
-    ]
-    return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=top)
+    # Fallback: heuristic scoring when no trained model exists
+    scored_items = []
+    for item in payload.items:
+        stage_idx = item.features[0] if len(item.features) > 0 else 0.0
+        score = 0.2 + (stage_idx * 0.15)
+        scored_items.append(ScoredItem(id=item.id, score=round(score, 4), reason="Heuristic score (no trained model)"))
+        
+    scored_items.sort(key=lambda x: -x.score)
+    return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=scored_items)
 
 
 @app.get("/models/{tenant_id}/{data_type}", response_model=Optional[ModelInfo], dependencies=[Depends(verify_api_key)])
