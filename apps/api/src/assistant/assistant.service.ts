@@ -145,6 +145,21 @@ const TOOLS: OpenAiTool[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "search_knowledge_base",
+      description:
+        "Search raw customer interactions, CRM notes, cleaned context documents, and webhook text using semantic search. Use this tool when the user asks questions about unstructured files, transcripts, email histories, or specific customer communications.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "The natural language search query" },
+        },
+        required: ["query"],
+      },
+    },
+  },
 ];
 
 @Injectable()

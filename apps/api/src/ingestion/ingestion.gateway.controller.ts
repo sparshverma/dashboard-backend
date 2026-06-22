@@ -1,5 +1,6 @@
 import { Controller, Post, Param, Body, Headers, Query, Res, BadRequestException, Logger } from "@nestjs/common";
 import { Response } from "express";
+import { Throttle } from "@nestjs/throttler";
 import * as crypto from "node:crypto";
 import { StorageService } from "../common/storage.service";
 import { DedupService } from "../common/dedup.service";
@@ -15,6 +16,7 @@ export class IngestionGatewayController {
   ) {}
 
   @Post("webhook/:source")
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async handleWebhook(
     @Param("source") source: string,
     @Body() payload: any,

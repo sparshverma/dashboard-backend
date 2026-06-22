@@ -4,7 +4,8 @@ import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Security, Depends
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 from app.operators.pipeline import DataCleaningPipeline
 import numpy as np
@@ -19,6 +20,15 @@ app = FastAPI(title="Dashboard ML Service", version="0.2.0")
 MODEL_DIR = Path(os.getenv("MODEL_DIR", "/tmp/ml_models"))
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 QUALITY_THRESHOLD = float(os.getenv("MODEL_QUALITY_THRESHOLD", "0.3"))
+
+API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+def verify_api_key(api_key: str = Depends(API_KEY_HEADER)):
+    expected_key = os.getenv("ML_SERVICE_API_KEY")
+    if not expected_key:
+        return
+    if api_key != expected_key:
+        raise HTTPException(status_code=403, detail="Invalid or missing X-API-Key header")
 
 
 # ── Data models ──────────────────────────────────────────────────────
@@ -75,6 +85,15 @@ class CleanResponse(BaseModel):
     cleanedContent: str
     embedding: List[float]
     category: str
+
+
+class EmbedRequest(BaseModel):
+    text: str
+
+
+class EmbedResponse(BaseModel):
+    embedding: List[float]
+
 
 
 # ── Model registry ───────────────────────────────────────────────────
@@ -178,7 +197,27 @@ def health() -> dict:
     return {"status": "ok", "modelDir": str(MODEL_DIR)}
 
 
-@app.post("/clean", response_model=CleanResponse)
+@app.post("/embed", response_model=EmbedResponse, dependencies=[Depends(verify_api_key)])
+def generate_embedding(payload: EmbedRequest) -> EmbedResponse:
+    """Generate text embedding using the SentenceTransformer model."""
+    try:
+        from app.operators.pipeline import get_embedding_model
+        model = get_embedding_model()
+        if model is None or model is False:
+            return EmbedResponse(embedding=[0.0] * 384)
+        emb = model.encode(payload.text)
+        # Handle numpy array to list conversion
+        if hasattr(emb, "tolist"):
+            embedding = emb.tolist()
+        else:
+            embedding = list(emb)
+        return EmbedResponse(embedding=embedding)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Embedding generation failed: {str(e)}")
+
+
+
+@app.post("/clean", response_model=CleanResponse, dependencies=[Depends(verify_api_key)])
 def clean_content(payload: CleanRequest) -> CleanResponse:
     """Run the text-cleaning and optimization pipeline on incoming unstructured text."""
     try:
@@ -193,7 +232,7 @@ def clean_content(payload: CleanRequest) -> CleanResponse:
         raise HTTPException(status_code=500, detail=f"Data cleaning pipeline failed: {str(e)}")
 
 
-@app.post("/train", response_model=TrainResponse)
+@app.post("/train", response_model=TrainResponse, dependencies=[Depends(verify_api_key)])
 def train(payload: TrainRequest) -> TrainResponse:
     """Train a model for a specific tenant and data type."""
     X = np.array(payload.features)
@@ -240,7 +279,7 @@ def train(payload: TrainRequest) -> TrainResponse:
     )
 
 
-@app.post("/score/leads", response_model=ScoreResponse)
+@app.post("/score/leads", response_model=ScoreResponse, dependencies=[Depends(verify_api_key)])
 def score_leads(payload: ScoreRequest) -> ScoreResponse:
     version = registry.get_active_version(payload.tenantId, "leads")
     if version:
@@ -273,7 +312,7 @@ def score_leads(payload: ScoreRequest) -> ScoreResponse:
     return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=top)
 
 
-@app.post("/score/applicants", response_model=ScoreResponse)
+@app.post("/score/applicants", response_model=ScoreResponse, dependencies=[Depends(verify_api_key)])
 def score_applicants(payload: ScoreRequest) -> ScoreResponse:
     version = registry.get_active_version(payload.tenantId, "applicants")
     if version:
@@ -304,7 +343,7 @@ def score_applicants(payload: ScoreRequest) -> ScoreResponse:
     return ScoreResponse(tenantId=payload.tenantId, modelVersion="heuristic", top=top)
 
 
-@app.get("/models/{tenant_id}/{data_type}", response_model=Optional[ModelInfo])
+@app.get("/models/{tenant_id}/{data_type}", response_model=Optional[ModelInfo], dependencies=[Depends(verify_api_key)])
 def get_model_info(tenant_id: str, data_type: str):
     version = registry.get_active_version(tenant_id, data_type)
     if not version:
@@ -315,7 +354,7 @@ def get_model_info(tenant_id: str, data_type: str):
     return ModelInfo(**meta)
 
 
-@app.post("/models/{tenant_id}/{data_type}/rollback")
+@app.post("/models/{tenant_id}/{data_type}/rollback", dependencies=[Depends(verify_api_key)])
 def rollback_model(tenant_id: str, data_type: str):
     prev = registry.rollback(tenant_id, data_type)
     if not prev:

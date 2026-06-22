@@ -101,12 +101,16 @@ export const cleanPipelineWorkflow = inngest.createFunction(
 
     const mlResult = await step.run("clean-and-optimize-text", async () => {
       const mlServiceUrl = (process.env.ML_SERVICE_URL || "http://localhost:8000").replace(/\/+$/, "");
+      const mlApiKey = process.env.ML_SERVICE_API_KEY?.trim();
+      const headers = mlApiKey ? { "X-API-Key": mlApiKey } : {};
+
       try {
         const response = await axios.post(`${mlServiceUrl}/clean`, {
           unstructured_content: canonicalEnvelope.unstructured_content,
           source: canonicalEnvelope.source,
           category: canonicalEnvelope.metadata.status || "general",
         }, {
+          headers,
           timeout: 25000 
         });
         return response.data;

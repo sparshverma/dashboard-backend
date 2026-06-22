@@ -93,6 +93,11 @@ export class AiService {
     return this.groqModel;
   }
 
+  private getMlHeaders() {
+    const key = process.env.ML_SERVICE_API_KEY?.trim();
+    return key ? { "X-API-Key": key } : {};
+  }
+
   constructor(private readonly prisma: PrismaService) {}
 
   async recommend(tenantId: string) {
@@ -109,8 +114,8 @@ export class AiService {
     }
 
     const [leadScores, applicantScores] = await Promise.all([
-      axios.post(`${this.mlBaseUrl}/score/leads`, { tenantId }),
-      axios.post(`${this.mlBaseUrl}/score/applicants`, { tenantId }),
+      axios.post(`${this.mlBaseUrl}/score/leads`, { tenantId }, { headers: this.getMlHeaders() }),
+      axios.post(`${this.mlBaseUrl}/score/applicants`, { tenantId }, { headers: this.getMlHeaders() }),
     ]);
 
     return {
@@ -135,6 +140,8 @@ export class AiService {
       features,
       labels,
       featureNames,
+    }, {
+      headers: this.getMlHeaders(),
     });
     return res.data;
   }
@@ -145,7 +152,7 @@ export class AiService {
     }
 
     try {
-      const res = await axios.get(`${this.mlBaseUrl}/models/${tenantId}/${dataType}`);
+      const res = await axios.get(`${this.mlBaseUrl}/models/${tenantId}/${dataType}`, { headers: this.getMlHeaders() });
       return res.data;
     } catch {
       return null;
@@ -157,7 +164,7 @@ export class AiService {
       throw new Error("ML_SERVICE_URL is not configured.");
     }
 
-    const res = await axios.post(`${this.mlBaseUrl}/models/${tenantId}/${dataType}/rollback`);
+    const res = await axios.post(`${this.mlBaseUrl}/models/${tenantId}/${dataType}/rollback`, {}, { headers: this.getMlHeaders() });
     return res.data;
   }
 
@@ -588,5 +595,32 @@ export class AiService {
       typeof candidate.salesCurrencyCode === "string" &&
       (candidate.riskLevel === "low" || candidate.riskLevel === "medium" || candidate.riskLevel === "high")
     );
+  }
+
+  async queryCleanedContext(tenantId: string, queryText: string, limit = 3): Promise<any[]> {
+    if (!this.mlBaseUrl) {
+      this.logger.warn("ML_SERVICE_URL not configured. Cannot perform semantic search.");
+      return [];
+    }
+
+    try {
+      const response = await axios.post(`${this.mlBaseUrl}/embed`, { text: queryText }, { headers: this.getMlHeaders() });
+      const embedding: number[] = response.data.embedding;
+      const embeddingStr = `[${embedding.join(",")}]`;
+
+      const results = await this.prisma.$queryRaw<any[]>`
+        SELECT "id", "source", "externalId", "canonicalMetadata", "cleanedContent",
+               1 - ("embedding" <=> ${embeddingStr}::vector) AS similarity
+        FROM "CleanedContext"
+        WHERE "tenantId" = ${tenantId}
+        ORDER BY "embedding" <=> ${embeddingStr}::vector ASC
+        LIMIT ${limit}
+      `;
+
+      return results.filter((r) => r.similarity >= 0.70);
+    } catch (err) {
+      this.logger.error(`Semantic search query failed: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    }
   }
 }

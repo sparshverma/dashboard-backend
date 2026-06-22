@@ -2,10 +2,15 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { ToolFilters, ToolName } from "./assistant.types";
+import { AiService } from "../ai/ai.service";
+
 
 @Injectable()
 export class AssistantToolsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ai: AiService,
+  ) {}
 
   async execute(tenantId: string, toolName: ToolName, args: ToolFilters): Promise<unknown> {
     const maxRows = parseInt(process.env.ASSISTANT_MAX_TOOL_ROWS ?? "200", 10);
@@ -25,6 +30,8 @@ export class AssistantToolsService {
         return this.queryHiringSummary(tenantId, args);
       case "query_applicants":
         return this.queryApplicants(tenantId, args, maxRows);
+      case "search_knowledge_base":
+        return this.searchKnowledgeBase(tenantId, args);
       default:
         return { error: `Unknown tool: ${String(toolName)}` };
     }
@@ -229,5 +236,29 @@ export class AssistantToolsService {
       ...a,
       appliedAt: a.appliedAt?.toISOString().slice(0, 10) ?? null,
     }));
+  }
+
+  private async searchKnowledgeBase(tenantId: string, filters: ToolFilters) {
+    if (!filters.query?.trim()) {
+      return { results: [] };
+    }
+
+    try {
+      const limit = filters.limit ?? 3;
+      const matches = await this.ai.queryCleanedContext(tenantId, filters.query, limit);
+
+      return {
+        results: matches.map((m) => ({
+          source: m.source,
+          externalId: m.externalId,
+          metadata: m.canonicalMetadata,
+          content: m.cleanedContent,
+          similarity: m.similarity,
+        })),
+        appliedFilters: { query: filters.query, limit },
+      };
+    } catch (err) {
+      return { error: `Failed to search company context: ${err instanceof Error ? err.message : String(err)}` };
+    }
   }
 }

@@ -11,6 +11,11 @@ const makePrisma = (overrides: Record<string, unknown> = {}) => ({
   },
 });
 
+const makeAi = (overrides: Record<string, unknown> = {}) => ({
+  queryCleanedContext: jest.fn().mockResolvedValue([]),
+  ...overrides,
+});
+
 describe("AssistantToolsService", () => {
   describe("querySalesSummary", () => {
     it("aggregates revenue, units and picks top product/channel", async () => {
@@ -23,7 +28,7 @@ describe("AssistantToolsService", () => {
           ]),
         },
       });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.querySalesSummary("t1", {});
 
       expect(result.totalRevenue).toBe(1000);
@@ -35,7 +40,7 @@ describe("AssistantToolsService", () => {
 
     it("returns zeros for empty data", async () => {
       const prisma = makePrisma();
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.querySalesSummary("t1", {});
 
       expect(result.totalRevenue).toBe(0);
@@ -46,7 +51,7 @@ describe("AssistantToolsService", () => {
     it("scopes query to tenantId", async () => {
       const findMany = jest.fn().mockResolvedValue([]);
       const prisma = makePrisma({ salesRecord: { findMany } });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       await svc.querySalesSummary("tenant-xyz", {});
 
       expect(findMany).toHaveBeenCalledWith(
@@ -66,7 +71,7 @@ describe("AssistantToolsService", () => {
           ]),
         },
       });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.querySalesByProduct("t1", {}, 200);
 
       expect(result[0].product).toBe("PowerBank");
@@ -84,7 +89,7 @@ describe("AssistantToolsService", () => {
           ]),
         },
       });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.querySalesByProduct("t1", {}, 200);
 
       expect(result[0].avgRevenuePerUnit).toBe(130);
@@ -101,7 +106,7 @@ describe("AssistantToolsService", () => {
           ]),
         },
       });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.querySalesByChannel("t1", {}, 200);
 
       expect(result[0].channel).toBe("Amazon");
@@ -118,7 +123,7 @@ describe("AssistantToolsService", () => {
         { stage: "interview", source: "LinkedIn" },
       ];
       const prisma = makePrisma({ applicant: { findMany: jest.fn().mockResolvedValue(applicants) } });
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.queryHiringSummary("t1", {});
 
       expect(result.totalApplicants).toBe(4);
@@ -130,7 +135,7 @@ describe("AssistantToolsService", () => {
 
     it("handles zero applicants gracefully", async () => {
       const prisma = makePrisma();
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.queryHiringSummary("t1", {});
 
       expect(result.totalApplicants).toBe(0);
@@ -141,10 +146,45 @@ describe("AssistantToolsService", () => {
   describe("execute dispatcher", () => {
     it("returns error for unknown tool name", async () => {
       const prisma = makePrisma();
-      const svc = new AssistantToolsService(prisma as never);
+      const svc = new AssistantToolsService(prisma as never, makeAi() as never);
       const result = await svc.execute("t1", "nonexistent_tool" as never, {});
 
       expect((result as { error: string }).error).toMatch(/Unknown tool/);
+    });
+  });
+
+  describe("search_knowledge_base", () => {
+    it("returns matched document cards and similarity score", async () => {
+      const prisma = makePrisma();
+      const mockMatches = [
+        {
+          source: "salesforce",
+          externalId: "lead-1",
+          canonicalMetadata: { companyName: "Tesla" },
+          cleanedContent: "Interested in buying panels.",
+          similarity: 0.85,
+        },
+      ];
+      const ai = makeAi({
+        queryCleanedContext: jest.fn().mockResolvedValue(mockMatches),
+      });
+      const svc = new AssistantToolsService(prisma as never, ai as never);
+      const result = (await svc.execute("t1", "search_knowledge_base", { query: "panels", limit: 1 })) as any;
+
+      expect(ai.queryCleanedContext).toHaveBeenCalledWith("t1", "panels", 1);
+      expect(result.results[0].content).toBe("Interested in buying panels.");
+      expect(result.results[0].similarity).toBe(0.85);
+      expect(result.appliedFilters.query).toBe("panels");
+    });
+
+    it("returns empty results for empty query", async () => {
+      const prisma = makePrisma();
+      const ai = makeAi();
+      const svc = new AssistantToolsService(prisma as never, ai as never);
+      const result = (await svc.execute("t1", "search_knowledge_base", { query: "" })) as any;
+
+      expect(ai.queryCleanedContext).not.toHaveBeenCalled();
+      expect(result.results).toEqual([]);
     });
   });
 });

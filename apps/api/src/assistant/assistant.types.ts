@@ -5,7 +5,8 @@ export type ToolName =
   | "query_daily_sales"
   | "query_monthly_sales"
   | "query_hiring_summary"
-  | "query_applicants";
+  | "query_applicants"
+  | "search_knowledge_base";
 
 export type ToolFilters = {
   dateFrom?: string;
@@ -15,6 +16,7 @@ export type ToolFilters = {
   stage?: string;
   source?: string;
   limit?: number;
+  query?: string;
 };
 
 export type ChatMessageRole = "user" | "assistant";
