@@ -10,6 +10,7 @@ onlyBuiltDependencies:
   - prisma
   - sharp
   - unrs-resolver
+  - protobufjs
 
 allowBuilds:
   "@nestjs/core": true
@@ -19,3 +20,4 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+  protobufjs: true
