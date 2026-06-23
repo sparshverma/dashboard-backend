@@ -149,6 +149,44 @@ const SHARED_BLOCK_DEFS: Record<string, BlockDefinition> = {
 const ALL_BLOCK_DEFS = { ...SALES_BLOCK_DEFS, ...HIRING_BLOCK_DEFS, ...SHARED_BLOCK_DEFS };
 
 /* ─────────────────────────────────────────────────────────────
+   Block Size Classification
+   WIDE    → grid-column: 1 / -1 (spans both grid columns)
+   COMPACT → single column, content constrains height
+   (default)→ single column, auto height
+───────────────────────────────────────────────────────────── */
+
+const WIDE_BLOCKS = new Set([
+  "sales-revenue-snapshot",   // 6 KPI metric cards — needs full width
+  "sales-rep-performance",    // 4-column table — needs full width
+  "sales-revenue-trend",      // chart — needs full width
+  "hiring-snapshot",          // 5 KPI metric cards — needs full width
+  "hiring-source-analytics",  // 4-column table — needs full width
+  "hiring-team-performance",  // multi-column table — needs full width
+  "hiring-trend",             // 2 side-by-side charts — needs full width
+  "task-list",                // task list — benefits from full width
+]);
+
+const COMPACT_BLOCKS = new Set([
+  "sales-pipeline-velocity",     // 2 stats + 3 progress bars — compact
+  "sales-deal-health",           // 3 mini cards + score dial — compact
+  "sales-ai-lead-scoring",       // 4-row table — compact
+  "sales-forecast",              // 3 progress items — compact
+  "sales-crm-activity",          // 4 timeline items — compact
+  "sales-risk-detection",        // 2-3 alert items — compact
+  "hiring-candidate-quality",    // 4 progress bars — compact
+  "hiring-velocity",             // 2 stats + 1 bar — compact
+  "hiring-recruitment-forecast", // 3 progress items — compact
+  "hiring-candidate-risk",       // 3 alert items — compact
+  "hiring-upcoming-interviews",  // 3 time slots — compact
+]);
+
+function getBlockSizeClass(id: string): string {
+  if (WIDE_BLOCKS.has(id))    return "block-wide";
+  if (COMPACT_BLOCKS.has(id)) return "block-compact";
+  return "";  // default: medium single-column
+}
+
+/* ─────────────────────────────────────────────────────────────
    Drag State
 ───────────────────────────────────────────────────────────── */
 
@@ -1427,15 +1465,8 @@ export function HomeAnalyticsSummary() {
       <article
         key={blockId}
         data-block-id={blockId}
-        className={`card modular-block${isDragging ? " is-dragging" + (section === "hiring" ? " is-hiring" : "") : ""}${isDragActive && !isDragging ? " is-displaced" : ""}`}
-        style={{
-          ...(isDragging ? {
-            left:   drag!.ghostX,
-            top:    drag!.ghostY,
-            width:  drag!.ghostWidth,
-            height: drag!.ghostHeight,
-          } : displacementStyle),
-        }}
+        className={`card modular-block ${getBlockSizeClass(blockId)}${isDragging ? " is-drag-source" : ""}${isDragActive && !isDragging ? " is-displaced" : ""}`}
+        style={isDragging ? {} : displacementStyle}
         onContextMenu={e => handleContextMenu(e, section, blockId)}
         onMouseDown={e => { if (e.button === 0) startLongPress(e, blockId, section); }}
         onMouseUp={cancelLongPress}
@@ -1475,6 +1506,86 @@ export function HomeAnalyticsSummary() {
           {renderContent(blockId)}
         </div>
       </article>
+    );
+  };
+
+  /* ─────────────────────────────────────────────────────────
+     Sales Insights KPI Strip Helper
+  ───────────────────────────────────────────────────────── */
+
+  const renderSalesInsightsBar = () => {
+    const isPositive = useCrm ? crmGrowthPct >= 0 : insTrendPct >= 0;
+    const growthVal = useCrm ? crmGrowthPct : insTrendPct;
+
+    return (
+      <div className="sales-insights-bar" role="toolbar" aria-label="Sales KPI Insights">
+        <span className="insights-bar-label">Sales KPI Insights ({salesSource || (useCrm ? "CRM" : "Source")})</span>
+        <div className="insights-bar-divider" />
+        {useCrm ? (
+          <>
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Pipeline Value</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(crmPipeline, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Won Revenue</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(crmWon, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Forecast Revenue</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(crmForecast, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Win Rate</span>
+              <span className="insights-bar-kpi-value">{(crmConversion * 100).toFixed(1)}%</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Avg Deal Size</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(crmAvgDeal, currencyCode)}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Total Revenue</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(insTotalRev, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Net Profit</span>
+              <span className="insights-bar-kpi-value positive">{formatCurrency(insProfit, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Profit Margin</span>
+              <span className="insights-bar-kpi-value">{insProfitPct.toFixed(1)}%</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Avg Ticket Size</span>
+              <span className="insights-bar-kpi-value">{formatCurrency(insAvgTicket, currencyCode)}</span>
+            </div>
+            <div className="insights-bar-divider" />
+            <div className="insights-bar-kpi">
+              <span className="insights-bar-kpi-label">Food Cost %</span>
+              <span className={`insights-bar-kpi-value ${insFoodCostPct > 35 ? "negative" : ""}`}>
+                {insFoodCostPct.toFixed(1)}%
+              </span>
+            </div>
+          </>
+        )}
+        <div className="insights-bar-divider" />
+        <div className="insights-bar-kpi">
+          <span className="insights-bar-kpi-label">MoM Growth</span>
+          <span className={`insights-bar-kpi-value ${isPositive ? "positive" : "negative"}`}>
+            {isPositive ? "+" : ""}{growthVal.toFixed(1)}%
+          </span>
+        </div>
+      </div>
     );
   };
 
@@ -1562,6 +1673,9 @@ export function HomeAnalyticsSummary() {
         </div>
       )}
 
+      {/* ── Sales Insights permanent KPI strip ── */}
+      {renderSalesInsightsBar()}
+
       {/* ── Main Modular Columns ── */}
       <div className="analytics-columns" style={{ overflow: "visible" }}>
 
@@ -1579,7 +1693,7 @@ export function HomeAnalyticsSummary() {
               className="add-block-btn"
               onClick={e => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                setContextMenu({ visible: true, x: rect.left, y: rect.bottom + window.scrollY + 5, section: "sales" });
+                setContextMenu({ visible: true, x: rect.left, y: rect.bottom + 5, section: "sales" });
                 e.stopPropagation();
               }}
               title="Add Sales block"
@@ -1623,7 +1737,7 @@ export function HomeAnalyticsSummary() {
               className="add-block-btn"
               onClick={e => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                setContextMenu({ visible: true, x: rect.left, y: rect.bottom + window.scrollY + 5, section: "hiring" });
+                setContextMenu({ visible: true, x: rect.left, y: rect.bottom + 5, section: "hiring" });
                 e.stopPropagation();
               }}
               title="Add Hiring block"
@@ -1653,6 +1767,35 @@ export function HomeAnalyticsSummary() {
         </section>
 
       </div>
+
+      {/* ── Drag Ghost Card (follows cursor) ── */}
+      {drag && (
+        <div
+          className={`card modular-block drag-ghost ${getBlockSizeClass(drag.blockId)} ${drag.originalSection === "hiring" ? "is-hiring" : ""}`}
+          style={{
+            left: drag.ghostX,
+            top: drag.ghostY,
+            width: drag.ghostWidth,
+            height: drag.ghostHeight,
+          }}
+        >
+          <div className="modular-block-header">
+            <div className="drag-handle-grip" aria-hidden="true">
+              <span /><span /><span />
+            </div>
+            <h3>{ALL_BLOCK_DEFS[drag.blockId]?.title}</h3>
+          </div>
+          <div className="modular-block-content" style={{ opacity: 0.85 }}>
+            {drag.blockId === "task-list" ? (
+              <p style={{ padding: "1rem", fontSize: "0.85rem", opacity: 0.5 }}>[Task List]</p>
+            ) : drag.originalSection === "sales" ? (
+              renderSalesBlockContent(drag.blockId)
+            ) : (
+              renderHiringBlockContent(drag.blockId)
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
