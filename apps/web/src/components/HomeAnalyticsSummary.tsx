@@ -19,7 +19,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { Bar, Line } from "react-chartjs-2";
-import { Plus, Trash2, X, Sparkles } from "lucide-react";
+import { Plus, Trash as Trash2, XMark as X, Sparkles } from "./Icons";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { formatCurrency } from "../lib/currency";
 import { WaveLoader } from "./WaveLoader";
@@ -1517,7 +1517,7 @@ export function HomeAnalyticsSummary() {
               onClick={() => removeBlock(section, blockId)}
               title="Remove Block"
             >
-              <X size={14} />
+              <X size={14} className="text-warn" style={{ stroke: "var(--warn)", strokeWidth: 3 }} />
             </button>
           </div>
         </div>

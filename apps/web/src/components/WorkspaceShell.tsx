@@ -5,7 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "./Icons";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
