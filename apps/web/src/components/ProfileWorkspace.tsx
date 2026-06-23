@@ -43,6 +43,7 @@ type AuthMeResponse = {
   fullName?: string;
   tenantId?: string;
   role?: "owner" | "admin" | "member";
+  profilePhoto?: string | null;
 };
 
 type OrganizationMemberResponse = {
@@ -479,7 +480,10 @@ export function ProfileWorkspace() {
         timezone: workspaceDetails.timezone,
       });
       setTeamMembers(toTeamMembers(org, me?.email));
-      setAvatarPreview(readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
+      const backendPhoto = me?.profilePhoto
+        ? (API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE) + me.profilePhoto
+        : null;
+      setAvatarPreview(backendPhoto || readStoredValue<string | null>(STORAGE_KEYS.avatar, null));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -657,16 +661,40 @@ export function ProfileWorkspace() {
     avatarInputRef.current?.click();
   }
 
-  function handleAvatarSelect(event: ChangeEvent<HTMLInputElement>) {
+  async function handleAvatarSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const preview = typeof reader.result === "string" ? reader.result : null;
-      setAvatarPreview(preview);
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File size exceeds 5MB limit.");
+      return;
+    }
+
+    setSaveState("saving");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetchWithAuth(`${API_BASE}/auth/profile-photo`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || "Failed to upload profile photo");
+      }
+
+      const data = (await res.json()) as { profilePhoto: string };
+      const backendPhoto = (API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE) + data.profilePhoto;
+      setAvatarPreview(backendPhoto);
+      setBannerMessage("Profile photo uploaded successfully!");
+      setSaveState("saved");
+      window.setTimeout(() => setSaveState("idle"), 2200);
+    } catch (err) {
+      setError((err as Error).message);
+      setSaveState("idle");
+    }
   }
 
   function handleProfileField<K extends keyof ProfileDraft>(field: K, value: ProfileDraft[K]) {
@@ -873,7 +901,6 @@ export function ProfileWorkspace() {
 
   async function handleSave() {
     setSaveState("saving");
-    saveStoredValue(STORAGE_KEYS.avatar, avatarPreview);
 
     try {
       const normalizedDedupKey = workspace.dedupKey.trim() || DEFAULT_WORKSPACE.dedupKey;

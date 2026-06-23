@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Logger, Param, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Logger, Param, Post, Query, Req, Res, UnauthorizedException, UseInterceptors, UploadedFile, BadRequestException, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { IsEmail, IsIn, IsOptional, IsString } from "class-validator";
 import { AuthService } from "./auth.service";
@@ -6,6 +6,11 @@ import { MailService } from "../common/mail.service";
 import { TenantRequest } from "../common/tenant-context";
 import { Request, Response } from "express";
 import { ACCESS_COOKIE_NAMES, REFRESH_COOKIE_NAMES, resolveAccessToken, resolveRefreshToken } from "./auth-session";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
+import * as fs from "fs";
+import * as path from "path";
+import { v4 as uuidv4 } from "uuid";
 
 class DevLoginDto {
   @IsEmail()
@@ -388,6 +393,108 @@ export class AuthController {
 
     req.tenantId = payload.tenantId;
     req.user = payload;
-    return payload;
+
+    const dbUser = await this.auth.getFreshUser(payload.email);
+
+    return {
+      ...payload,
+      fullName: dbUser?.fullName || payload.fullName,
+      profilePhoto: dbUser?.profilePhoto || null,
+    };
+  }
+
+  @Post("profile-photo")
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor("file"))
+  async uploadProfilePhoto(
+    @Req() req: TenantRequest,
+    @UploadedFile() file: any,
+  ) {
+    if (!file) {
+      throw new BadRequestException("No file uploaded.");
+    }
+
+    // 1. File Size check (5 MB)
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      throw new BadRequestException("File size exceeds 5MB limit.");
+    }
+
+    // 2. Extension Check
+    const allowedExts = [".jpg", ".jpeg", ".png"];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!allowedExts.includes(ext)) {
+      throw new BadRequestException("Invalid file extension. Only JPG or PNG allowed.");
+    }
+
+    // 3. MIME type check
+    const allowedMimeTypes = ["image/jpeg", "image/png", "image/jpg"];
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException("Invalid MIME type.");
+    }
+
+    // 4. Magic Bytes Validation
+    const buffer = file.buffer as Buffer;
+    if (!buffer || buffer.length < 8) {
+      throw new BadRequestException("Invalid file size or content.");
+    }
+
+    // JPEG Magic Bytes: FF D8 FF
+    // PNG Magic Bytes: 89 50 4E 47 0D 0A 1A 0A
+    const isJpeg = buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF;
+    const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47 &&
+                  buffer[4] === 0x0D && buffer[5] === 0x0A && buffer[6] === 0x1A && buffer[7] === 0x0A;
+
+    if (!isJpeg && !isPng) {
+      throw new BadRequestException("File signatures do not match JPG or PNG image formats.");
+    }
+
+    // 5. OWASP Malicious Content / Injection Scan
+    const contentString = buffer.toString("utf-8").toLowerCase();
+    const maliciousPatterns = [
+      "<?php",
+      "<?",
+      "<script",
+      "onload=",
+      "onerror=",
+      "javascript:",
+      "<html",
+      "xmlns",
+      "eval(",
+      "exec(",
+    ];
+
+    for (const pattern of maliciousPatterns) {
+      if (contentString.includes(pattern)) {
+        throw new BadRequestException("Malicious file content detected.");
+      }
+    }
+
+    // 6. Safe Local Directory Save
+    const uploadDir = path.join(process.cwd(), "storage", "profile-photos");
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+
+    const safeFilename = `${uuidv4()}${ext}`;
+    const filePath = path.join(uploadDir, safeFilename);
+
+    try {
+      fs.writeFileSync(filePath, buffer);
+    } catch (writeErr) {
+      this.logger.error("Failed to write profile photo to disk", writeErr);
+      throw new BadRequestException("Failed to save profile photo.");
+    }
+
+    // 7. Update User Record in Database
+    const email = req.user?.email || req.user?.sub;
+    if (!email) {
+      throw new UnauthorizedException("User session not found.");
+    }
+
+    const dbPath = `/uploads/profile-photos/${safeFilename}`;
+    await this.auth.updateProfilePhoto(email, dbPath);
+
+    return { profilePhoto: dbPath };
   }
 }

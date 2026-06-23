@@ -709,6 +709,23 @@ export class AuthService {
     };
   }
 
+  async getFreshUser(email: string) {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        fullName: true,
+        profilePhoto: true,
+      },
+    });
+  }
+
+  async updateProfilePhoto(email: string, photoPath: string) {
+    return this.prisma.user.update({
+      where: { email },
+      data: { profilePhoto: photoPath },
+    });
+  }
+
   private purgeStaleBridgeTokens() {
     const now = Date.now();
     for (const [key, entry] of this.bridgeTokenStore) {
@@ -718,3 +735,4 @@ export class AuthService {
     }
   }
 }
+

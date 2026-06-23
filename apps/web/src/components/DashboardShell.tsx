@@ -8,14 +8,14 @@ import {
   BarChart3,
   Building2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Handshake,
   LayoutDashboard,
   Moon,
   Sun,
   UserSearch,
   UsersRound,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
@@ -108,7 +108,7 @@ export function DashboardShell() {
         <div className="sidebar-header">
           <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
             <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={38} height={38} priority />
-            {!collapsed && <span className="sidebar-logo-text">ZitBoard</span>}
+            <span className="sidebar-logo-text">ZitBoard</span>
           </Link>
           <button
             type="button"
@@ -117,9 +117,9 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <PanelLeftOpen size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
             ) : (
-              <ChevronLeft size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <PanelLeftClose size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
             )}
           </button>
         </div>

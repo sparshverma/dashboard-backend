@@ -2,6 +2,8 @@ import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NextFunction, Request, Response } from "express";
+import * as express from "express";
+import * as path from "path";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma/prisma.service";
 import { AnalyticsResilienceFilter } from "./common/analytics-resilience.filter";
@@ -110,6 +112,10 @@ async function bootstrap() {
   const prisma = app.get(PrismaService);
   try {
     await prisma.$queryRaw`SELECT 1`;
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "profilePhoto" TEXT
+    `);
+    console.log('[Schema] User.profilePhoto column verified/added successfully.');
     await assertSchemaCompatibility(prisma);
   } catch (error) {
     console.warn(
@@ -176,6 +182,7 @@ async function bootstrap() {
   app.useGlobalFilters(new AnalyticsResilienceFilter());
 
   const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.use("/uploads", express.static(path.join(process.cwd(), "storage")));
   expressApp.set("trust proxy", 1);
 
   app.use((req: Request, res: Response, next: NextFunction) => {

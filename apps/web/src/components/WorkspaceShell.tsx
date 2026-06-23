@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
@@ -82,7 +82,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <div className="sidebar-header">
           <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
             <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={38} height={38} priority />
-            {!collapsed && <span className="sidebar-logo-text">ZitBoard</span>}
+            <span className="sidebar-logo-text">ZitBoard</span>
           </Link>
           <button
             type="button"
@@ -91,9 +91,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <PanelLeftOpen size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
             ) : (
-              <ChevronLeft size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <PanelLeftClose size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
             )}
           </button>
         </div>
