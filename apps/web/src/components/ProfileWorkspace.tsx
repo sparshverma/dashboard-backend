@@ -520,6 +520,7 @@ export function ProfileWorkspace() {
     void loadInitial();
   }, []);
 
+  const timezoneOptions = useMemo(() => TIMEZONES.map((tz) => ({ value: tz, label: tz })), []);
   const plan = useMemo(() => getPlanOption(status?.tier), [status?.tier]);
   const planLabel = status?.plan || `${plan.label} Plan`;
   const cycleProgress = useMemo(() => {
@@ -1236,16 +1237,14 @@ export function ProfileWorkspace() {
             <span>Location</span>
             <input value={profile.location} onChange={(event) => handleProfileField("location", event.target.value)} />
           </label>
-          <label className="account-field">
+          <div className="account-field">
             <span>Timezone</span>
-            <select value={profile.timezone} onChange={(event) => handleProfileField("timezone", event.target.value)}>
-              {TIMEZONES.map((timezone) => (
-                <option key={timezone} value={timezone}>
-                  {timezone}
-                </option>
-              ))}
-            </select>
-          </label>
+            <CustomSelect
+              value={profile.timezone}
+              options={timezoneOptions}
+              onChange={(value) => handleProfileField("timezone", value)}
+            />
+          </div>
         </div>
       </section>
 
