@@ -20,10 +20,8 @@ import {
 } from "lucide-react";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
-import { TaskList } from "./TaskList";
 import { OrganizationManager } from "./OrganizationManager";
 import { ChatWidget } from "./ChatWidget";
-import { InlineAssistantPanel } from "./InlineAssistantPanel";
 const BILLING_ROUTE = "/billing" as const;
 
 const crmLinks = [
@@ -233,10 +231,6 @@ export function DashboardShell() {
           {activePanel === "home" && (
             <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
               <HomeAnalyticsSummary />
-              <div className="home-bottom-grid">
-                <TaskList />
-                <InlineAssistantPanel />
-              </div>
             </div>
           )}
 
@@ -259,7 +253,7 @@ export function DashboardShell() {
           )}
         </div>
       </main>
-      {activePanel !== "home" && <ChatWidget alwaysShow />}
+      <ChatWidget alwaysShow />
     </div>
   );
 }
