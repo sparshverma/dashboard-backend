@@ -571,7 +571,7 @@ export function HomeAnalyticsSummary() {
       if (clientY < midY) { hoverIndex = i; break; }
     }
     return { section: overSection, hoverIndex };
-  }, [salesBlocks, hiringBlocks]);
+  }, []);
 
   const startLongPress = useCallback((
     e: React.MouseEvent | React.TouchEvent,
@@ -731,6 +731,7 @@ export function HomeAnalyticsSummary() {
   }, [salesData]);
 
   const crmMonthlyChart = useMemo(() => {
+    const crmByMonth = crmData?.byMonth ?? [];
     if (!crmByMonth.length) return null;
     return {
       labels: crmByMonth.map(m => m.month),
@@ -738,7 +739,7 @@ export function HomeAnalyticsSummary() {
         { label: "Won Revenue", data: crmByMonth.map(m => m.value), backgroundColor: "#03624c", stack: "s" },
       ],
     };
-  }, [crmByMonth]);
+  }, [crmData?.byMonth]);
 
   const hiringFunnelChart = useMemo(() => {
     if (!hiringData?.byStage || !Object.keys(hiringData.byStage).length) return null;

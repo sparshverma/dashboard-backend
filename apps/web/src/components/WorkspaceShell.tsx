@@ -4,14 +4,12 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon } from "lucide-react";
-import { ChevronLeft, ChevronRight } from "./Icons";
+import { ChevronLeft, ChevronRight, Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon } from "./Icons";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
   label: string;
-  icon: LucideIcon;
+  icon: React.ComponentType<any>;
   exact?: boolean;
 };
 

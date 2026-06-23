@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  ChevronLeft,
+  ChevronRight,
   BarChart3,
   Building2,
   ChevronDown,
@@ -14,8 +16,7 @@ import {
   Sun,
   UserSearch,
   UsersRound,
-} from "lucide-react";
-import { ChevronLeft, ChevronRight } from "./Icons";
+} from "./Icons";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
