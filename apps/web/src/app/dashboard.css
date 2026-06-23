@@ -5654,13 +5654,13 @@ button {
 
 .modular-block:hover:not(.is-drag-source):not(.is-displaced) {
   transform: translateY(-2px);
-  box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.08);
-  border-color: rgba(20, 184, 166, 0.25);
+  box-shadow: 0 16px 36px -4px rgba(15, 23, 42, 0.15), 0 4px 16px rgba(20, 184, 166, 0.1) !important;
+  border-color: rgba(20, 184, 166, 0.35) !important;
 }
 
 [data-theme="dark"] .modular-block:hover:not(.is-drag-source):not(.is-displaced) {
-  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
-  border-color: rgba(20, 184, 166, 0.35);
+  box-shadow: 0 20px 48px -6px rgba(0, 0, 0, 0.65), 0 4px 20px rgba(45, 212, 191, 0.22) !important;
+  border-color: rgba(20, 184, 166, 0.45) !important;
 }
 
 .modular-block:hover:not(.is-drag-source):not(.is-displaced)[data-block-id*="hiring"] {

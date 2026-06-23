@@ -1509,13 +1509,7 @@ export function HomeAnalyticsSummary() {
                 {section === "sales" ? "→ H" : "← S"}
               </button>
             )}
-            <button
-              className="action-btn remove-block-btn text-warn"
-              onClick={() => removeBlock(section, blockId)}
-              title="Remove Block"
-            >
-              <MinusIcon width={14} height={14} strokeWidth={2.2} />
-            </button>
+
           </div>
         </div>
         <div className="modular-block-content">
