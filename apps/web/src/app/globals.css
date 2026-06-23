@@ -11,6 +11,7 @@
   --accent-purple: #8b5cf6;
   --line: #e2e8f0;
   --warn: #ef4444;
+  --root-bg: #000000;
 
   color-scheme: light;
 }
@@ -26,6 +27,7 @@
   --accent-purple: #a855f7;
   --line: rgba(248, 250, 252, 0.1);
   --warn: #f87171;
+  --root-bg: #ffffff;
 
   color-scheme: dark;
 }

@@ -90,7 +90,11 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             onClick={toggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            {collapsed ? (
+              <ChevronRight size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+            ) : (
+              <ChevronLeft size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+            )}
           </button>
         </div>
 
@@ -118,9 +122,16 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: "center" }}>
-          <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Toggle theme" style={{ width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 }}>
+        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: collapsed ? "center" : "stretch", width: "100%" }}>
+          <button
+            className="theme-toggle"
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            style={collapsed ? { width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 } : { width: "100%", borderRadius: "10px" }}
+          >
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+            {!collapsed && <span style={{ marginLeft: "0.5rem" }}>{theme === "light" ? "Light Mode" : "Dark Mode"}</span>}
           </button>
         </div>
       </aside>

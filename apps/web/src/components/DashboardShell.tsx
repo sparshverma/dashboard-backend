@@ -84,9 +84,6 @@ export function DashboardShell() {
     const next = !collapsed;
     setCollapsed(next);
     localStorage.setItem("zitboard-sidebar-collapsed", String(next));
-    if (next) {
-      setAnalyticsOpen(false);
-    }
   };
 
   /* ── Data ── */
@@ -119,7 +116,11 @@ export function DashboardShell() {
             onClick={toggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            {collapsed ? (
+              <ChevronRight size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+            ) : (
+              <ChevronLeft size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+            )}
           </button>
         </div>
 
@@ -141,28 +142,30 @@ export function DashboardShell() {
               );
             })}
 
-            {!collapsed && (
-              <button
-                type="button"
-                className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
-                onClick={() => setAnalyticsOpen((open) => !open)}
-                aria-controls="analytics-branch-menu"
-              >
-                <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
-                <span className="sidebar-link-label">Analytics</span>
+            <button
+              type="button"
+              className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
+              onClick={() => setAnalyticsOpen((open) => !open)}
+              aria-controls="analytics-branch-menu"
+              title={collapsed ? "Analytics" : undefined}
+            >
+              <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
+              <span className="sidebar-link-label">Analytics</span>
+              {!collapsed && (
                 <span className="sidebar-link-caret" aria-hidden="true">
                   {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRight size={16} strokeWidth={2.1} />}
                 </span>
-              </button>
-            )}
+              )}
+            </button>
 
-            {!collapsed && analyticsOpen && (
+            {analyticsOpen && (
               <div className="sidebar-submenu" id="analytics-branch-menu" role="group" aria-label="Analytics branches">
                 <button
                   type="button"
                   className={`sidebar-link sidebar-link--nested ${activePanel === "sales-analytics" ? "active" : ""}`}
                   onClick={() => setActivePanel("sales-analytics")}
                   aria-current={activePanel === "sales-analytics" ? "page" : undefined}
+                  title={collapsed ? "Sales analytics" : undefined}
                 >
                   <span className="sidebar-link-icon"><LayoutDashboard size={17} strokeWidth={2.1} /></span>
                   <span className="sidebar-link-label">Sales analytics</span>
@@ -172,6 +175,7 @@ export function DashboardShell() {
                   className={`sidebar-link sidebar-link--nested ${activePanel === "hiring-analytics" ? "active" : ""}`}
                   onClick={() => setActivePanel("hiring-analytics")}
                   aria-current={activePanel === "hiring-analytics" ? "page" : undefined}
+                  title={collapsed ? "Hiring analytics" : undefined}
                 >
                   <span className="sidebar-link-icon"><UsersRound size={17} strokeWidth={2.1} /></span>
                   <span className="sidebar-link-label">Hiring analytics</span>
@@ -200,9 +204,15 @@ export function DashboardShell() {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: "center" }}>
-          <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme" style={{ width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 }}>
+        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: collapsed ? "center" : "stretch", width: "100%" }}>
+          <button
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            style={collapsed ? { width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 } : { width: "100%", borderRadius: "10px" }}
+          >
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+            {!collapsed && <span style={{ marginLeft: "0.5rem" }}>{theme === "light" ? "Light Mode" : "Dark Mode"}</span>}
           </button>
         </div>
       </aside>
