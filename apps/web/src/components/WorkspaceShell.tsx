@@ -121,16 +121,15 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: collapsed ? "center" : "stretch", width: "100%" }}>
+        <div className="sidebar-footer-card">
           <button
             className="theme-toggle"
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            style={collapsed ? { width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 } : { width: "100%", borderRadius: "10px" }}
           >
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-            {!collapsed && <span style={{ marginLeft: "0.5rem" }}>{theme === "light" ? "Light Mode" : "Dark Mode"}</span>}
+            <span className="theme-toggle-text">{theme === "light" ? "Light Mode" : "Dark Mode"}</span>
           </button>
         </div>
       </aside>
