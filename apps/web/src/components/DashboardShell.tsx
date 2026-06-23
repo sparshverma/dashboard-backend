@@ -15,7 +15,7 @@ import {
   UserSearch,
   UsersRound,
 } from "./Icons";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, ArrowLeftIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
@@ -114,9 +114,9 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRightIcon width={18} height={18} strokeWidth={2.5} />
+              <ArrowRightIcon width={18} height={18} strokeWidth={2.5} />
             ) : (
-              <ChevronLeftIcon width={18} height={18} strokeWidth={2.5} />
+              <ArrowLeftIcon width={18} height={18} strokeWidth={2.5} />
             )}
           </button>
         </div>

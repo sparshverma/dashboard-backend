@@ -20,7 +20,7 @@ import {
 } from "chart.js";
 import { Bar, Line } from "react-chartjs-2";
 import { Plus, Trash as Trash2, Sparkles } from "./Icons";
-import { XMarkIcon } from "@heroicons/react/24/outline";
+import { MinusIcon } from "@heroicons/react/24/outline";
 import { API_BASE, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { formatCurrency } from "../lib/currency";
 import { WaveLoader } from "./WaveLoader";
@@ -1514,7 +1514,7 @@ export function HomeAnalyticsSummary() {
               onClick={() => removeBlock(section, blockId)}
               title="Remove Block"
             >
-              <XMarkIcon width={14} height={14} strokeWidth={2.2} />
+              <MinusIcon width={14} height={14} strokeWidth={2.2} />
             </button>
           </div>
         </div>
