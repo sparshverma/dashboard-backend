@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { API_BASE, buildAuthHeaders, clearSessionCache, fetchWithAuth } from "../lib/auth";
 import { parseSalesFile } from "../lib/parse-sales-file";
+import { CustomSelect } from "./CustomSelect";
 
 type BillingStatus = {
   tier: "free" | "starter" | "pro" | "enterprise";
@@ -171,21 +172,21 @@ const DEFAULT_ONBOARDING_INTEGRATIONS: OnboardingIntegrationsDraft = {
 };
 
 const SALES_SOURCE_OPTIONS = [
-  { value: "salesforce", label: "Salesforce" },
-  { value: "hubspot", label: "HubSpot" },
-  { value: "crm", label: "CRM" },
-  { value: "csv-excel", label: "CSV or Excel" },
-  { value: "webhook", label: "Webhook" },
-  { value: "google-sheets", label: "Google Sheets" },
-] as const;
+  { value: "salesforce", label: "Salesforce", description: "Connect your Salesforce opportunities." },
+  { value: "hubspot", label: "HubSpot", description: "Sync HubSpot deals and contacts." },
+  { value: "crm", label: "Custom CRM API", description: "Synchronize via custom CRM API." },
+  { value: "csv-excel", label: "CSV or Excel", description: "Upload exported lead files." },
+  { value: "webhook", label: "Custom Webhook", description: "Receive real-time lead updates." },
+  { value: "google-sheets", label: "Google Sheets", description: "Import sales data from a spreadsheet." },
+];
 
 const HIRING_SOURCE_OPTIONS = [
-  { value: "google-form", label: "Google Form" },
-  { value: "workday", label: "Workday" },
-  { value: "greenhouse", label: "Greenhouse" },
-  { value: "google-sheets", label: "Google Sheets" },
-  { value: "csv-excel", label: "CSV or Excel" },
-] as const;
+  { value: "google-form", label: "Google Forms", description: "Import applicants from Google Forms." },
+  { value: "workday", label: "Workday", description: "Sync Workday candidates." },
+  { value: "greenhouse", label: "Greenhouse", description: "Connect with Greenhouse ATS." },
+  { value: "google-sheets", label: "Google Sheets", description: "Read applicants from a live sheet." },
+  { value: "csv-excel", label: "CSV or Excel", description: "Upload candidate spreadsheets." },
+];
 
 const ACCOUNT_TRIAL_DAYS = 7;
 const SALES_STATUS_OPTIONS = new Set(["new", "contacted", "qualified", "won", "lost"]);
@@ -410,6 +411,9 @@ export function ProfileWorkspace() {
     hubspot: false,
   });
   const [checkingCrm, setCheckingCrm] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
 
   async function loadInitial() {
     setLoading(true);
@@ -803,11 +807,13 @@ export function ProfileWorkspace() {
     return null;
   }
 
-  async function handleInviteMember() {
-    const email = window.prompt("Enter the invitee email address")?.trim();
-    if (!email) return;
+  function handleInviteMember() {
+    setInviteModalOpen(true);
+  }
 
-    const fullName = window.prompt("Enter the invitee full name")?.trim() || email.split("@")[0];
+  async function submitInviteMember(email: string, name: string) {
+    if (!email.trim()) return;
+    const fullName = name.trim() || email.split("@")[0];
 
     setInviteBusy(true);
     try {
@@ -816,7 +822,7 @@ export function ProfileWorkspace() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, fullName, role: "member" }),
+          body: JSON.stringify({ email: email.trim(), fullName, role: "member" }),
         },
       );
 
@@ -826,6 +832,9 @@ export function ProfileWorkspace() {
 
       await loadOrganization();
       setBannerMessage(`${fullName} invited to the workspace.`);
+      setInviteModalOpen(false);
+      setInviteEmail("");
+      setInviteName("");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -1179,7 +1188,6 @@ export function ProfileWorkspace() {
                 <h3>{avatarLabel}</h3>
                 <p>{profile.displayName} · {profile.email}</p>
               </div>
-              <span className={`account-role-pill account-role-pill--${currentRole}`}>{currentRole.toUpperCase()}</span>
             </div>
           </div>
         </div>
@@ -1322,17 +1330,13 @@ export function ProfileWorkspace() {
 
             <section className="account-onboarding-section">
               <h3 className="account-onboarding-title">Sales source</h3>
-              <label className="account-field">
-                <span>Sales source</span>
-                <select value={onboardingIntegrations.salesSource} onChange={(event) => handleSalesSourceChange(event.target.value)}>
-                  <option value="">Select source</option>
-                  {SALES_SOURCE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <CustomSelect
+                label="Sales source"
+                value={onboardingIntegrations.salesSource}
+                options={SALES_SOURCE_OPTIONS}
+                placeholder="Select source"
+                onChange={handleSalesSourceChange}
+              />
 
               {(onboardingIntegrations.salesSource === "salesforce" || onboardingIntegrations.salesSource === "hubspot") && (
                 <div className="account-crm-connection-status" style={{
@@ -1435,17 +1439,13 @@ export function ProfileWorkspace() {
 
             <section className="account-onboarding-section">
               <h3 className="account-onboarding-title">Hiring source</h3>
-              <label className="account-field">
-                <span>Hiring source</span>
-                <select value={onboardingIntegrations.hiringSource} onChange={(event) => handleHiringSourceChange(event.target.value)}>
-                  <option value="">Select source</option>
-                  {HIRING_SOURCE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <CustomSelect
+                label="Hiring source"
+                value={onboardingIntegrations.hiringSource}
+                options={HIRING_SOURCE_OPTIONS}
+                placeholder="Select source"
+                onChange={handleHiringSourceChange}
+              />
 
               {showHiringCsvLink && (
                 <label className="account-field">
@@ -1554,6 +1554,58 @@ export function ProfileWorkspace() {
           </div>
         </div>
       </section>
+
+      {inviteModalOpen && (
+        <div className="custom-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
+          <div className="custom-modal-card">
+            <h3 className="modal-title" id="invite-modal-title">Invite Team Member</h3>
+            <p className="modal-desc">Send an email invitation to add a member to your ZitBoard workspace.</p>
+            <div className="modal-form">
+              <label className="account-field">
+                <span>Email Address</span>
+                <input
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  required
+                />
+              </label>
+              <label className="account-field">
+                <span>Full Name (Optional)</span>
+                <input
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  placeholder="Jane Doe"
+                />
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button
+                className="account-secondary-button"
+                type="button"
+                onClick={() => {
+                  setInviteModalOpen(false);
+                  setInviteEmail("");
+                  setInviteName("");
+                }}
+                disabled={inviteBusy}
+              >
+                Cancel
+              </button>
+              <button
+                className="account-save-button"
+                style={{ margin: 0 }}
+                type="button"
+                onClick={() => void submitInviteMember(inviteEmail, inviteName)}
+                disabled={inviteBusy || !inviteEmail.trim()}
+              >
+                {inviteBusy ? "Inviting..." : "Send Invite"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

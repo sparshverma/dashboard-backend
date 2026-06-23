@@ -5,6 +5,7 @@ import type { ChangeEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { API_BASE, ensureSessionProfile, fetchWithAuth } from "../lib/auth";
 import { parseSalesFile } from "../lib/parse-sales-file";
+import { CustomSelect } from "./CustomSelect";
 
 type PluginScope = "sales" | "hiring" | "both";
 type StepKey =
@@ -880,7 +881,7 @@ export function OnboardingWizard() {
               </div>
 
               <div className="onboarding-step-grid">
-                <GlassDropdown
+                <CustomSelect
                   label="Sales source"
                   helperText="Choose where the sales records will come from."
                   value={salesSource}
@@ -997,7 +998,7 @@ export function OnboardingWizard() {
               </div>
 
               <div className="onboarding-step-grid">
-                <GlassDropdown
+                <CustomSelect
                   label="Hiring source"
                   helperText="Choose where the applicant records will come from."
                   value={hiringSource}
