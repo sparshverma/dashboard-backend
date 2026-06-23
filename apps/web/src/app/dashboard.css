@@ -6745,3 +6745,20 @@ button {
   display: block;
 }
 
+/* ── Remove block button hover behavior ── */
+.remove-block-btn {
+  opacity: 0 !important;
+  transition: opacity 0.15s ease;
+}
+
+.modular-block:hover .remove-block-btn {
+  opacity: 0.70 !important;
+}
+
+.modular-block:hover .remove-block-btn:hover:not(:disabled) {
+  opacity: 1 !important;
+  background: rgba(239, 68, 68, 0.12);
+  border-radius: 4px;
+}
+
+
