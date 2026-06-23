@@ -5422,6 +5422,7 @@ button {
 .dashboard-sidebar.collapsed .sidebar-logo-link {
   justify-content: center;
   width: 100%;
+  gap: 0;
 }
 
 .sidebar-logo-text,
@@ -5531,13 +5532,13 @@ button {
   display: flex;
   flex-direction: column;
   background: var(--card-bg);
-  border: 1px solid var(--line);
+  border: 1px solid rgba(148, 163, 184, 0.12);
   border-radius: 16px;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
-  padding: 1rem 1.1rem;
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-              box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-              border-color 0.25s ease,
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.04);
+  padding: 1.15rem 1.25rem;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+              box-shadow 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+              border-color 0.22s ease,
               opacity 0.22s ease;
   overflow: hidden;
   position: relative;
@@ -5546,16 +5547,27 @@ button {
 }
 
 [data-theme="dark"] .modular-block {
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(248, 250, 252, 0.06);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
 }
 
 .modular-block:hover:not(.is-drag-source):not(.is-displaced) {
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.08);
+  border-color: rgba(20, 184, 166, 0.25);
 }
 
 [data-theme="dark"] .modular-block:hover:not(.is-drag-source):not(.is-displaced) {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
+  border-color: rgba(20, 184, 166, 0.35);
+}
+
+.modular-block:hover:not(.is-drag-source):not(.is-displaced)[data-block-id*="hiring"] {
+  border-color: rgba(139, 92, 246, 0.25);
+}
+
+[data-theme="dark"] .modular-block:hover:not(.is-drag-source):not(.is-displaced)[data-block-id*="hiring"] {
+  border-color: rgba(139, 92, 246, 0.35);
 }
 
 /* Original card dimmed while its ghost floats */
@@ -6230,11 +6242,17 @@ button {
 }
 
 .badge {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 0.15rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 0.25rem 0.6rem;
   border-radius: 99px;
   text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
 }
 
 .badge-green {
@@ -6363,75 +6381,122 @@ button {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Sales Insights — permanent pinned KPI strip
+   AI Predictive Insights — permanent header strip
 ───────────────────────────────────────────────────────────── */
 
-.sales-insights-bar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  background: var(--card-bg);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: 14px;
-  padding: 0.75rem 1.2rem;
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
-}
-
-[data-theme="dark"] .sales-insights-bar {
-  background: rgba(3, 98, 76, 0.06);
-  border-color: rgba(3, 98, 76, 0.3);
-}
-
-.insights-bar-label {
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.insights-bar-divider {
-  width: 1px;
-  height: 24px;
-  background: var(--line);
-  flex-shrink: 0;
-}
-
-.insights-bar-kpi {
+.ai-insights-panel {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  flex: 1;
-  min-width: 80px;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.04) 0%, rgba(139, 92, 246, 0.04) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  padding: 1.2rem 1.4rem;
+  margin-bottom: 2rem;
+  gap: 0.85rem;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.01);
 }
 
-.insights-bar-kpi-label {
-  font-size: 0.6rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-  opacity: 0.5;
+[data-theme="dark"] .ai-insights-panel {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.08) 0%, rgba(139, 92, 246, 0.06) 100%);
+  border-color: rgba(248, 250, 252, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
 }
 
-.insights-bar-kpi-value {
-  font-size: 0.95rem;
+.ai-insights-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.72rem;
   font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--ink);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
 }
 
-.insights-bar-kpi-value.positive {
+.ai-spark-icon {
+  color: var(--accent);
+  animation: pulse-spark 2s infinite ease-in-out;
+}
+
+@keyframes pulse-spark {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.ai-insights-content {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1.5rem;
+}
+
+.ai-insights-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ai-insights-column h4 {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.ai-insights-column.sales-column h4 {
   color: var(--accent);
 }
 
-.insights-bar-kpi-value.negative {
-  color: var(--warn);
+.ai-insights-column.hiring-column h4 {
+  color: var(--accent-purple);
+}
+
+.ai-insights-column ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ai-insights-column li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.ai-insights-column li .bullet {
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.sales-column li .bullet {
+  color: var(--accent);
+}
+
+.hiring-column li .bullet {
+  color: var(--accent-purple);
+}
+
+.ai-insights-column li p {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.ai-insights-column li p strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ai-insights-divider {
+  width: 1px;
+  background: rgba(148, 163, 184, 0.16);
+  margin: 0.15rem 0;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -6574,12 +6639,8 @@ button {
     grid-column: 1 / -1;
   }
 
-  .sales-insights-bar {
-    gap: 0.65rem;
-  }
-
-  .insights-bar-kpi {
-    min-width: 70px;
+  .ai-insights-content {
+    gap: 1rem;
   }
 }
 
@@ -6612,15 +6673,15 @@ button {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .sales-insights-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.7rem 1rem;
+  .ai-insights-content {
+    grid-template-columns: 1fr;
+    gap: 1rem;
   }
 
-  .insights-bar-divider {
-    display: none;
+  .ai-insights-divider {
+    height: 1px;
+    width: 100%;
+    margin: 0.35rem 0;
   }
 
   .custom-context-menu {
@@ -6645,3 +6706,40 @@ button {
   /* Prevent menu from clipping right edge */
   max-width: min(220px, calc(100vw - 1rem));
 }
+
+/* ── Icon Rendering & Sizing Fixes ── */
+.text-warn {
+  color: var(--warn) !important;
+}
+
+.text-accent {
+  color: var(--accent) !important;
+}
+
+/* Enhance default visibility of modular block action buttons */
+.action-btn {
+  opacity: 0.70 !important;
+}
+.action-btn:hover:not(:disabled) {
+  opacity: 1 !important;
+}
+
+/* Enforce precise dimensions and stroke behaviors on action & collapse icons */
+.action-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: currentColor !important;
+  stroke-width: 2.2 !important;
+  fill: none !important;
+  display: block;
+}
+
+.sidebar-collapse-toggle svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke: currentColor !important;
+  stroke-width: 2.5 !important;
+  fill: none !important;
+  display: block;
+}
+

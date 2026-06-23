@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, SidebarClose, SidebarOpen } from "lucide-react";
+import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
@@ -91,9 +91,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <SidebarOpen size={18} strokeWidth={2.5} />
+              <ChevronRight size={18} strokeWidth={2.5} />
             ) : (
-              <SidebarClose size={18} strokeWidth={2.5} />
+              <ChevronLeft size={18} strokeWidth={2.5} />
             )}
           </button>
         </div>
