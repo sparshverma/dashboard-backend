@@ -150,7 +150,7 @@ export function DashboardShell() {
               <span className="sidebar-link-label">Analytics</span>
               {!collapsed && (
                 <span className="sidebar-link-caret" aria-hidden="true">
-                  {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRight size={16} strokeWidth={2.1} />}
+                  {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRightIcon width={16} height={16} strokeWidth={2.1} />}
                 </span>
               )}
             </button>
