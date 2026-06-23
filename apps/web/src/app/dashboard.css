@@ -6801,7 +6801,7 @@ button {
   width: 14px !important;
   height: 14px !important;
   stroke: currentColor !important;
-  stroke-width: 2.2 !important;
+  stroke-width: 2.2px !important;
   fill: none !important;
   display: block;
 }
@@ -6810,18 +6810,23 @@ button {
   width: 18px !important;
   height: 18px !important;
   stroke: currentColor !important;
-  stroke-width: 2.5 !important;
+  stroke-width: 2.5px !important;
   fill: none !important;
   display: block;
 }
 
 /* Force stroke and disable fill for internal SVG shapes of action/collapse buttons */
 .action-btn svg path:not([stroke="none"]),
+.action-btn svg circle {
+  stroke: currentColor !important;
+  stroke-width: 2.2px !important;
+  fill: none !important;
+}
+
 .sidebar-collapse-toggle svg path:not([stroke="none"]),
-.action-btn svg circle,
 .sidebar-collapse-toggle svg circle {
   stroke: currentColor !important;
-  stroke-width: inherit !important;
+  stroke-width: 2.5px !important;
   fill: none !important;
 }
 
