@@ -13,11 +13,15 @@ export function XMark({ size = 24, strokeWidth = 1.5, ...props }: IconProps) {
       viewBox="0 0 24 24"
       strokeWidth={strokeWidth}
       stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       width={size}
       height={size}
       {...props}
     >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M18 6L6 18" />
+      <path d="M6 6l12 12" />
     </svg>
   );
 }
@@ -30,11 +34,13 @@ export function ChevronLeft({ size = 24, strokeWidth = 1.5, ...props }: IconProp
       viewBox="0 0 24 24"
       strokeWidth={strokeWidth}
       stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       width={size}
       height={size}
       {...props}
     >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+      <path d="M15 18l-6-6 6-6" />
     </svg>
   );
 }
@@ -47,11 +53,13 @@ export function ChevronRight({ size = 24, strokeWidth = 1.5, ...props }: IconPro
       viewBox="0 0 24 24"
       strokeWidth={strokeWidth}
       stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       width={size}
       height={size}
       {...props}
     >
-      <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+      <path d="M9 18l6-6-6-6" />
     </svg>
   );
 }

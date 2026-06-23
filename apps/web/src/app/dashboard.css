@@ -5421,8 +5421,10 @@ button {
 
 .dashboard-sidebar.collapsed .sidebar-logo-link {
   justify-content: center;
+  align-items: center;
   width: 100%;
   gap: 0;
+  flex: none;
 }
 
 .sidebar-logo-text,

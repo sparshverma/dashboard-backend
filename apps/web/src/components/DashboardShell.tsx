@@ -8,16 +8,14 @@ import {
   BarChart3,
   Building2,
   ChevronDown,
-  ChevronRight,
   Handshake,
   LayoutDashboard,
   Moon,
   Sun,
   UserSearch,
   UsersRound,
-  SidebarClose,
-  SidebarOpen,
 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "./Icons";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
@@ -116,9 +114,9 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <SidebarOpen size={18} strokeWidth={2.5} />
+              <ChevronRight size={18} strokeWidth={2.5} />
             ) : (
-              <SidebarClose size={18} strokeWidth={2.5} />
+              <ChevronLeft size={18} strokeWidth={2.5} />
             )}
           </button>
         </div>
