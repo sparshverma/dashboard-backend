@@ -5,8 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  ChevronLeft,
-  ChevronRight,
   BarChart3,
   Building2,
   ChevronDown,
@@ -17,6 +15,7 @@ import {
   UserSearch,
   UsersRound,
 } from "./Icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
@@ -115,9 +114,9 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight size={18} strokeWidth={2.5} />
+              <ChevronRightIcon width={18} height={18} strokeWidth={2.5} />
             ) : (
-              <ChevronLeft size={18} strokeWidth={2.5} />
+              <ChevronLeftIcon width={18} height={18} strokeWidth={2.5} />
             )}
           </button>
         </div>
