@@ -1475,11 +1475,7 @@ export function HomeAnalyticsSummary() {
       }
     }
 
-    const sourceBadge = section === "sales" ? (
-      <span className={`sales-source-badge ${useCrm ? "badge-crm" : "badge-transactional"}`}>
-        {salesSource || (useCrm ? "CRM" : "Source")}
-      </span>
-    ) : null;
+
 
     return (
       <article
@@ -1502,7 +1498,6 @@ export function HomeAnalyticsSummary() {
           </div>
           <h3>{def.title}</h3>
           <div className="modular-block-actions">
-            {sourceBadge}
             {blockId === "task-list" && (
               <button
                 className="action-btn text-accent"
@@ -1513,13 +1508,6 @@ export function HomeAnalyticsSummary() {
                 {section === "sales" ? "→ H" : "← S"}
               </button>
             )}
-            <button
-              className="action-btn text-warn"
-              onClick={() => removeBlock(section, blockId)}
-              title="Remove Block"
-            >
-              <X size={14} className="text-warn" style={{ stroke: "var(--warn)", strokeWidth: 3 }} />
-            </button>
           </div>
         </div>
         <div className="modular-block-content">
