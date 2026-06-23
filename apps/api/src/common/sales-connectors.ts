@@ -5,6 +5,7 @@ import { syncSalesLeadsFromConfiguredGoogleSheet, syncSalesRecordsFromConfigured
 import { encrypt, decrypt } from "./crypto-helper";
 import axios from "axios";
 import { randomUUID } from "node:crypto";
+import { recycleThroughPipeline } from "./pipeline-recycle.helper";
 
 export interface SalesSourceConnector {
   readonly sourceKey: string;
@@ -377,6 +378,11 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
         await this.prisma.salesLead.createMany({ data: chunk });
       }
 
+      // Recycle fetched leads through the data cleaning pipeline
+      for (const lead of leads) {
+        void recycleThroughPipeline(tenantId, "salesforce", lead);
+      }
+
       return leads.length;
     } catch (error) {
       this.logger.error(`Failed to sync Salesforce leads: ${error instanceof Error ? error.message : String(error)}`);
@@ -471,6 +477,11 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
           await tx.salesRecordCategory.createMany({ data: chunk });
         }
       });
+
+      // Recycle fetched opportunities through the data cleaning pipeline
+      for (const opp of opportunities) {
+        void recycleThroughPipeline(tenantId, "salesforce", opp);
+      }
 
       return {
         recordCount: opportunities.length,

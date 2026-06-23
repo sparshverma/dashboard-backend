@@ -512,12 +512,6 @@ export function OnboardingWizard() {
       if (salesSource === "google-sheets" && !salesGoogleSheetsLink.trim()) {
         return "Paste your Google Sheets link to continue.";
       }
-      if (!salesValueEstimate.trim()) {
-        return "Choose a value estimate tier.";
-      }
-      if (!["new", "contacted", "qualified", "won", "lost"].includes(salesStatus)) {
-        return "Sales status is invalid.";
-      }
     }
 
     if (step === "hiring-required") {
@@ -991,34 +985,6 @@ export function OnboardingWizard() {
                     />
                   </label>
                 )}
-
-                <GlassDropdown
-                  label="Value estimate"
-                  helperText="Pick a rough tier rather than typing an exact amount."
-                  value={salesValueEstimate}
-                  options={[
-                    { value: "low", label: "Low", description: "Smaller opportunities or early-stage leads." },
-                    { value: "mid", label: "Mid", description: "Typical deals with moderate expected value." },
-                    { value: "high", label: "High", description: "Larger opportunities that are worth tracking closely." },
-                  ]}
-                  placeholder="Choose a tier"
-                  onChange={setSalesValueEstimate}
-                />
-
-                <GlassDropdown
-                  label="Status"
-                  helperText="How should new sales records start in the pipeline?"
-                  value={salesStatus}
-                  options={[
-                    { value: "new", label: "New", description: "Freshly imported and not yet worked." },
-                    { value: "contacted", label: "Contacted", description: "Someone already reached out." },
-                    { value: "qualified", label: "Qualified", description: "Confirmed as a real opportunity." },
-                    { value: "won", label: "Won", description: "Already closed successfully." },
-                    { value: "lost", label: "Lost", description: "Closed without a win." },
-                  ]}
-                  placeholder="Choose a status"
-                  onChange={setSalesStatus}
-                />
               </div>
             </div>
           )}

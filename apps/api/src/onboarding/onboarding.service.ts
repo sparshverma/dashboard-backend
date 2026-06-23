@@ -6,7 +6,7 @@ import { OnboardingProvisioningResult, OnboardingProvisioningService } from "./o
 type PluginScope = "sales" | "hiring" | "both";
 
 const SALES_STATUSES = new Set(["new", "contacted", "qualified", "won", "lost"]);
-const SALES_SOURCES = new Set(["crm", "csv", "csv-excel", "webhook", "google-sheets"]);
+const SALES_SOURCES = new Set(["crm", "csv", "csv-excel", "webhook", "google-sheets", "salesforce", "hubspot"]);
 const HIRING_STAGES = new Set(["applied", "screening", "interview", "offer", "hired", "rejected"]);
 
 type StepResponseRecord = {
@@ -304,12 +304,12 @@ export class OnboardingService {
         this.assertNonEmptyString(payload.source, "source");
 
         const source = String(payload.source || "");
-        if (source === "crm" || source === "webhook") {
+        if (source === "crm" || source === "webhook" || source === "salesforce" || source === "hubspot") {
           this.assertNonEmptyString(payload.externalId, "externalId");
         }
 
         if (!SALES_SOURCES.has(source)) {
-          throw new BadRequestException("source must be crm, csv, csv-excel, webhook, or google-sheets");
+          throw new BadRequestException("source must be crm, csv, csv-excel, webhook, google-sheets, salesforce, or hubspot");
         }
 
         if (source === "google-sheets") {

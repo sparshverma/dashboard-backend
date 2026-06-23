@@ -1,9 +1,10 @@
-import { Controller, Get, Query, Res, Req, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Query, Res, Req, BadRequestException, Logger } from "@nestjs/common";
 import { Request, Response } from "express";
 import { PrismaService } from "../prisma/prisma.service";
 import { encrypt } from "./crypto-helper";
 import axios from "axios";
 import * as crypto from "node:crypto";
+import { SalesforceSalesConnector } from "./sales-connectors";
 
 // ── PKCE Helpers ──────────────────────────────────────────────────────
 
@@ -26,10 +27,14 @@ function computeCodeChallenge(verifier: string): string {
 
 @Controller("integrations")
 export class OAuthController {
+  private readonly logger = new Logger(OAuthController.name);
   /** Short-lived store mapping OAuth state nonces to tenantId + PKCE code verifier. */
   private readonly oauthStateStore = new Map<string, OAuthStateEntry>();
 
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly salesforce: SalesforceSalesConnector,
+  ) { }
 
   /** Remove expired entries from the OAuth state store. */
   private purgeExpiredOAuthStates(): void {
@@ -247,6 +252,7 @@ export class OAuthController {
         expiresAt.setHours(expiresAt.getHours() + 2);
       }
 
+
       await this.prisma.integrationCredential.upsert({
         where: {
           tenantId_provider: {
@@ -266,6 +272,15 @@ export class OAuthController {
           refreshToken: refresh_token ? encrypt(JSON.stringify({ token: refresh_token, instanceUrl: instance_url })) : undefined,
           expiresAt,
         },
+      });
+
+      // Trigger Salesforce lead and opportunity extraction asynchronously in the background.
+      this.logger.log(`Salesforce successfully connected for tenant ${tenantId}. Kicking off data extraction and cleaning pipeline...`);
+      void this.salesforce.refresh(tenantId).catch((err) => {
+        this.logger.error(`Initial Salesforce lead extraction failed for tenant ${tenantId}: ${err instanceof Error ? err.message : String(err)}`);
+      });
+      void this.salesforce.refreshRecords(tenantId).catch((err) => {
+        this.logger.error(`Initial Salesforce record/opportunity extraction failed for tenant ${tenantId}: ${err instanceof Error ? err.message : String(err)}`);
       });
 
       const origin = req.get("origin") || req.get("referer");
