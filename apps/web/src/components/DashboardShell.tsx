@@ -8,6 +8,7 @@ import {
   BarChart3,
   Building2,
   ChevronDown,
+  ChevronRight,
   Handshake,
   LayoutDashboard,
   Moon,
