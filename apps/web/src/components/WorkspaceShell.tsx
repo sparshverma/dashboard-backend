@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch } from "lucide-react";
+import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
@@ -54,6 +54,21 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     return "/";
   }, [pathname]);
 
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("zitboard-sidebar-collapsed");
+    if (saved === "true") {
+      setCollapsed(true);
+    }
+  }, []);
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("zitboard-sidebar-collapsed", String(next));
+  };
+
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
@@ -63,11 +78,21 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
   return (
     <div className="dashboard-root">
-      <aside className="dashboard-sidebar">
-        <Link href="/" className="sidebar-logo" aria-label="Go to dashboard home">
-          <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={44} height={44} priority />
-          <span>ZitBoard</span>
-        </Link>
+      <aside className={`dashboard-sidebar ${collapsed ? "collapsed" : ""}`}>
+        <div className="sidebar-header">
+          <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
+            <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={38} height={38} priority />
+            {!collapsed && <span className="sidebar-logo-text">ZitBoard</span>}
+          </Link>
+          <button
+            type="button"
+            className="sidebar-collapse-toggle"
+            onClick={toggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
 
         <nav className="sidebar-nav" aria-label="Workspace sections">
           <div className="sidebar-nav-group">
@@ -93,9 +118,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card">
-          <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Toggle theme">
-            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: "center" }}>
+          <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Toggle theme" style={{ width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 }}>
+            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
         </div>
       </aside>

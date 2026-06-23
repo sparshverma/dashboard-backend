@@ -8,9 +8,12 @@ import {
   BarChart3,
   Building2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Handshake,
   LayoutDashboard,
+  Moon,
+  Sun,
   UserSearch,
   UsersRound,
 } from "lucide-react";
@@ -67,6 +70,25 @@ export function DashboardShell() {
     document.documentElement.setAttribute("data-theme", next);
   };
 
+  /* ── Collapsible Sidebar ── */
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("zitboard-sidebar-collapsed");
+    if (saved === "true") {
+      setCollapsed(true);
+    }
+  }, []);
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("zitboard-sidebar-collapsed", String(next));
+    if (next) {
+      setAnalyticsOpen(false);
+    }
+  };
+
   /* ── Data ── */
   const pathname = usePathname();
   const [activePanel, setActivePanel] = useState<"home" | "sales-analytics" | "hiring-analytics" | "organization">("home");
@@ -85,12 +107,21 @@ export function DashboardShell() {
   /* ── Render ── */
   return (
     <div className="dashboard-root">
-      {/* ── Sidebar ── */}
-      <aside className="dashboard-sidebar">
-        <a href="https://www.zitboard.dev" className="sidebar-logo" aria-label="Go to ZitBoard home">
-          <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={44} height={44} priority />
-          <span>ZitBoard</span>
-        </a>
+      <aside className={`dashboard-sidebar ${collapsed ? "collapsed" : ""}`}>
+        <div className="sidebar-header">
+          <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
+            <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={38} height={38} priority />
+            {!collapsed && <span className="sidebar-logo-text">ZitBoard</span>}
+          </Link>
+          <button
+            type="button"
+            className="sidebar-collapse-toggle"
+            onClick={toggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
 
         <nav className="sidebar-nav" aria-label="Dashboard sections">
           <div className="sidebar-nav-group">
@@ -110,20 +141,22 @@ export function DashboardShell() {
               );
             })}
 
-            <button
-              type="button"
-              className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
-              onClick={() => setAnalyticsOpen((open) => !open)}
-              aria-controls="analytics-branch-menu"
-            >
-              <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
-              <span className="sidebar-link-label">Analytics</span>
-              <span className="sidebar-link-caret" aria-hidden="true">
-                {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRight size={16} strokeWidth={2.1} />}
-              </span>
-            </button>
+            {!collapsed && (
+              <button
+                type="button"
+                className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
+                onClick={() => setAnalyticsOpen((open) => !open)}
+                aria-controls="analytics-branch-menu"
+              >
+                <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
+                <span className="sidebar-link-label">Analytics</span>
+                <span className="sidebar-link-caret" aria-hidden="true">
+                  {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRight size={16} strokeWidth={2.1} />}
+                </span>
+              </button>
+            )}
 
-            {analyticsOpen && (
+            {!collapsed && analyticsOpen && (
               <div className="sidebar-submenu" id="analytics-branch-menu" role="group" aria-label="Analytics branches">
                 <button
                   type="button"
@@ -167,9 +200,9 @@ export function DashboardShell() {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card">
-          <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
-            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        <div className="sidebar-footer-card" style={{ display: "flex", justifyContent: "center" }}>
+          <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme" style={{ width: "42px", height: "42px", padding: 0, borderRadius: "50%", flexShrink: 0 }}>
+            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
         </div>
       </aside>
