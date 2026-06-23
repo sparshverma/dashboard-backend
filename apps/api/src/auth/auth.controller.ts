@@ -367,7 +367,7 @@ export class AuthController {
   }
 
   @Get("me")
-  me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
+  async me(@Req() req: TenantRequest, @Headers("authorization") authorization?: string) {
     const cookieHeader = req.headers.cookie;
     const hasCookies = !!cookieHeader;
     const hasAuthHeader = !!authorization;
