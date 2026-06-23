@@ -15,8 +15,8 @@ import {
   Sun,
   UserSearch,
   UsersRound,
-  PanelLeftClose,
-  PanelLeftOpen,
+  SidebarClose,
+  SidebarOpen,
 } from "lucide-react";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
@@ -118,9 +118,9 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <PanelLeftOpen size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <SidebarOpen size={18} strokeWidth={2.5} />
             ) : (
-              <PanelLeftClose size={18} strokeWidth={2.5} style={{ color: "var(--ink)" }} />
+              <SidebarClose size={18} strokeWidth={2.5} />
             )}
           </button>
         </div>
