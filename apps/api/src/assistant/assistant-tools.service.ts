@@ -32,6 +32,8 @@ export class AssistantToolsService {
         return this.queryApplicants(tenantId, args, maxRows);
       case "search_knowledge_base":
         return this.searchKnowledgeBase(tenantId, args);
+      case "query_integration_status":
+        return this.queryIntegrationStatus(tenantId);
       default:
         return { error: `Unknown tool: ${String(toolName)}` };
     }
@@ -260,5 +262,32 @@ export class AssistantToolsService {
     } catch (err) {
       return { error: `Failed to search company context: ${err instanceof Error ? err.message : String(err)}` };
     }
+  }
+
+  async queryIntegrationStatus(tenantId: string) {
+    const [credentials, onboarding] = await Promise.all([
+      this.prisma.integrationCredential.findMany({
+        where: { tenantId },
+        select: { provider: true, expiresAt: true },
+      }),
+      this.prisma.onboardingSession.findUnique({
+        where: { tenantId },
+        select: { pluginScope: true, answers: true, currentStep: true },
+      }),
+    ]);
+
+    const answers = onboarding?.answers as Record<string, any> | null;
+    const salesConfig = answers?.["sales-required"];
+    const hiringConfig = answers?.["hiring-required"];
+
+    return {
+      connectedIntegrations: credentials.map(c => ({
+        provider: c.provider,
+        expired: new Date() >= new Date(c.expiresAt),
+      })),
+      onboardingScope: onboarding?.pluginScope || null,
+      configuredSalesSource: salesConfig?.source || null,
+      configuredHiringSource: hiringConfig?.source || null,
+    };
   }
 }

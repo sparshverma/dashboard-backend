@@ -170,6 +170,8 @@ const DEFAULT_ONBOARDING_INTEGRATIONS: OnboardingIntegrationsDraft = {
 };
 
 const SALES_SOURCE_OPTIONS = [
+  { value: "salesforce", label: "Salesforce" },
+  { value: "hubspot", label: "HubSpot" },
   { value: "crm", label: "CRM" },
   { value: "csv-excel", label: "CSV or Excel" },
   { value: "webhook", label: "Webhook" },
@@ -401,6 +403,12 @@ export function ProfileWorkspace() {
   const router = useRouter();
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [crmStatus, setCrmStatus] = useState<Record<string, boolean>>({
+    salesforce: false,
+    hubspot: false,
+  });
+  const [checkingCrm, setCheckingCrm] = useState(false);
 
   async function loadInitial() {
     setLoading(true);
@@ -431,6 +439,27 @@ export function ProfileWorkspace() {
       const org = organizationRes.ok ? (await organizationRes.json()) as OrganizationResponse : null;
       const workspaceDetails = extractWorkspaceDetails(onboarding);
 
+      if (me?.tenantId) {
+        setTenantId(me.tenantId);
+        setCheckingCrm(true);
+        try {
+          const [sfRes, hsRes] = await Promise.all([
+            fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${me.tenantId}&provider=salesforce`, {}),
+            fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${me.tenantId}&provider=hubspot`, {}),
+          ]);
+          const sfData = sfRes.ok ? await sfRes.json() : null;
+          const hsData = hsRes.ok ? await hsRes.json() : null;
+          setCrmStatus({
+            salesforce: !!sfData?.connected,
+            hubspot: !!hsData?.connected,
+          });
+        } catch (crmErr) {
+          console.error("Failed to load connection status:", crmErr);
+        } finally {
+          setCheckingCrm(false);
+        }
+      }
+
       setOrganization(org);
       setOnboardingStatus(onboarding);
       setOnboardingIntegrations(extractOnboardingIntegrations(onboarding));
@@ -457,6 +486,27 @@ export function ProfileWorkspace() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const querySyncSource = params.get("syncSource");
+      const queryStatus = params.get("status");
+      const queryMessage = params.get("message");
+      if (querySyncSource && queryStatus) {
+        if (queryStatus === "success") {
+          setBannerMessage(`Successfully connected ${querySyncSource === "salesforce" ? "Salesforce" : "HubSpot"}!`);
+          setCrmStatus((prev) => ({ ...prev, [querySyncSource]: true }));
+          const cleanUrl = window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+        } else if (queryStatus === "error") {
+          setError(queryMessage || `Failed to connect ${querySyncSource || "provider"}`);
+          const cleanUrl = window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+        }
+      }
+    }
+  }, []);
 
   useEffect(() => {
     void loadInitial();
@@ -873,7 +923,13 @@ export function ProfileWorkspace() {
               : 0,
         };
 
-        if (salesSource === "google-sheets") {
+        if (salesSource === "salesforce" || salesSource === "hubspot") {
+          if (!crmStatus[salesSource]) {
+            throw new Error(`Please connect your ${salesSource === "salesforce" ? "Salesforce" : "HubSpot"} account first.`);
+          }
+          salesPayload.externalId = salesSource;
+          salesPayload.googleSheetsLink = "";
+        } else if (salesSource === "google-sheets") {
           const salesGoogleSheetsLink = onboardingIntegrations.salesGoogleSheetsLink.trim() || previousSalesGoogleSheetsLink;
           if (!salesGoogleSheetsLink) {
             throw new Error("Sales Google Sheets link is required for the selected sales source.");
@@ -1250,6 +1306,65 @@ export function ProfileWorkspace() {
                   ))}
                 </select>
               </label>
+
+              {(onboardingIntegrations.salesSource === "salesforce" || onboardingIntegrations.salesSource === "hubspot") && (
+                <div className="account-crm-connection-status" style={{
+                  marginTop: "1rem",
+                  padding: "1rem",
+                  borderRadius: "8px",
+                  backgroundColor: "rgba(255, 255, 255, 0.03)",
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "1rem"
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    {onboardingIntegrations.salesSource === "salesforce" ? (
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="#00A1E0" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19.1 11.2c-.3 0-.6.1-.8.2C17.6 9.2 15.5 8 13.1 8c-2.8 0-5.1 1.7-6 4.1-.3-.1-.6-.2-.9-.2-2.1 0-3.8 1.7-3.8 3.8s1.7 3.8 3.8 3.8h12.9c2 0 3.7-1.7 3.7-3.7-.1-2.1-1.7-3.8-3.7-3.8z" />
+                      </svg>
+                    ) : (
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="#FF7A59" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21.4 11.6c-.6 0-1.1.4-1.3.9l-2.4-.7c0-.2.1-.5.1-.8 0-2.4-2-4.4-4.4-4.4S9 8.6 9 11c0 .6.1 1.1.4 1.6l-1.5 2.1c-.5-.4-1.2-.6-1.9-.6-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3c0-.3 0-.6-.1-.9l1.5-2.1c.5.3 1.1.5 1.7.5 1 0 1.9-.5 2.5-1.2l2.4.7c0 .2-.1.5-.1.8 0 2.4 2 4.4 4.4 4.4s4.4-2 4.4-4.4-2-4.2-4.4-4.2zm-12.4 7c0-.6.4-1 1-1s1 .4 1 1-.4 1-1 1-1-.4-1-1zm4.4-7.6c0-1.3 1.1-2.4 2.4-2.4s2.4 1.1 2.4 2.4-1.1 2.4-2.4 2.4-2.4-1.1-2.4-2.4zm8 3.6c0 1.3-1.1 2.4-2.4 2.4s-2.4-1.1-2.4-2.4 1.1-2.4 2.4-2.4 2.4 1.1 2.4 2.4z"/>
+                      </svg>
+                    )}
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 600, color: "#FFFFFF" }}>
+                        {onboardingIntegrations.salesSource === "salesforce" ? "Salesforce" : "HubSpot"}
+                      </h4>
+                      <p style={{ margin: 0, fontSize: "0.8rem", color: crmStatus[onboardingIntegrations.salesSource] ? "#10B981" : "#9CA3AF" }}>
+                        {checkingCrm ? "Checking status..." : crmStatus[onboardingIntegrations.salesSource] ? "Connected" : "Not connected"}
+                      </p>
+                    </div>
+                  </div>
+                  {!checkingCrm && (
+                    crmStatus[onboardingIntegrations.salesSource] ? (
+                      <span style={{ color: "#10B981", fontSize: "0.85rem", fontWeight: 600 }}>Active</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!tenantId) return;
+                          window.location.href = `${API_BASE}/integrations/${onboardingIntegrations.salesSource}/authorize?tenantId=${tenantId}&redirectPath=/billing`;
+                        }}
+                        style={{
+                          padding: "0.5rem 1rem",
+                          borderRadius: "6px",
+                          border: "none",
+                          fontSize: "0.85rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          backgroundColor: onboardingIntegrations.salesSource === "salesforce" ? "#00A1E0" : "#FF7A59",
+                          color: "#FFFFFF",
+                        }}
+                      >
+                        Connect
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
 
               {showSalesGoogleSheetsLink && (
                 <label className="account-field">

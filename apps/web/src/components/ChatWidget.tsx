@@ -187,7 +187,7 @@ export function ChatWidget({ alwaysShow = false }: { alwaysShow?: boolean }) {
       <button
         className="chat-widget-bubble"
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Close assistant" : "Open data assistant"}
+        aria-label={open ? "Close Zit" : "Open Zit"}
         aria-expanded={open ? "true" : "false"}
       >
         {open ? (
@@ -203,11 +203,11 @@ export function ChatWidget({ alwaysShow = false }: { alwaysShow?: boolean }) {
       </button>
 
       {open && (
-        <div className="chat-widget-panel" role="dialog" aria-label="Data Assistant" aria-modal="false">
+        <div className="chat-widget-panel" role="dialog" aria-label="Zit" aria-modal="false">
           <div className="chat-widget-header">
             <span className="chat-widget-title">
               <span className="chat-widget-title-dot" aria-hidden="true" />
-              {view === "history" ? "Chat History" : "Data Assistant"}
+              {view === "history" ? "Chat History" : "Zit"}
             </span>
             <div className="chat-widget-header-actions">
               {view === "chat" ? (

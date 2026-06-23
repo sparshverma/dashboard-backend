@@ -6,7 +6,8 @@ export type ToolName =
   | "query_monthly_sales"
   | "query_hiring_summary"
   | "query_applicants"
-  | "search_knowledge_base";
+  | "search_knowledge_base"
+  | "query_integration_status";
 
 export type ToolFilters = {
   dateFrom?: string;

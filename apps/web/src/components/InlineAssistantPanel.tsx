@@ -169,11 +169,11 @@ export function InlineAssistantPanel() {
   };
 
   return (
-    <section className="inline-assistant" aria-label="Data Assistant">
+    <section className="inline-assistant" aria-label="Zit">
       <div className="inline-assistant__header">
         <span className="inline-assistant__title">
           <span className="chat-widget-title-dot" aria-hidden="true" />
-          {view === "history" ? "Chat History" : "Data Assistant"}
+          {view === "history" ? "Chat History" : "Zit"}
         </span>
         <div className="chat-widget-header-actions">
           {view === "chat" ? (

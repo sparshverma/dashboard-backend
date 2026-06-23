@@ -12,6 +12,7 @@ interface OAuthStateEntry {
   tenantId: string;
   codeVerifier: string;
   expiresAt: number;
+  redirectPath?: string;
 }
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -51,6 +52,7 @@ export class OAuthController {
   @Get("hubspot/authorize")
   async authorizeHubspot(
     @Query("tenantId") tenantId: string,
+    @Query("redirectPath") redirectPath: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -66,11 +68,13 @@ export class OAuthController {
     const redirectUri = process.env.HUBSPOT_REDIRECT_URL || defaultRedirect;
     const scopes = "crm.objects.deals.read crm.objects.contacts.read oauth";
 
+    const state = redirectPath ? `${tenantId}:${redirectPath}` : tenantId;
+
     const authorizationUrl = `https://app.hubspot.com/oauth/authorize?` + new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       scope: scopes,
-      state: tenantId,
+      state: state,
     });
 
     return res.redirect(authorizationUrl);
@@ -79,13 +83,17 @@ export class OAuthController {
   @Get("hubspot/callback")
   async hubspotCallback(
     @Query("code") code: string,
-    @Query("state") tenantId: string,
+    @Query("state") state: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (!code || !tenantId) {
+    if (!code || !state) {
       throw new BadRequestException("Missing code or state context");
     }
+
+    const parts = state.split(":");
+    const tenantId = parts[0];
+    const redirectPath = parts[1] || "/onboarding/setup";
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -139,7 +147,7 @@ export class OAuthController {
       }
       const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
 
-      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=hubspot&status=success`);
+      return res.redirect(`${frontendUrl}${redirectPath}?syncSource=hubspot&status=success`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       const origin = req.get("origin") || req.get("referer");
@@ -149,7 +157,7 @@ export class OAuthController {
       }
       const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
 
-      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=hubspot&status=error&message=${encodeURIComponent(msg)}`);
+      return res.redirect(`${frontendUrl}${redirectPath}?syncSource=hubspot&status=error&message=${encodeURIComponent(msg)}`);
     }
   }
 
@@ -158,6 +166,7 @@ export class OAuthController {
   @Get("salesforce/authorize")
   async authorizeSalesforce(
     @Query("tenantId") tenantId: string,
+    @Query("redirectPath") redirectPath: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -184,6 +193,7 @@ export class OAuthController {
       tenantId,
       codeVerifier,
       expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
+      redirectPath,
     });
 
     const authorizationUrl = `https://login.salesforce.com/services/oauth2/authorize?` + new URLSearchParams({
@@ -221,7 +231,7 @@ export class OAuthController {
       throw new BadRequestException("OAuth session expired. Please try connecting Salesforce again.");
     }
 
-    const { tenantId, codeVerifier } = stateEntry;
+    const { tenantId, codeVerifier, redirectPath } = stateEntry;
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -290,7 +300,8 @@ export class OAuthController {
       }
       const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
 
-      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=salesforce&status=success`);
+      const targetRedirect = redirectPath || "/onboarding/setup";
+      return res.redirect(`${frontendUrl}${targetRedirect}?syncSource=salesforce&status=success`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       const origin = req.get("origin") || req.get("referer");
@@ -300,7 +311,8 @@ export class OAuthController {
       }
       const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
 
-      return res.redirect(`${frontendUrl}/onboarding/setup?syncSource=salesforce&status=error&message=${encodeURIComponent(msg)}`);
+      const targetRedirect = redirectPath || "/onboarding/setup";
+      return res.redirect(`${frontendUrl}${targetRedirect}?syncSource=salesforce&status=error&message=${encodeURIComponent(msg)}`);
     }
   }
 
