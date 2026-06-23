@@ -4,7 +4,7 @@ import type { AuthService } from "./auth.service";
 import type { TenantRequest } from "../common/tenant-context";
 
 describe("AuthController", () => {
-  type AuthServiceMock = Pick<AuthService, "devLogin" | "loginWithSupabaseToken" | "refresh" | "validate">;
+  type AuthServiceMock = Pick<AuthService, "devLogin" | "loginWithSupabaseToken" | "refresh" | "validate" | "getFreshUser">;
   const originalNodeEnv = process.env.NODE_ENV;
   const originalSessionCookieDomain = process.env.SESSION_COOKIE_DOMAIN;
 
@@ -13,6 +13,7 @@ describe("AuthController", () => {
     loginWithSupabaseToken: jest.fn(),
     refresh: jest.fn(),
     validate: jest.fn(),
+    getFreshUser: jest.fn(),
   } as unknown as jest.Mocked<AuthServiceMock>;
 
   const mailMock = {
@@ -187,7 +188,7 @@ describe("AuthController", () => {
     expect(response.status).toHaveBeenCalledWith(200);
   });
 
-  it("accepts legacy access cookie names for /auth/me", () => {
+  it("accepts legacy access cookie names for /auth/me", async () => {
     const request = {
       headers: {
         cookie: "access_token=legacy-access-token",
@@ -204,7 +205,12 @@ describe("AuthController", () => {
       tokenType: "access",
     });
 
-    const payload = controller.me(request);
+    (authMock.getFreshUser as jest.Mock).mockResolvedValue({
+      fullName: "Legacy User",
+      profilePhoto: null,
+    });
+
+    const payload = await controller.me(request);
 
     expect(authMock.validate).toHaveBeenCalledWith("legacy-access-token", "access");
     expect(payload.tenantId).toBe("tenant-legacy");
