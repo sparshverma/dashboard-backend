@@ -5518,14 +5518,88 @@ button {
   border-radius: 16px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
   padding: 1.25rem;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+              box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+              border-color 0.25s ease,
+              opacity 0.2s ease;
   overflow: visible;
   position: relative;
+  will-change: transform;
+  user-select: none;
 }
 
-.modular-block:hover {
+.modular-block:hover:not(.is-dragging):not(.is-displaced) {
   transform: translateY(-2px);
   box-shadow: 0 16px 36px rgba(15, 23, 42, 0.08);
+}
+
+/* ── Drag handle indicator on hover ── */
+
+.modular-block-header:active {
+  cursor: grabbing;
+}
+
+/* ── Long-press activation pulse ── */
+.modular-block.long-press-active {
+  animation: longPressPulse 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes longPressPulse {
+  0% { box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04); }
+  50% { box-shadow: 0 0 0 4px rgba(3, 98, 76, 0.25), 0 16px 40px rgba(15, 23, 42, 0.12); }
+  100% { box-shadow: 0 0 0 2px rgba(3, 98, 76, 0.4), 0 24px 52px rgba(15, 23, 42, 0.16); }
+}
+
+/* ── Actively dragged block (Sales accent) ── */
+.modular-block.is-dragging {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  transform: scale(1.03) rotate(0.8deg) !important;
+  box-shadow:
+    0 0 0 2px rgba(3, 98, 76, 0.5),
+    0 32px 64px rgba(15, 23, 42, 0.22),
+    0 8px 24px rgba(3, 98, 76, 0.18);
+  border-color: rgba(3, 98, 76, 0.4);
+  opacity: 0.97;
+  backdrop-filter: blur(2px);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+/* Hiring section drag accent (purple) */
+.modular-block.is-dragging.is-hiring {
+  box-shadow:
+    0 0 0 2px rgba(139, 92, 246, 0.5),
+    0 32px 64px rgba(15, 23, 42, 0.22),
+    0 8px 24px rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.4);
+}
+
+/* ── Placeholder where the card will land ── */
+.modular-block-placeholder {
+  border-radius: 16px;
+  border: 2px dashed rgba(3, 98, 76, 0.35);
+  background: rgba(3, 98, 76, 0.04);
+  min-height: 60px;
+  transition: height 0.2s ease, opacity 0.2s ease;
+  flex-shrink: 0;
+}
+
+.modular-block-placeholder.is-hiring {
+  border-color: rgba(139, 92, 246, 0.35);
+  background: rgba(139, 92, 246, 0.04);
+}
+
+/* ── Displacement transitions for neighbors ── */
+.modular-block.is-displaced {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+
+/* ── Drop zone forbidden indicator ── */
+.modular-section.drop-forbidden {
+  outline: 2px dashed rgba(239, 68, 68, 0.3);
+  outline-offset: 4px;
+  border-radius: 16px;
 }
 
 .modular-block-header {
@@ -5535,6 +5609,7 @@ button {
   padding-bottom: 0.8rem;
   border-bottom: 1px solid var(--line);
   margin-bottom: 1rem;
+  cursor: grab;
 }
 
 .modular-block-header h3 {
@@ -6185,5 +6260,60 @@ button {
   width: 100%;
   height: 220px;
   position: relative;
+}
+
+/* ── Source badge on Sales blocks ── */
+.sales-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 20px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.sales-source-badge.badge-crm {
+  background: rgba(0, 161, 224, 0.12);
+  color: #0098d0;
+  border: 1px solid rgba(0, 161, 224, 0.25);
+}
+
+.sales-source-badge.badge-transactional {
+  background: rgba(3, 98, 76, 0.1);
+  color: var(--accent);
+  border: 1px solid rgba(3, 98, 76, 0.2);
+}
+
+/* ── Drag handle grip icon ── */
+.drag-handle-grip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 0.45rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  cursor: grab;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.modular-block:hover .drag-handle-grip {
+  opacity: 0.45;
+}
+
+.modular-block:hover .drag-handle-grip:hover {
+  opacity: 0.85;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.drag-handle-grip span {
+  display: block;
+  width: 14px;
+  height: 2px;
+  background: var(--ink);
+  border-radius: 2px;
 }
 
