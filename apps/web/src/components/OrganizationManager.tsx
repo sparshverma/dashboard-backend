@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { API_BASE, fetchWithAuth } from "../lib/auth";
+import { CustomSelect } from "./CustomSelect";
 
 type Member = {
   id: string;
@@ -18,6 +19,12 @@ type OrgInfo = {
   createdAt?: string;
   members: Member[];
 };
+
+const ROLE_OPTIONS = [
+  { value: "member", label: "Member" },
+  { value: "admin", label: "Admin" },
+  { value: "owner", label: "Owner" },
+];
 
 function MemberAvatar({ name }: { name: string }) {
   const parts = name.trim().split(" ").filter(Boolean);
@@ -201,7 +208,7 @@ export function OrganizationManager() {
           ) : (
             <div className="org-name-row">
               <h1 className="org-name">{org?.name}</h1>
-              <button className="org-edit-btn" onClick={() => setEditingName(true)} aria-label="Edit organization name">
+              <button className="org-edit-link-icon" onClick={() => setEditingName(true)} aria-label="Edit organization name">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -315,16 +322,11 @@ export function OrganizationManager() {
                     <strong>{m.fullName || "—"}</strong>
                     <span>{m.email}</span>
                   </div>
-                  <select
+                  <CustomSelect
                     value={m.role}
-                    onChange={(e) => void updateRole(m.id, e.target.value)}
-                    className="org-role-select"
-                    aria-label={`Role for ${m.fullName}`}
-                  >
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                    <option value="owner">Owner</option>
-                  </select>
+                    options={ROLE_OPTIONS}
+                    onChange={(val) => void updateRole(m.id, val)}
+                  />
                   <button
                     className="org-remove-btn"
                     onClick={() => void removeMember(m.id)}
