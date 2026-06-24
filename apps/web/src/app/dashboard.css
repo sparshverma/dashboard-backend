@@ -6868,7 +6868,15 @@ button {
 /* ── Remove block button hover behavior ── */
 .remove-block-btn {
   opacity: 0 !important;
-  transition: opacity 0.15s ease;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted, #64748b) !important;
+  transition: opacity 0.15s ease, color 0.15s ease;
 }
 
 .modular-block:hover .remove-block-btn {
@@ -6877,8 +6885,8 @@ button {
 
 .modular-block:hover .remove-block-btn:hover:not(:disabled) {
   opacity: 1 !important;
-  background: rgba(239, 68, 68, 0.12);
-  border-radius: 4px;
+  background: none !important;
+  color: var(--warn, #ef4444) !important;
 }
 
 /* ── Custom Select, Timezone Select & Invite Modal Styles ── */
