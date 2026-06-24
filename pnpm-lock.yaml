@@ -40,6 +40,9 @@ importers:
       class-validator:
         specifier: ^0.14.1
         version: 0.14.4
+      express:
+        specifier: ^4.21.2
+        version: 4.22.1
       googleapis:
         specifier: ^144.0.0
         version: 144.0.0

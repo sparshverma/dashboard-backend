@@ -491,7 +491,7 @@ export class OAuthController {
             answers: {
               ...answers,
               "sales-required": salesPayload,
-            },
+            } as any,
           },
         });
 
@@ -503,12 +503,12 @@ export class OAuthController {
             },
           },
           update: {
-            payload: salesPayload,
+            payload: salesPayload as any,
           },
           create: {
             sessionId: session.id,
             stepKey: "sales-required",
-            payload: salesPayload,
+            payload: salesPayload as any,
           },
         });
       }
