@@ -55,6 +55,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          NODE_OPTIONS: --dns-result-order=ipv4first
         run: |
           cd apps/api
           npm install -g pnpm
@@ -69,6 +70,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          NODE_OPTIONS: --dns-result-order=ipv4first
         run: |
           cd apps/api
           export DIRECT_URL="${DIRECT_URL:-${DATABASE_URL}}"
