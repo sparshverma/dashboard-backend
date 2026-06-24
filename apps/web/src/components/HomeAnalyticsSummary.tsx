@@ -1516,6 +1516,7 @@ export function HomeAnalyticsSummary() {
             >
               <XMarkIcon width={14} height={14} strokeWidth={2.2} />
             </button>
+          </div>
         </div>
         <div className="modular-block-content">
           {renderContent(blockId)}
