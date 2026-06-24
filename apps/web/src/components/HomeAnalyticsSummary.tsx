@@ -485,7 +485,7 @@ export function HomeAnalyticsSummary() {
         persistBlocks(otherSection, otherBlocks.filter(id => id !== "task-list"));
       }
     }
-    persistBlocks(section, [...blocks, blockId]);
+    persistBlocks(section, [blockId, ...blocks]);
   }, [salesBlocks, hiringBlocks, persistBlocks]);
 
   function moveTaskBlock(from: "sales" | "hiring", to: "sales" | "hiring", id: string) {

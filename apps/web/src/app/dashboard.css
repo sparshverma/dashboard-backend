@@ -7001,9 +7001,7 @@ button {
   z-index: 200;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
+  background: var(--card-bg) !important;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);
   padding: 0.35rem;
   display: grid;
@@ -7022,7 +7020,7 @@ button {
 }
 
 [data-theme="dark"] .custom-select-menu {
-  background: rgba(15, 23, 42, 0) !important;
+  background: rgba(15, 23, 42, 0.95) !important;
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
   backdrop-filter: blur(16px) saturate(180%) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
