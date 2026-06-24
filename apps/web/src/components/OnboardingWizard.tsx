@@ -300,6 +300,41 @@ export function OnboardingWizard() {
   const [tenantId, setTenantId] = useState<string | undefined>(undefined);
   const [crmConnected, setCrmConnected] = useState(false);
   const [checkingConnection, setCheckingConnection] = useState(false);
+  const [crmStatus, setCrmStatus] = useState<Record<string, boolean>>({
+    salesforce: false,
+    hubspot: false,
+  });
+  const [disconnecting, setDisconnecting] = useState<string | null>(null);
+
+  async function handleDisconnectCrm(provider: string) {
+    if (!tenantId) return;
+    if (!window.confirm(`Are you sure you want to disconnect ${provider === "salesforce" ? "Salesforce" : "HubSpot"}? This will permanently delete all synchronized leads and records.`)) {
+      return;
+    }
+
+    setDisconnecting(provider);
+    try {
+      const res = await fetchWithAuth(`${API_BASE}/integrations/disconnect?tenantId=${tenantId}&provider=${provider}`, {
+        method: "DELETE",
+      }, tenantId);
+
+      if (!res.ok) {
+        throw new Error(`Failed to disconnect ${provider}`);
+      }
+
+      setCrmStatus((current) => ({
+        ...current,
+        [provider]: false,
+      }));
+      if (salesSource === provider) {
+        setCrmConnected(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Disconnect failed");
+    } finally {
+      setDisconnecting(null);
+    }
+  }
 
   const searchParams = useSearchParams();
   const querySyncSource = searchParams.get("syncSource");
@@ -318,12 +353,34 @@ export function OnboardingWizard() {
   const currentStep = steps[currentStepIndex] || "plugin-selection";
 
   useEffect(() => {
-    if (querySyncSource && queryStatus) {
+    if (querySyncSource && queryStatus && tenantId) {
       if (queryStatus === "success") {
         setSalesSource(querySyncSource || "salesforce");
-        setCrmConnected(true);
-        const cleanUrl = window.location.pathname;
-        window.history.replaceState({}, document.title, cleanUrl);
+        
+        // Start sync loading animation
+        setCompletionPhase("launching");
+        setProgressPct(10);
+        
+        fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/sales`, { method: "POST" }, tenantId)
+          .then((res) => {
+            if (!res.ok) throw new Error("Initial sales sync failed");
+            setProgressPct(100);
+            setCompletionPhase("success");
+            setCrmConnected(true);
+            setCrmStatus((prev) => ({ ...prev, [querySyncSource]: true }));
+          })
+          .catch((err) => {
+            setError(err instanceof Error ? err.message : "Sales sync failed");
+            setCompletionPhase("idle");
+          })
+          .finally(() => {
+            setTimeout(() => {
+              setCompletionPhase("idle");
+              setProgressPct(0);
+            }, 1000);
+            const cleanUrl = window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+          });
       } else if (queryStatus === "error") {
         setSalesSource(querySyncSource || "salesforce");
         setError(queryMessage || `Failed to connect ${querySyncSource || "provider"}`);
@@ -331,31 +388,34 @@ export function OnboardingWizard() {
         window.history.replaceState({}, document.title, cleanUrl);
       }
     }
-  }, [querySyncSource, queryStatus, queryMessage]);
+  }, [querySyncSource, queryStatus, queryMessage, tenantId]);
 
   useEffect(() => {
     if (!tenantId) return;
 
-    if (salesSource === "salesforce" || salesSource === "hubspot") {
-      setCheckingConnection(true);
-      fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${tenantId}&provider=${salesSource}`, {}, tenantId)
-        .then((res) => {
-          if (!res.ok) throw new Error("Status check failed");
-          return res.json();
-        })
-        .then((data: any) => {
-          setCrmConnected(!!data.connected);
-        })
-        .catch((err) => {
-          console.error("[ConnectionCheck]", err);
-          setCrmConnected(false);
-        })
-        .finally(() => {
-          setCheckingConnection(false);
-        });
-    } else {
-      setCrmConnected(false);
-    }
+    setCheckingConnection(true);
+    Promise.all([
+      fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${tenantId}&provider=salesforce`, {}, tenantId)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+      fetchWithAuth(`${API_BASE}/integrations/status?tenantId=${tenantId}&provider=hubspot`, {}, tenantId)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ])
+      .then(([sfData, hsData]) => {
+        const statuses = {
+          salesforce: !!sfData?.connected,
+          hubspot: !!hsData?.connected,
+        };
+        setCrmStatus(statuses);
+        setCrmConnected(salesSource === "salesforce" ? statuses.salesforce : salesSource === "hubspot" ? statuses.hubspot : false);
+      })
+      .catch((err) => {
+        console.error("[ConnectionCheck]", err);
+      })
+      .finally(() => {
+        setCheckingConnection(false);
+      });
   }, [salesSource, tenantId]);
 
   useEffect(() => {
@@ -500,6 +560,10 @@ export function OnboardingWizard() {
     if (step === "sales-required") {
       if (!salesSource.trim()) {
         return "Sales source is required.";
+      }
+      const activeCrm = crmStatus.salesforce ? "salesforce" : crmStatus.hubspot ? "hubspot" : null;
+      if (activeCrm && salesSource !== activeCrm) {
+        return `Please disconnect ${activeCrm === "salesforce" ? "Salesforce" : "HubSpot"} first before switching to another sales source.`;
       }
       if ((salesSource === "salesforce" || salesSource === "hubspot") && !crmConnected) {
         return `Please connect your ${salesSource === "salesforce" ? "Salesforce" : "HubSpot"} account to continue.`;
@@ -700,17 +764,36 @@ export function OnboardingWizard() {
 
     setSubmitting(true);
     try {
-      await saveStep(currentStep, tenantId);
-
-      if (currentStep === "sales-required" && salesSource === "csv-excel" && salesUploadFile) {
-        const count = await ingestSalesLeads(salesUploadFile, tenantId);
-        console.log(`[Onboarding] Ingested ${count} sales leads from uploaded file`);
+      if (currentStep === "sales-required") {
+        setCompletionPhase("launching");
+        setProgressPct(10);
+        await saveStep(currentStep, tenantId);
+        setProgressPct(40);
+        const refreshRes = await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/sales`, { method: "POST" }, tenantId);
+        if (!refreshRes.ok) throw new Error("Failed to sync sales data");
+        setProgressPct(100);
+        setCompletionPhase("success");
+        await new Promise((r) => setTimeout(r, 1000));
+      } else if (currentStep === "hiring-required") {
+        setCompletionPhase("launching");
+        setProgressPct(10);
+        await saveStep(currentStep, tenantId);
+        setProgressPct(40);
+        const refreshRes = await fetchWithAuth(`${API_BASE}/plugins/analytics/refresh/hiring`, { method: "POST" }, tenantId);
+        if (!refreshRes.ok) throw new Error("Failed to sync hiring data");
+        setProgressPct(100);
+        setCompletionPhase("success");
+        await new Promise((r) => setTimeout(r, 1000));
+      } else {
+        await saveStep(currentStep, tenantId);
       }
 
       setCurrentStepIndex((idx) => Math.min(idx + 1, steps.length - 1));
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setCompletionPhase("idle");
+      setProgressPct(0);
       setSubmitting(false);
     }
   }
@@ -888,6 +971,10 @@ export function OnboardingWizard() {
                   options={SALES_SOURCE_OPTIONS}
                   placeholder="Choose a source"
                   onChange={(value) => {
+                    const hasGoogleSheets = !!salesGoogleSheetsLink.trim();
+                    if ((value === "salesforce" || value === "hubspot") && hasGoogleSheets) {
+                      setError(`As soon as you connect to ${value === "salesforce" ? "Salesforce" : "HubSpot"}, your data from the Google Sheets or anything else is going to be deleted from the database.`);
+                    }
                     setSalesSource(value);
                     if (value !== "google-sheets") {
                       setSalesGoogleSheetsLink("");
@@ -897,6 +984,50 @@ export function OnboardingWizard() {
                     }
                   }}
                 />
+
+                {(crmStatus.salesforce || crmStatus.hubspot) && salesSource !== (crmStatus.salesforce ? "salesforce" : "hubspot") && (
+                  <div className="crm-connect-status" style={{
+                    gridColumn: "1 / -1",
+                    padding: "0.75rem 1rem",
+                    borderRadius: "8px",
+                    backgroundColor: "rgba(239, 68, 68, 0.05)",
+                    border: "1px solid rgba(239, 68, 68, 0.2)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "1rem",
+                    boxSizing: "border-box",
+                  }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12" y2="17.01"/>
+                      </svg>
+                      <span style={{ fontSize: "0.85rem", color: "#EF4444", fontWeight: 500 }}>
+                        Active connection: {crmStatus.salesforce ? "Salesforce" : "HubSpot"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={disconnecting !== null}
+                      onClick={() => handleDisconnectCrm(crmStatus.salesforce ? "salesforce" : "hubspot")}
+                      className="onboarding-btn-secondary"
+                      style={{
+                        padding: "0.3rem 0.6rem",
+                        borderRadius: "4px",
+                        border: "1px solid #EF4444",
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        backgroundColor: "transparent",
+                        color: "#EF4444",
+                      }}
+                    >
+                      Disconnect {crmStatus.salesforce ? "Salesforce" : "HubSpot"}
+                    </button>
+                  </div>
+                )}
 
                 {(salesSource === "salesforce" || salesSource === "hubspot") && (
                   <div className="onboarding-field onboarding-crm-connect-field" style={{ gridColumn: "1 / -1" }}>
@@ -915,41 +1046,92 @@ export function OnboardingWizard() {
                           <span>⏳ Checking connection status...</span>
                         </div>
                       ) : crmConnected ? (
-                        <div className="crm-connect-status connected" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#10B981", fontWeight: 600 }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                            <polyline points="22 4 12 14.01 9 11.01" />
-                          </svg>
-                          <span>Connected to {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}</span>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+                          <div className="crm-connect-status connected" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#10B981", fontWeight: 600 }}>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                              <polyline points="22 4 12 14.01 9 11.01" />
+                            </svg>
+                            <span>Connected to {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}</span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={disconnecting !== null}
+                            onClick={() => handleDisconnectCrm(salesSource)}
+                            className="onboarding-btn-secondary"
+                            style={{
+                              padding: "0.4rem 0.8rem",
+                              borderRadius: "6px",
+                              border: "1px solid #EF4444",
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              backgroundColor: "transparent",
+                              color: "#EF4444",
+                            }}
+                          >
+                            {disconnecting === salesSource ? "Disconnecting..." : "Disconnect"}
+                          </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!tenantId) return;
-                            window.location.href = `${API_BASE}/integrations/${salesSource}/authorize?tenantId=${tenantId}`;
-                          }}
-                          className="onboarding-btn-primary crm-connect-btn"
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.5rem",
-                            padding: "0.75rem 1.5rem",
-                            borderRadius: "0.5rem",
-                            border: "none",
-                            cursor: "pointer",
-                            fontWeight: 600,
-                            backgroundColor: salesSource === "salesforce" ? "#00A1E0" : "#FF7A59",
-                            color: "#FFFFFF",
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-                            transition: "all 0.2s ease"
-                          }}
-                        >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                          </svg>
-                          Connect {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}
-                        </button>
+                        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                          <button
+                            type="button"
+                            disabled={
+                              (salesSource === "salesforce" && crmStatus.hubspot) ||
+                              (salesSource === "hubspot" && crmStatus.salesforce)
+                            }
+                            onClick={() => {
+                              if (!tenantId) return;
+                              const hasGoogleSheets = !!salesGoogleSheetsLink.trim();
+                              if (hasGoogleSheets) {
+                                const providerName = salesSource === "salesforce" ? "Salesforce" : "HubSpot";
+                                const confirmed = window.confirm(
+                                  `As soon as you connect to ${providerName}, your data from the Google Sheets or anything else is going to be deleted from the database. Do you want to proceed?`
+                                );
+                                if (!confirmed) return;
+                              }
+                              window.location.href = `${API_BASE}/integrations/${salesSource}/authorize?tenantId=${tenantId}&redirectPath=/onboarding/setup`;
+                            }}
+                            className="onboarding-btn-primary crm-connect-btn"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.5rem",
+                              padding: "0.75rem 1.5rem",
+                              borderRadius: "0.5rem",
+                              border: "none",
+                              cursor: "pointer",
+                              fontWeight: 600,
+                              backgroundColor: (
+                                (salesSource === "salesforce" && crmStatus.hubspot) ||
+                                (salesSource === "hubspot" && crmStatus.salesforce)
+                              ) ? "#4B5563" : (salesSource === "salesforce" ? "#00A1E0" : "#FF7A59"),
+                              color: "#FFFFFF",
+                              boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                              transition: "all 0.2s ease",
+                              opacity: (
+                                (salesSource === "salesforce" && crmStatus.hubspot) ||
+                                (salesSource === "hubspot" && crmStatus.salesforce)
+                              ) ? 0.5 : 1,
+                            }}
+                          >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                            </svg>
+                            Connect {salesSource === "salesforce" ? "Salesforce" : "HubSpot"}
+                          </button>
+                          {salesSource === "salesforce" && crmStatus.hubspot && (
+                            <span style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: "0.4rem" }}>
+                              Disconnect HubSpot first.
+                            </span>
+                          )}
+                          {salesSource === "hubspot" && crmStatus.salesforce && (
+                            <span style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: "0.4rem" }}>
+                              Disconnect Salesforce first.
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -959,7 +1141,20 @@ export function OnboardingWizard() {
                   <label className="onboarding-field">
                     <span className="onboarding-field-label">Source record ID</span>
                     <span className="onboarding-field-help">The stable identifier for each individual sale or lead from that source.</span>
-                    <input value={salesExternalId} onChange={(e) => setSalesExternalId(e.target.value)} />
+                    <input
+                      disabled={crmStatus.salesforce || crmStatus.hubspot}
+                      value={salesExternalId}
+                      onChange={(e) => setSalesExternalId(e.target.value)}
+                      style={{
+                        opacity: (crmStatus.salesforce || crmStatus.hubspot) ? 0.5 : 1,
+                        cursor: (crmStatus.salesforce || crmStatus.hubspot) ? "not-allowed" : "text",
+                      }}
+                    />
+                    {(crmStatus.salesforce || crmStatus.hubspot) && (
+                      <span style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: "0.4rem", display: "block" }}>
+                        Disconnect {crmStatus.salesforce ? "Salesforce" : "HubSpot"} first to edit configuration.
+                      </span>
+                    )}
                   </label>
                 )}
 
@@ -980,10 +1175,20 @@ export function OnboardingWizard() {
                     <span className="onboarding-field-help">Paste the shareable link to the live sheet you want the dashboard to read.</span>
                     <input
                       type="url"
+                      disabled={crmStatus.salesforce || crmStatus.hubspot}
                       value={salesGoogleSheetsLink}
                       onChange={(e) => setSalesGoogleSheetsLink(e.target.value)}
                       placeholder="https://docs.google.com/spreadsheets/..."
+                      style={{
+                        opacity: (crmStatus.salesforce || crmStatus.hubspot) ? 0.5 : 1,
+                        cursor: (crmStatus.salesforce || crmStatus.hubspot) ? "not-allowed" : "text",
+                      }}
                     />
+                    {(crmStatus.salesforce || crmStatus.hubspot) && (
+                      <span style={{ color: "#EF4444", fontSize: "0.75rem", marginTop: "0.4rem", display: "block" }}>
+                        Disconnect {crmStatus.salesforce ? "Salesforce" : "HubSpot"} first to edit Google Sheets configuration.
+                      </span>
+                    )}
                   </label>
                 )}
               </div>

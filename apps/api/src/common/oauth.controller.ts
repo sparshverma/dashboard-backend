@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res, Req, BadRequestException, Logger } from "@nestjs/common";
+import { Controller, Get, Query, Res, Req, BadRequestException, Logger, Delete } from "@nestjs/common";
 import { Request, Response } from "express";
 import { PrismaService } from "../prisma/prisma.service";
 import { encrypt } from "./crypto-helper";
@@ -60,6 +60,28 @@ export class OAuthController {
     if (!tenantId) {
       throw new BadRequestException("tenantId query parameter is required");
     }
+
+    const sfCred = await this.prisma.integrationCredential.findUnique({
+      where: {
+        tenantId_provider: {
+          tenantId,
+          provider: "salesforce",
+        },
+      },
+    });
+    if (sfCred) {
+      const host = req.get("host");
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+      const targetRedirect = redirectPath || "/onboarding/setup";
+      return res.redirect(`${frontendUrl}${targetRedirect}?syncSource=hubspot&status=error&message=${encodeURIComponent("Salesforce is already connected. Please disconnect Salesforce first.")}`);
+    }
+
+    await this.clearGoogleSheetsData(tenantId);
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -209,6 +231,28 @@ export class OAuthController {
     if (!tenantId) {
       throw new BadRequestException("tenantId query parameter is required");
     }
+
+    const hsCred = await this.prisma.integrationCredential.findUnique({
+      where: {
+        tenantId_provider: {
+          tenantId,
+          provider: "hubspot",
+        },
+      },
+    });
+    if (hsCred) {
+      const host = req.get("host");
+      const origin = req.get("origin") || req.get("referer");
+      let fallbackFrontend = "https://jollyfield-1a95ff5f.centralindia.azurecontainerapps.io";
+      if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
+        fallbackFrontend = "http://localhost:3000";
+      }
+      const frontendUrl = process.env.FRONTEND_URL || origin || fallbackFrontend;
+      const targetRedirect = redirectPath || "/onboarding/setup";
+      return res.redirect(`${frontendUrl}${targetRedirect}?syncSource=salesforce&status=error&message=${encodeURIComponent("HubSpot is already connected. Please disconnect HubSpot first.")}`);
+    }
+
+    await this.clearGoogleSheetsData(tenantId);
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -369,5 +413,105 @@ export class OAuthController {
       connected: !!cred,
       expiresAt: cred ? cred.expiresAt.toISOString() : null,
     };
+  }
+
+  @Delete("disconnect")
+  async disconnect(
+    @Query("tenantId") tenantId: string,
+    @Query("provider") provider: string,
+  ) {
+    if (!tenantId || !provider) {
+      throw new BadRequestException("Missing tenantId or provider");
+    }
+
+    await this.prisma.integrationCredential.deleteMany({
+      where: {
+        tenantId,
+        provider,
+      },
+    });
+
+    if (provider === "salesforce" || provider === "hubspot") {
+      await this.prisma.salesLead.deleteMany({
+        where: {
+          tenantId,
+          source: provider,
+        },
+      });
+      await this.prisma.salesRecord.deleteMany({
+        where: {
+          tenantId,
+          channel: provider,
+        },
+      });
+    }
+
+    return { success: true };
+  }
+
+  private async clearGoogleSheetsData(tenantId: string) {
+    // 1. Delete sales records and leads imported from google-sheets
+    await this.prisma.salesLead.deleteMany({
+      where: {
+        tenantId,
+        source: "google-sheets",
+      },
+    });
+
+    await this.prisma.salesRecord.deleteMany({
+      where: {
+        tenantId,
+        channel: "google-sheets",
+      },
+    });
+
+    // 2. Clear Google Sheets link in onboarding session
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { id: true, answers: true },
+    });
+
+    if (session) {
+      const answers =
+        session.answers && typeof session.answers === "object" && !Array.isArray(session.answers)
+          ? { ...(session.answers as Record<string, unknown>) }
+          : {};
+
+      const salesPayload =
+        answers["sales-required"] && typeof answers["sales-required"] === "object" && !Array.isArray(answers["sales-required"])
+          ? { ...(answers["sales-required"] as Record<string, unknown>) }
+          : {};
+
+      if (salesPayload.googleSheetsLink) {
+        salesPayload.googleSheetsLink = "";
+
+        await this.prisma.onboardingSession.update({
+          where: { id: session.id },
+          data: {
+            answers: {
+              ...answers,
+              "sales-required": salesPayload,
+            },
+          },
+        });
+
+        await this.prisma.onboardingStep.upsert({
+          where: {
+            sessionId_stepKey: {
+              sessionId: session.id,
+              stepKey: "sales-required",
+            },
+          },
+          update: {
+            payload: salesPayload,
+          },
+          create: {
+            sessionId: session.id,
+            stepKey: "sales-required",
+            payload: salesPayload,
+          },
+        });
+      }
+    }
   }
 }

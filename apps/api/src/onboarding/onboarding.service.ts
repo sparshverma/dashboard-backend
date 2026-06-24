@@ -170,7 +170,7 @@ export class OnboardingService {
     await this.db.onboardingSession.update({
       where: { id: session.id },
       data: {
-        status: "in_progress",
+        status: session.status === "completed" ? "completed" : "in_progress",
         currentStep: stepKey,
         pluginScope,
         answers: mergedAnswers,
