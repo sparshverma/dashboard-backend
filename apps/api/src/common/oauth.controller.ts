@@ -4,7 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { encrypt } from "./crypto-helper";
 import axios from "axios";
 import * as crypto from "node:crypto";
-import { SalesforceSalesConnector } from "./sales-connectors";
+import { HubspotSalesConnector, SalesforceSalesConnector } from "./sales-connectors";
 
 // ── PKCE Helpers ──────────────────────────────────────────────────────
 
@@ -35,6 +35,7 @@ export class OAuthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly salesforce: SalesforceSalesConnector,
+    private readonly hubspot: HubspotSalesConnector,
   ) { }
 
   /** Remove expired entries from the OAuth state store. */
@@ -68,13 +69,28 @@ export class OAuthController {
     const redirectUri = process.env.HUBSPOT_REDIRECT_URL || defaultRedirect;
     const scopes = "crm.objects.deals.read crm.objects.contacts.read oauth";
 
-    const state = redirectPath ? `${tenantId}:${redirectPath}` : tenantId;
+    // PKCE: Generate code_verifier and code_challenge
+    const codeVerifier = generateCodeVerifier();
+    const codeChallenge = computeCodeChallenge(codeVerifier);
+
+    // Use a random nonce as the OAuth state to avoid collisions and map back to tenantId + verifier
+    const stateNonce = crypto.randomBytes(24).toString("base64url");
+
+    this.purgeExpiredOAuthStates();
+    this.oauthStateStore.set(stateNonce, {
+      tenantId,
+      codeVerifier,
+      expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
+      redirectPath,
+    });
 
     const authorizationUrl = `https://app.hubspot.com/oauth/authorize?` + new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       scope: scopes,
-      state: state,
+      state: stateNonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256",
     });
 
     return res.redirect(authorizationUrl);
@@ -83,17 +99,27 @@ export class OAuthController {
   @Get("hubspot/callback")
   async hubspotCallback(
     @Query("code") code: string,
-    @Query("state") state: string,
+    @Query("state") stateNonce: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (!code || !state) {
+    if (!code || !stateNonce) {
       throw new BadRequestException("Missing code or state context");
     }
 
-    const parts = state.split(":");
-    const tenantId = parts[0];
-    const redirectPath = parts[1] || "/onboarding/setup";
+    // Look up the stored PKCE verifier and tenantId from the state nonce
+    const stateEntry = this.oauthStateStore.get(stateNonce);
+    this.oauthStateStore.delete(stateNonce); // One-time use
+
+    if (!stateEntry) {
+      throw new BadRequestException("Invalid or expired OAuth state. Please try connecting HubSpot again.");
+    }
+
+    if (stateEntry.expiresAt < Date.now()) {
+      throw new BadRequestException("OAuth session expired. Please try connecting HubSpot again.");
+    }
+
+    const { tenantId, codeVerifier, redirectPath } = stateEntry;
 
     const host = req.get("host");
     const protocol = req.protocol;
@@ -110,6 +136,7 @@ export class OAuthController {
         client_secret: clientSecret,
         redirect_uri: redirectUri,
         code,
+        code_verifier: codeVerifier,
       }), {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
       });
@@ -138,6 +165,15 @@ export class OAuthController {
           refreshToken: encrypt(refresh_token),
           expiresAt,
         },
+      });
+
+      // Trigger HubSpot lead and opportunity extraction asynchronously in the background.
+      this.logger.log(`HubSpot successfully connected for tenant ${tenantId}. Kicking off data extraction and cleaning pipeline...`);
+      void this.hubspot.refresh(tenantId).catch((err) => {
+        this.logger.error(`Initial HubSpot lead extraction failed for tenant ${tenantId}: ${err instanceof Error ? err.message : String(err)}`);
+      });
+      void this.hubspot.refreshRecords(tenantId).catch((err) => {
+        this.logger.error(`Initial HubSpot record/opportunity extraction failed for tenant ${tenantId}: ${err instanceof Error ? err.message : String(err)}`);
       });
 
       const origin = req.get("origin") || req.get("referer");
