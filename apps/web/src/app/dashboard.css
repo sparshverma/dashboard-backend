@@ -5491,15 +5491,28 @@ button {
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: var(--muted, #64748b);
+  color: #334155;
   cursor: pointer;
   transition: all 0.2s ease;
   flex-shrink: 0;
 }
 
+[data-theme="dark"] .sidebar-collapse-toggle {
+  color: #f1f5f9;
+}
+
+.sidebar-collapse-toggle svg {
+  width: 14px !important;
+  height: 14px !important;
+  display: block;
+  stroke: currentColor !important;
+  stroke-width: 2.5px !important;
+  fill: none !important;
+}
+
 .sidebar-collapse-toggle:hover {
   background: rgba(148, 163, 184, 0.08);
-  color: var(--ink);
+  color: #0f172a;
 }
 
 [data-theme="dark"] .sidebar-collapse-toggle:hover {
@@ -5515,22 +5528,23 @@ button {
   width: 24px !important;
   height: 24px !important;
   border-radius: 6px !important;
-  border: 1px solid rgba(148, 163, 184, 0.15) !important;
-  background: #f8fafc !important;
-  color: var(--muted, #64748b) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
   z-index: 100 !important;
 }
 
 [data-theme="dark"] .dashboard-sidebar.collapsed .sidebar-collapse-toggle {
   background: #1e293b !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  color: #94a3b8 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
 }
 
 .dashboard-sidebar.collapsed .sidebar-collapse-toggle:hover {
-  background: #f1f5f9 !important;
-  color: var(--ink) !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
   transform: translateY(-50%) scale(1.05) !important;
 }
 
@@ -5676,6 +5690,7 @@ button {
   box-shadow: none !important;
   background: rgba(148, 163, 184, 0.08) !important;
   border: 1px solid rgba(148, 163, 184, 0.15) !important;
+  gap: 0 !important;
 }
 
 [data-theme="dark"] .dashboard-sidebar.collapsed .theme-toggle {
