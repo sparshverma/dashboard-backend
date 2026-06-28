@@ -68,20 +68,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     return "/";
   }, [pathname]);
 
-  const [collapsed, setCollapsed] = useState(false);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("zitboard-sidebar-collapsed");
-    if (saved === "true") {
-      setCollapsed(true);
-    }
-  }, []);
-
-  const toggleCollapse = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem("zitboard-sidebar-collapsed", String(next));
-  };
 
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
@@ -101,7 +88,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
   return (
     <div className="dashboard-root">
-      <aside className={`dashboard-sidebar ${collapsed ? "collapsed" : ""}`}>
+      <aside className="dashboard-sidebar">
         <div className="sidebar-header">
           <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
             <div className="sidebar-logo-circle">
@@ -109,18 +96,6 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             </div>
             <span className="sidebar-logo-text">ZitBoard</span>
           </Link>
-          <button
-            type="button"
-            className="sidebar-collapse-toggle"
-            onClick={toggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? (
-              <ArrowRightIcon width={16} height={16} strokeWidth={2.5} />
-            ) : (
-              <ArrowLeftIcon width={16} height={16} strokeWidth={2.5} />
-            )}
-          </button>
         </div>
 
         <nav className="sidebar-nav" aria-label="Workspace sections">
@@ -192,15 +167,13 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         </nav>
 
         <div className="sidebar-footer-wrapper">
-          {!collapsed && (
-            <div className="sidebar-cta-card">
-              <div className="cta-plan-title">Basic plan</div>
-              <div className="cta-plan-desc">Our most popular plan for startups.</div>
-              <Link href="/pricing" className="cta-plan-link">
-                Upgrade to Pro <span className="arrow">→</span>
-              </Link>
-            </div>
-          )}
+          <div className="sidebar-cta-card">
+            <div className="cta-plan-title">Basic plan</div>
+            <div className="cta-plan-desc">Our most popular plan for startups.</div>
+            <Link href="/pricing" className="cta-plan-link">
+              Upgrade to Pro <span className="arrow">→</span>
+            </Link>
+          </div>
 
           <div className="sidebar-theme-toggle-row">
             <button
@@ -218,12 +191,10 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             <div className="profile-avatar-badge" title={fullName}>
               {initials}
             </div>
-            {!collapsed && (
-              <div className="profile-text-details">
-                <span className="profile-user-name">{fullName}</span>
-                <span className="profile-user-email">{email}</span>
-              </div>
-            )}
+            <div className="profile-text-details">
+              <span className="profile-user-name">{fullName}</span>
+              <span className="profile-user-email">{email}</span>
+            </div>
           </div>
         </div>
       </aside>
