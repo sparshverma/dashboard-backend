@@ -9,7 +9,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 import { ensureSessionProfile, SessionProfile } from "../lib/auth";
 
 type WorkspaceNavItem = {
-  href: string;
+  href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
   label: string;
   icon: React.ComponentType<any>;
   exact?: boolean;
