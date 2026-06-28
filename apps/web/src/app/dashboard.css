@@ -6965,15 +6965,6 @@ button {
   display: block;
 }
 
-.sidebar-collapse-toggle svg {
-  width: 18px !important;
-  height: 18px !important;
-  stroke: currentColor !important;
-  stroke-width: 2.5px !important;
-  fill: none !important;
-  display: block;
-}
-
 /* Force stroke and disable fill for internal SVG shapes of action/collapse buttons */
 .action-btn svg path:not([stroke="none"]),
 .action-btn svg circle {
@@ -6982,15 +6973,7 @@ button {
   fill: none !important;
 }
 
-.sidebar-collapse-toggle svg path:not([stroke="none"]),
-.sidebar-collapse-toggle svg circle {
-  stroke: currentColor !important;
-  stroke-width: 2.5px !important;
-  fill: none !important;
-}
-
-.action-btn svg path[stroke="none"],
-.sidebar-collapse-toggle svg path[stroke="none"] {
+.action-btn svg path[stroke="none"] {
   stroke: none !important;
   fill: none !important;
 }
