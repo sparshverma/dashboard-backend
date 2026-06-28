@@ -395,6 +395,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   const [salesBlocks, setSalesBlocks] = useState<string[]>([]);
   const [hiringBlocks, setHiringBlocks] = useState<string[]>([]);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [blockSizes, setBlockSizes] = useState<Record<string, "small" | "medium" | "large">>({});
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const salesSectionRef = useRef<HTMLElement | null>(null);
@@ -767,6 +768,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
   useEffect(() => {
     const savedSales = localStorage.getItem("zitboard-sales-analytics-page-blocks");
     const savedHiring = localStorage.getItem("zitboard-hiring-analytics-page-blocks");
+    const savedSizes = localStorage.getItem("zitboard-analytics-block-sizes");
 
     const defaultSales = Object.keys(SALES_BLOCK_DEFS);
     const defaultHiring = Object.keys(HIRING_BLOCK_DEFS);
@@ -796,6 +798,14 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     } else {
       setHiringBlocks(defaultHiring);
     }
+
+    if (savedSizes) {
+      try {
+        setBlockSizes(JSON.parse(savedSizes));
+      } catch {
+        // ignore
+      }
+    }
   }, []);
 
   const persistBlocks = useCallback((section: "sales" | "hiring", blocks: string[]) => {
@@ -807,6 +817,19 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       localStorage.setItem("zitboard-hiring-analytics-page-blocks", JSON.stringify(blocks));
     }
   }, []);
+
+  const handleResize = useCallback((blockId: string, size: "small" | "medium" | "large") => {
+    setBlockSizes(prev => {
+      const next = { ...prev, [blockId]: size };
+      localStorage.setItem("zitboard-analytics-block-sizes", JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const getBlockSize = useCallback((blockId: string): "small" | "medium" | "large" => {
+    if (blockSizes[blockId]) return blockSizes[blockId];
+    return WIDE_BLOCKS.has(blockId) ? "medium" : "small";
+  }, [blockSizes]);
 
   /* ─────────────────────────────────────────────────────────
      Drag & Drop Handlers
@@ -1686,11 +1709,14 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       }
     }
 
+    const size = getBlockSize(blockId);
+    const sizeClass = `block-size-${size}`;
+
     return (
       <article
         key={blockId}
         data-block-id={blockId}
-        className={`card modular-block ${getBlockSizeClass(blockId)}${isDragging ? " is-drag-source" : ""}${isDragActive && !isDragging ? " is-displaced" : ""}`}
+        className={`card modular-block ${sizeClass}${isDragging ? " is-drag-source" : ""}${isDragActive && !isDragging ? " is-displaced" : ""}`}
         style={isDragging ? {} : displacementStyle}
         onMouseDown={e => { if (e.button === 0) startLongPress(e, blockId, section); }}
         onMouseUp={cancelLongPress}
@@ -1704,6 +1730,24 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
             <span /><span /><span />
           </div>
           <h3>{def.title}</h3>
+          <div className="modular-block-actions">
+            <div className="size-selector">
+              {(["small", "medium", "large"] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  className={`size-btn ${size === sz ? "active" : ""}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleResize(blockId, sz);
+                  }}
+                  title={`Resize block to ${sz}`}
+                >
+                  {sz[0].toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="modular-block-content">
           {renderContent(blockId)}
@@ -1901,7 +1945,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       {/* ── Drag Ghost Card (follows cursor) ── */}
       {drag && (
         <div
-          className={`card modular-block drag-ghost ${getBlockSizeClass(drag.blockId)} ${drag.originalSection === "hiring" ? "is-hiring" : ""}`}
+          className={`card modular-block drag-ghost block-size-${getBlockSize(drag.blockId)} ${drag.originalSection === "hiring" ? "is-hiring" : ""}`}
           style={{
             position: "absolute",
             left: drag.ghostX,

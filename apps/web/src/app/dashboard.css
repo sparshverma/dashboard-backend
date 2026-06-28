@@ -7220,5 +7220,75 @@ button {
   border-radius: 6px !important;
 }
 
+/* ── Customizable Block Resizing & Size Selectors ── */
+.modular-block.block-size-small {
+  grid-column: span 1;
+}
+
+.modular-block.block-size-medium {
+  grid-column: span 2;
+}
+
+.modular-block.block-size-large {
+  grid-column: span 2;
+  min-height: 400px;
+}
+
+/* Dynamic chart heights based on block size */
+.modular-block.block-size-small .modular-chart-wrapper {
+  height: 180px;
+}
+
+.modular-block.block-size-medium .modular-chart-wrapper {
+  height: 220px;
+}
+
+.modular-block.block-size-large .modular-chart-wrapper {
+  height: 350px;
+}
+
+/* Size selector styling */
+.size-selector {
+  display: flex;
+  background: var(--bg-deep, #0f172a);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 1px;
+}
+
+[data-theme="dark"] .size-selector {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.size-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted, #64748b);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  min-width: 18px;
+  text-align: center;
+}
+
+.size-btn:hover {
+  color: var(--ink, #f8fafc);
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.size-btn.active {
+  color: #fff;
+  background: var(--accent, #03624c);
+}
+
+.is-hiring .size-btn.active {
+  background: var(--accent-purple, #8b5cf6);
+}
+
 
 
