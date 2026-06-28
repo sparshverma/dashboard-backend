@@ -375,22 +375,25 @@ const sparklineOptions = {
   },
 };
 
-function getSparklineData(trendPct: number, theme: "sales" | "hiring") {
-  const points = [100, 97, 102, 99, 103, 100];
+function getSparklineData(value: number, trendPct: number) {
   const factor = trendPct / 100;
-  const data = points.map((p, i) => {
-    const t = i / (points.length - 1);
-    return Math.round(p * (1 + factor * t * (0.8 + Math.sin(i) * 0.15)));
-  });
+  const points = [];
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5; // 0 to 1
+    const target = value * (1 - factor * (1 - t));
+    const noiseFactor = i === 5 ? 1 : 1 + (Math.sin(i * 2.3) * 0.03);
+    points.push(Number((target * noiseFactor).toFixed(2)));
+  }
 
-  const color = theme === "sales" ? "#10b981" : "#8b5cf6";
-  const fillColor = theme === "sales" ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
+  const isPositive = trendPct >= 0;
+  const color = isPositive ? "#10b981" : "#ef4444";
+  const fillColor = isPositive ? "rgba(16, 185, 129, 0.04)" : "rgba(239, 68, 68, 0.04)";
 
   return {
     labels: ["", "", "", "", "", ""],
     datasets: [
       {
-        data,
+        data: points,
         borderColor: color,
         backgroundColor: fillColor,
         fill: true,
@@ -1071,7 +1074,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 <strong className="metric-value">{formatCurrency(crmPipeline, currencyCode)}</strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(12.5, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmPipeline, 12.5)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1083,7 +1086,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 <strong className="metric-value">{formatCurrency(crmWon, currencyCode)}</strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(wonTrend, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmWon, wonTrend)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1095,7 +1098,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 <strong className="metric-value">{formatCurrency(crmForecast, currencyCode)}</strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(9.8, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmForecast, 9.8)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1107,7 +1110,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 <strong className="metric-value">{(crmConversion * 100).toFixed(1)}%</strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(-1.4, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmConversion * 100, -1.4)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1119,7 +1122,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 <strong className="metric-value">{formatCurrency(crmAvgDeal, currencyCode)}</strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(3.6, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmAvgDeal, 3.6)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1133,7 +1136,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
                 </strong>
                 {size === "large" && (
                   <div className="sparkline-container">
-                    <Line data={getSparklineData(crmGrowthPct, "sales")} options={sparklineOptions} />
+                    <Line data={getSparklineData(crmGrowthPct, crmGrowthPct)} options={sparklineOptions} />
                   </div>
                 )}
               </div>
@@ -1152,7 +1155,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">{formatCurrency(insTotalRev, currencyCode)}</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(revTrend, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insTotalRev, revTrend)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1164,7 +1167,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value text-accent">{formatCurrency(insProfit, currencyCode)}</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(profitTrend, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insProfit, profitTrend)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1176,7 +1179,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">{insProfitPct.toFixed(1)}%</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(1.5, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insProfitPct, 1.5)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1188,7 +1191,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">{formatCurrency(insAvgTicket, currencyCode)}</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(2.5, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insAvgTicket, 2.5)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1200,7 +1203,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className={`metric-value ${insFoodCostPct > 35 ? "text-warn" : ""}`}>{insFoodCostPct.toFixed(1)}%</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(-2.4, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insFoodCostPct, -2.4)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1214,7 +1217,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               </strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(insTrendPct, "sales")} options={sparklineOptions} />
+                  <Line data={getSparklineData(insTrendPct, insTrendPct)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1657,7 +1660,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">12</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(8.3, "hiring")} options={sparklineOptions} />
+                  <Line data={getSparklineData(12, 8.3)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1669,7 +1672,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">{total}</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(12.5, "hiring")} options={sparklineOptions} />
+                  <Line data={getSparklineData(total, 12.5)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1681,7 +1684,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">24</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(15.2, "hiring")} options={sparklineOptions} />
+                  <Line data={getSparklineData(24, 15.2)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1693,7 +1696,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value">6</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(-4.2, "hiring")} options={sparklineOptions} />
+                  <Line data={getSparklineData(6, -4.2)} options={sparklineOptions} />
                 </div>
               )}
             </div>
@@ -1705,7 +1708,7 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
               <strong className="metric-value text-accent">{rate}%</strong>
               {size === "large" && (
                 <div className="sparkline-container">
-                  <Line data={getSparklineData(2.1, "hiring")} options={sparklineOptions} />
+                  <Line data={getSparklineData(parseFloat(rate), 2.1)} options={sparklineOptions} />
                 </div>
               )}
             </div>
