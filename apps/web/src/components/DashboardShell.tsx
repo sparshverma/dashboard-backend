@@ -20,6 +20,8 @@ import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
 import { ChatWidget } from "./ChatWidget";
+import { ensureSessionProfile, SessionProfile } from "../lib/auth";
+
 const BILLING_ROUTE = "/billing" as const;
 
 const crmLinks = [
@@ -42,6 +44,15 @@ const panelTitles: Record<string, string> = {
 
 
 export function DashboardShell() {
+  /* ── User Profile ── */
+  const [profile, setProfile] = useState<SessionProfile | null>(null);
+
+  useEffect(() => {
+    ensureSessionProfile().then((prof) => {
+      if (prof) setProfile(prof);
+    });
+  }, []);
+
   /* ── Theme ── */
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -96,7 +107,14 @@ export function DashboardShell() {
 
 
   const isAnalyticsActive = activePanel === "sales-analytics" || activePanel === "hiring-analytics";
-  const activeTitle = panelTitles[activePanel];
+  const fullName = profile?.fullName || "Alex Rivers";
+  const email = profile?.email || "alex@zitboard.com";
+  const initials = fullName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   /* ── Render ── */
   return (
@@ -104,7 +122,9 @@ export function DashboardShell() {
       <aside className={`dashboard-sidebar ${collapsed ? "collapsed" : ""}`}>
         <div className="sidebar-header">
           <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
-            <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={38} height={38} priority />
+            <div className="sidebar-logo-circle">
+              <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={26} height={26} priority />
+            </div>
             <span className="sidebar-logo-text">ZitBoard</span>
           </Link>
           <button
@@ -114,15 +134,16 @@ export function DashboardShell() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ArrowRightIcon width={18} height={18} strokeWidth={2.5} />
+              <ArrowRightIcon width={16} height={16} strokeWidth={2.5} />
             ) : (
-              <ArrowLeftIcon width={18} height={18} strokeWidth={2.5} />
+              <ArrowLeftIcon width={16} height={16} strokeWidth={2.5} />
             )}
           </button>
         </div>
 
         <nav className="sidebar-nav" aria-label="Dashboard sections">
           <div className="sidebar-nav-group">
+            <span className="sidebar-section-label">Dashboard</span>
             {mainNav.map((item) => {
               const Icon = item.icon;
               return (
@@ -182,7 +203,7 @@ export function DashboardShell() {
           </div>
 
           <div className="sidebar-section-divider">
-            <span className="sidebar-section-label">CRM</span>
+            <span className="sidebar-section-label">CRM Tools</span>
             {crmLinks.map((link) => {
               const Icon = link.icon;
               const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
@@ -201,16 +222,40 @@ export function DashboardShell() {
           </div>
         </nav>
 
-        <div className="sidebar-footer-card">
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          >
-            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-            <span className="theme-toggle-text">{theme === "light" ? "Light Mode" : "Dark Mode"}</span>
-          </button>
+        <div className="sidebar-footer-wrapper">
+          {!collapsed && (
+            <div className="sidebar-cta-card">
+              <div className="cta-plan-title">Basic plan</div>
+              <div className="cta-plan-desc">Our most popular plan for startups.</div>
+              <Link href="/billing" className="cta-plan-link">
+                Upgrade to Pro <span className="arrow">→</span>
+              </Link>
+            </div>
+          )}
+
+          <div className="sidebar-theme-toggle-row">
+            <button
+              className="theme-toggle"
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+            >
+              {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+              <span className="theme-toggle-text">{theme === "light" ? "Light Mode" : "Dark Mode"}</span>
+            </button>
+          </div>
+
+          <div className="sidebar-profile-footer">
+            <div className="profile-avatar-badge" title={fullName}>
+              {initials}
+            </div>
+            {!collapsed && (
+              <div className="profile-text-details">
+                <span className="profile-user-name">{fullName}</span>
+                <span className="profile-user-email">{email}</span>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
 
