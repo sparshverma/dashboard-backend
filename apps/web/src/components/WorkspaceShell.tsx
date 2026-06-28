@@ -196,7 +196,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             <div className="sidebar-cta-card">
               <div className="cta-plan-title">Basic plan</div>
               <div className="cta-plan-desc">Our most popular plan for startups.</div>
-              <Link href="/billing" className="cta-plan-link">
+              <Link href="/pricing" className="cta-plan-link">
                 Upgrade to Pro <span className="arrow">→</span>
               </Link>
             </div>
