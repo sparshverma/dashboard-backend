@@ -15,7 +15,7 @@ import {
   UserSearch,
   UsersRound,
 } from "./Icons";
-import { ChevronRightIcon, ArrowLeftIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from "@heroicons/react/24/outline";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
@@ -61,14 +61,15 @@ export function DashboardShell() {
     if (saved) {
       setTheme(saved);
       document.documentElement.setAttribute("data-theme", saved);
-    } else {
-      const isDark =
-        typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const initial = isDark ? "dark" : "light";
-      setTheme(initial);
-      document.documentElement.setAttribute("data-theme", initial);
+      return;
     }
+
+    const isDark =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const initial = isDark ? "dark" : "light";
+    setTheme(initial);
+    document.documentElement.setAttribute("data-theme", initial);
   }, []);
 
   const toggleTheme = () => {
@@ -78,7 +79,21 @@ export function DashboardShell() {
     document.documentElement.setAttribute("data-theme", next);
   };
 
+  /* ── Collapsible Sidebar ── */
+  const [collapsed, setCollapsed] = useState(false);
 
+  useEffect(() => {
+    const saved = localStorage.getItem("zitboard-sidebar-collapsed");
+    if (saved === "true") {
+      setCollapsed(true);
+    }
+  }, []);
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("zitboard-sidebar-collapsed", String(next));
+  };
 
   /* ── Data ── */
   const pathname = usePathname();
@@ -106,14 +121,24 @@ export function DashboardShell() {
   /* ── Render ── */
   return (
     <div className="dashboard-root">
-      <aside className="dashboard-sidebar">
+      <aside className={`dashboard-sidebar ${collapsed ? "collapsed" : ""}`}>
         <div className="sidebar-header">
           <Link href="/" className="sidebar-logo-link" aria-label="Go to ZitBoard home">
-            <div className="sidebar-logo-circle">
-              <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={26} height={26} priority />
-            </div>
+            <Image src="/logo_nobg.webp" alt="ZitBoard Logo" width={26} height={26} priority />
             <span className="sidebar-logo-text">ZitBoard</span>
           </Link>
+          <button
+            type="button"
+            className="sidebar-collapse-toggle"
+            onClick={toggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? (
+              <ChevronDoubleRightIcon width={14} height={14} strokeWidth={2.5} />
+            ) : (
+              <ChevronDoubleLeftIcon width={14} height={14} strokeWidth={2.5} />
+            )}
+          </button>
         </div>
 
         <nav className="sidebar-nav" aria-label="Dashboard sections">
@@ -140,12 +165,15 @@ export function DashboardShell() {
               className={`sidebar-link sidebar-link--toggle ${isAnalyticsActive ? "active" : ""}`}
               onClick={() => setAnalyticsOpen((open) => !open)}
               aria-controls="analytics-branch-menu"
+              title={collapsed ? "Analytics" : undefined}
             >
               <span className="sidebar-link-icon"><BarChart3 size={18} strokeWidth={2.1} /></span>
               <span className="sidebar-link-label">Analytics</span>
-              <span className="sidebar-link-caret" aria-hidden="true">
-                {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRightIcon width={16} height={16} strokeWidth={2.1} />}
-              </span>
+              {!collapsed && (
+                <span className="sidebar-link-caret" aria-hidden="true">
+                  {analyticsOpen ? <ChevronDown size={16} strokeWidth={2.1} /> : <ChevronRightIcon width={16} height={16} strokeWidth={2.1} />}
+                </span>
+              )}
             </button>
 
             {analyticsOpen && (
@@ -155,6 +183,7 @@ export function DashboardShell() {
                   className={`sidebar-link sidebar-link--nested ${activePanel === "sales-analytics" ? "active" : ""}`}
                   onClick={() => setActivePanel("sales-analytics")}
                   aria-current={activePanel === "sales-analytics" ? "page" : undefined}
+                  title={collapsed ? "Sales analytics" : undefined}
                 >
                   <span className="sidebar-link-icon"><LayoutDashboard size={17} strokeWidth={2.1} /></span>
                   <span className="sidebar-link-label">Sales analytics</span>
@@ -164,6 +193,7 @@ export function DashboardShell() {
                   className={`sidebar-link sidebar-link--nested ${activePanel === "hiring-analytics" ? "active" : ""}`}
                   onClick={() => setActivePanel("hiring-analytics")}
                   aria-current={activePanel === "hiring-analytics" ? "page" : undefined}
+                  title={collapsed ? "Hiring analytics" : undefined}
                 >
                   <span className="sidebar-link-icon"><UsersRound size={17} strokeWidth={2.1} /></span>
                   <span className="sidebar-link-label">Hiring analytics</span>
@@ -193,13 +223,15 @@ export function DashboardShell() {
         </nav>
 
         <div className="sidebar-footer-wrapper">
-          <div className="sidebar-cta-card">
-            <div className="cta-plan-title">Basic plan</div>
-            <div className="cta-plan-desc">Our most popular plan for startups.</div>
-            <Link href="/pricing" className="cta-plan-link">
-              Upgrade to Pro <span className="arrow">→</span>
-            </Link>
-          </div>
+          {!collapsed && (
+            <div className="sidebar-cta-card">
+              <div className="cta-plan-title">Basic plan</div>
+              <div className="cta-plan-desc">Our most popular plan for startups.</div>
+              <Link href="/pricing" className="cta-plan-link">
+                Upgrade to Pro <span className="arrow">→</span>
+              </Link>
+            </div>
+          )}
 
           <div className="sidebar-theme-toggle-row">
             <button
@@ -217,10 +249,12 @@ export function DashboardShell() {
             <div className="profile-avatar-badge" title={fullName}>
               {initials}
             </div>
-            <div className="profile-text-details">
-              <span className="profile-user-name">{fullName}</span>
-              <span className="profile-user-email">{email}</span>
-            </div>
+            {!collapsed && (
+              <div className="profile-text-details">
+                <span className="profile-user-name">{fullName}</span>
+                <span className="profile-user-email">{email}</span>
+              </div>
+            )}
           </div>
         </div>
       </aside>
