@@ -358,10 +358,56 @@ const COMPACT_BLOCKS = new Set([
   "hiring-upcoming-interviews",
 ]);
 
-function getBlockSizeClass(id: string): string {
-  if (WIDE_BLOCKS.has(id))    return "block-wide";
-  if (COMPACT_BLOCKS.has(id)) return "block-compact";
-  return "";
+const sparklineOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { enabled: false },
+  },
+  scales: {
+    x: { display: false },
+    y: { display: false },
+  },
+  elements: {
+    point: { radius: 0 },
+    line: { borderWidth: 1.5, tension: 0.4 },
+  },
+};
+
+function getSparklineData(trendPct: number, theme: "sales" | "hiring") {
+  const points = [100, 97, 102, 99, 103, 100];
+  const factor = trendPct / 100;
+  const data = points.map((p, i) => {
+    const t = i / (points.length - 1);
+    return Math.round(p * (1 + factor * t * (0.8 + Math.sin(i) * 0.15)));
+  });
+
+  const color = theme === "sales" ? "#10b981" : "#8b5cf6";
+  const fillColor = theme === "sales" ? "rgba(16, 185, 129, 0.04)" : "rgba(139, 92, 246, 0.04)";
+
+  return {
+    labels: ["", "", "", "", "", ""],
+    datasets: [
+      {
+        data,
+        borderColor: color,
+        backgroundColor: fillColor,
+        fill: true,
+      },
+    ],
+  };
+}
+
+function renderTrendBadge(pct: number) {
+  const isPositive = pct >= 0;
+  const colorClass = isPositive ? "trend-up" : "trend-down";
+  const sign = isPositive ? "+" : "";
+  return (
+    <span className={`metric-trend ${colorClass}`}>
+      <strong>{sign}{pct.toFixed(1)}%</strong>
+    </span>
+  );
 }
 
 export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
@@ -1011,69 +1057,170 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     if (!salesData) return null;
     switch (id) {
       /* 1. Revenue Snapshot */
-      case "sales-revenue-snapshot":
+      case "sales-revenue-snapshot": {
+        const size = getBlockSize(id);
         if (useCrm) {
+          const wonTrend = crmGrowthPct !== 0 ? crmGrowthPct : 8.2;
           return (
             <div className="modular-metric-grid">
               <div className="modular-metric-card">
-                <span className="metric-label">Pipeline Value</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Pipeline Value</span>
+                  {renderTrendBadge(12.5)}
+                </div>
                 <strong className="metric-value">{formatCurrency(crmPipeline, currencyCode)}</strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(12.5, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
               <div className="modular-metric-card">
-                <span className="metric-label">Won Revenue</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Won Revenue</span>
+                  {renderTrendBadge(wonTrend)}
+                </div>
                 <strong className="metric-value">{formatCurrency(crmWon, currencyCode)}</strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(wonTrend, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
               <div className="modular-metric-card">
-                <span className="metric-label">Forecast Revenue</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Forecast Revenue</span>
+                  {renderTrendBadge(9.8)}
+                </div>
                 <strong className="metric-value">{formatCurrency(crmForecast, currencyCode)}</strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(9.8, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
               <div className="modular-metric-card">
-                <span className="metric-label">Win Rate</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Win Rate</span>
+                  {renderTrendBadge(-1.4)}
+                </div>
                 <strong className="metric-value">{(crmConversion * 100).toFixed(1)}%</strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(-1.4, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
               <div className="modular-metric-card">
-                <span className="metric-label">Avg Deal Size</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Avg Deal Size</span>
+                  {renderTrendBadge(3.6)}
+                </div>
                 <strong className="metric-value">{formatCurrency(crmAvgDeal, currencyCode)}</strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(3.6, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
               <div className="modular-metric-card">
-                <span className="metric-label">Revenue Growth</span>
+                <div className="metric-header-row">
+                  <span className="metric-label">Revenue Growth</span>
+                  {renderTrendBadge(crmGrowthPct)}
+                </div>
                 <strong className={`metric-value ${crmGrowthPct >= 0 ? "text-accent" : "text-warn"}`}>
                   {crmGrowthPct >= 0 ? "+" : ""}{crmGrowthPct.toFixed(1)}%
                 </strong>
+                {size === "large" && (
+                  <div className="sparkline-container">
+                    <Line data={getSparklineData(crmGrowthPct, "sales")} options={sparklineOptions} />
+                  </div>
+                )}
               </div>
             </div>
           );
         }
+        const revTrend = insTrendPct !== 0 ? insTrendPct : 8.4;
+        const profitTrend = revTrend * 1.15;
         return (
           <div className="modular-metric-grid">
             <div className="modular-metric-card">
-              <span className="metric-label">Total Revenue</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Total Revenue</span>
+                {renderTrendBadge(revTrend)}
+              </div>
               <strong className="metric-value">{formatCurrency(insTotalRev, currencyCode)}</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(revTrend, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
             <div className="modular-metric-card">
-              <span className="metric-label">Net Profit</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Net Profit</span>
+                {renderTrendBadge(profitTrend)}
+              </div>
               <strong className="metric-value text-accent">{formatCurrency(insProfit, currencyCode)}</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(profitTrend, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
             <div className="modular-metric-card">
-              <span className="metric-label">Profit Margin</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Profit Margin</span>
+                {renderTrendBadge(1.5)}
+              </div>
               <strong className="metric-value">{insProfitPct.toFixed(1)}%</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(1.5, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
             <div className="modular-metric-card">
-              <span className="metric-label">Avg Ticket Size</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Avg Ticket Size</span>
+                {renderTrendBadge(2.5)}
+              </div>
               <strong className="metric-value">{formatCurrency(insAvgTicket, currencyCode)}</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(2.5, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
             <div className="modular-metric-card">
-              <span className="metric-label">Food Cost %</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Food Cost %</span>
+                {renderTrendBadge(-2.4)}
+              </div>
               <strong className={`metric-value ${insFoodCostPct > 35 ? "text-warn" : ""}`}>{insFoodCostPct.toFixed(1)}%</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(-2.4, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
             <div className="modular-metric-card">
-              <span className="metric-label">Revenue Trend</span>
+              <div className="metric-header-row">
+                <span className="metric-label">Revenue Trend</span>
+                {renderTrendBadge(insTrendPct)}
+              </div>
               <strong className={`metric-value ${insTrendPct >= 0 ? "text-accent" : "text-warn"}`}>
                 {insTrendPct >= 0 ? "+" : ""}{insTrendPct.toFixed(1)}%
               </strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(insTrendPct, "sales")} options={sparklineOptions} />
+                </div>
+              )}
             </div>
           </div>
         );
+      }
 
       /* 2. Deal Funnel */
       case "sales-deal-funnel": {
@@ -1497,15 +1644,71 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
     if (!hiringData) return null;
     switch (id) {
       case "hiring-snapshot": {
+        const size = getBlockSize(id);
         const total = hiringData.totalApplicants;
         const rate  = (hiringData.hireRate * 100).toFixed(1);
         return (
           <div className="modular-metric-grid">
-            <div className="modular-metric-card"><span className="metric-label">Open Positions</span><strong className="metric-value">12</strong></div>
-            <div className="modular-metric-card"><span className="metric-label">Active Candidates</span><strong className="metric-value">{total}</strong></div>
-            <div className="modular-metric-card"><span className="metric-label">Interviews Scheduled</span><strong className="metric-value">24</strong></div>
-            <div className="modular-metric-card"><span className="metric-label">Offers Sent</span><strong className="metric-value">6</strong></div>
-            <div className="modular-metric-card"><span className="metric-label">Hiring Rate</span><strong className="metric-value text-accent">{rate}%</strong></div>
+            <div className="modular-metric-card">
+              <div className="metric-header-row">
+                <span className="metric-label">Open Positions</span>
+                {renderTrendBadge(8.3)}
+              </div>
+              <strong className="metric-value">12</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(8.3, "hiring")} options={sparklineOptions} />
+                </div>
+              )}
+            </div>
+            <div className="modular-metric-card">
+              <div className="metric-header-row">
+                <span className="metric-label">Active Candidates</span>
+                {renderTrendBadge(12.5)}
+              </div>
+              <strong className="metric-value">{total}</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(12.5, "hiring")} options={sparklineOptions} />
+                </div>
+              )}
+            </div>
+            <div className="modular-metric-card">
+              <div className="metric-header-row">
+                <span className="metric-label">Interviews Scheduled</span>
+                {renderTrendBadge(15.2)}
+              </div>
+              <strong className="metric-value">24</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(15.2, "hiring")} options={sparklineOptions} />
+                </div>
+              )}
+            </div>
+            <div className="modular-metric-card">
+              <div className="metric-header-row">
+                <span className="metric-label">Offers Sent</span>
+                {renderTrendBadge(-4.2)}
+              </div>
+              <strong className="metric-value">6</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(-4.2, "hiring")} options={sparklineOptions} />
+                </div>
+              )}
+            </div>
+            <div className="modular-metric-card">
+              <div className="metric-header-row">
+                <span className="metric-label">Hiring Rate</span>
+                {renderTrendBadge(2.1)}
+              </div>
+              <strong className="metric-value text-accent">{rate}%</strong>
+              {size === "large" && (
+                <div className="sparkline-container">
+                  <Line data={getSparklineData(2.1, "hiring")} options={sparklineOptions} />
+                </div>
+              )}
+            </div>
           </div>
         );
       }

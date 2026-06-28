@@ -7290,5 +7290,35 @@ button {
   background: var(--accent-purple, #8b5cf6);
 }
 
+/* ── Sparklines and MoM Metric Trend Indicators ── */
+.metric-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.15rem;
+  width: 100%;
+}
+
+.metric-trend {
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+}
+
+.metric-trend.trend-up {
+  color: #10b981;
+}
+
+.metric-trend.trend-down {
+  color: #ef4444;
+}
+
+.sparkline-container {
+  width: 100%;
+  height: 40px;
+  margin-top: 0.5rem;
+}
+
 
 
