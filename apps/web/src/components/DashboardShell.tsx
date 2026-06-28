@@ -107,6 +107,7 @@ export function DashboardShell() {
 
 
   const isAnalyticsActive = activePanel === "sales-analytics" || activePanel === "hiring-analytics";
+  const activeTitle = panelTitles[activePanel];
   const fullName = profile?.fullName || "Alex Rivers";
   const email = profile?.email || "alex@zitboard.com";
   const initials = fullName
