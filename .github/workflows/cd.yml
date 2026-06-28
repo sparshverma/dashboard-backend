@@ -60,6 +60,16 @@ jobs:
           cd apps/api
           npm install -g pnpm
           pnpm install --no-frozen-lockfile
+          
+          echo "=== Network Diagnostics ==="
+          echo "Resolving database host..."
+          nslookup aws-1-ap-southeast-1.pooler.supabase.com || true
+          echo "Testing TCP connection to port 6543 (Transaction Pooler)..."
+          nc -zv -w 5 aws-1-ap-southeast-1.pooler.supabase.com 6543 || true
+          echo "Testing TCP connection to port 5432 (Session/Direct Pooler)..."
+          nc -zv -w 5 aws-1-ap-southeast-1.pooler.supabase.com 5432 || true
+          echo "==========================="
+          
           DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
           DIRECT_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
             npx prisma generate
