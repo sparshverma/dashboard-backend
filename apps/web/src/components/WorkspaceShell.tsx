@@ -8,18 +8,25 @@ import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Mo
 import { ArrowLeftIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 import { ensureSessionProfile, SessionProfile } from "../lib/auth";
 
-const workspaceLinks = [
-  { href: "/" as const, label: "Desktop Home", icon: LayoutDashboard, exact: true },
+type WorkspaceNavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<any>;
+  exact?: boolean;
+};
+
+const workspaceLinks: WorkspaceNavItem[] = [
+  { href: "/", label: "Desktop Home", icon: LayoutDashboard, exact: true },
 ];
 
-const crmLinks = [
-  { href: "/crm/deals" as const, label: "Deals", icon: Handshake },
-  { href: "/crm/contacts" as const, label: "Contacts", icon: UserSearch },
-  { href: "/crm/companies" as const, label: "Companies", icon: Building2 },
+const crmLinks: WorkspaceNavItem[] = [
+  { href: "/crm/deals", label: "Deals", icon: Handshake },
+  { href: "/crm/contacts", label: "Contacts", icon: UserSearch },
+  { href: "/crm/companies", label: "Companies", icon: Building2 },
 ];
 
-const settingsLinks = [
-  { href: "/billing" as const, label: "Profile", icon: UserCircle2, exact: true },
+const settingsLinks: WorkspaceNavItem[] = [
+  { href: "/billing", label: "Profile", icon: UserCircle2, exact: true },
 ];
 
 type WorkspaceShellProps = {
