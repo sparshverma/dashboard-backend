@@ -239,6 +239,8 @@ function getOneMonthRange() {
   start.setMonth(start.getMonth() - 1);
   return { from: fmtDateTimeLocal(start), to: fmtDateTimeLocal(end) };
 }
+function toIsoOrEmpty(v: string) { return v ? new Date(v).toISOString() : ""; }
+
 function isCrmSource(src: string) {
   return src === "salesforce" || src === "hubspot";
 }
