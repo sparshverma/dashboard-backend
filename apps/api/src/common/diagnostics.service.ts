@@ -86,10 +86,20 @@ export class DiagnosticsService {
   ): Promise<AnalyticsDiagnosticsReport["onboarding"]> {
     try {
       if (plugin === "sales") {
-        const link = await getConfiguredSalesGoogleSheetsLink(this.prisma, tenantId);
+        const session = await this.prisma.onboardingSession.findUnique({
+          where: { tenantId },
+          select: { answers: true },
+        });
+        const answers = session?.answers as Record<string, unknown> | null | undefined;
+        const salesStep = answers?.["sales-required"] as Record<string, unknown> | null | undefined;
+        const source = salesStep?.source && typeof salesStep.source === "string" ? salesStep.source.trim() : null;
+        const link = salesStep?.googleSheetsLink && typeof salesStep.googleSheetsLink === "string" ? salesStep.googleSheetsLink.trim() : null;
+
+        const isConfigured = source === "salesforce" || source === "hubspot" || (source === "google-sheets" && !!link);
+
         return {
-          configured: link !== null,
-          source: link ? "google-sheets" : null,
+          configured: isConfigured,
+          source,
           googleSheetsLinkPresent: link !== null,
           googleSheetsLinkRedacted: link ? redactSheetLink(link) : null,
         };

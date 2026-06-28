@@ -1851,53 +1851,51 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
       {/* Sales Analytics */}
       {visibleTab === "sales" && salesData && (
         <>
-          {salesData.monthly.length === 0 && (salesData.daily ?? []).length === 0 ? (
+          {salesData.monthly.length === 0 && (salesData.daily ?? []).length === 0 && !useCrm ? (
             <DiagnosticsEmptyState
               plugin="sales"
               report={salesDiagnostics}
               onWidenRange={() => handlePresetSelect("1y")}
             />
           ) : (
-            <div className="analytics-columns" style={{ overflow: "visible" }}>
-              <section
-                ref={salesSectionRef}
-                className="home-analytics-section"
-                aria-label="Sales Section"
-                style={{ width: "100%", overflow: "visible", position: "relative" }}
-              >
-                <div className="modular-dashboard-grid">
-                  {salesBlocks.map((blockId, idx) => renderBlock(blockId, idx, "sales", renderSalesBlockContent))}
-                  {isDragActive && drag?.currentSection === "sales" && drag?.hoverIndex >= salesBlocks.filter(b => b !== drag?.blockId).length && (
-                    <div className="modular-block-placeholder" style={{ height: drag?.ghostHeight }} />
-                  )}
-                </div>
-              </section>
-            </div>
+            <section
+              ref={salesSectionRef}
+              className="home-analytics-section"
+              aria-label="Sales Section"
+              style={{ width: "100%", overflow: "visible", position: "relative" }}
+            >
+              <div className="modular-dashboard-grid">
+                {salesBlocks.map((blockId, idx) => renderBlock(blockId, idx, "sales", renderSalesBlockContent))}
+                {isDragActive && drag?.currentSection === "sales" && drag?.hoverIndex >= salesBlocks.filter(b => b !== drag?.blockId).length && (
+                  <div className="modular-block-placeholder" style={{ height: drag?.ghostHeight }} />
+                )}
+              </div>
+            </section>
           )}
         </>
       )}
 
       {/* Hiring Analytics */}
-      {visibleTab === "hiring" && hiringData && hiringData.totalApplicants === 0 && (
-        <DiagnosticsEmptyState plugin="hiring" report={hiringDiagnostics} />
-      )}
-      {/* (DiagnosticsEmptyState defined below) */}
-      {visibleTab === "hiring" && hiringData && hiringData.totalApplicants > 0 && (
-        <div className="analytics-columns" style={{ overflow: "visible" }}>
-          <section
-            ref={hiringSectionRef}
-            className="home-analytics-section"
-            aria-label="Hiring Section"
-            style={{ width: "100%", overflow: "visible", position: "relative" }}
-          >
-            <div className="modular-dashboard-grid">
-              {hiringBlocks.map((blockId, idx) => renderBlock(blockId, idx, "hiring", renderHiringBlockContent))}
-              {isDragActive && drag?.currentSection === "hiring" && drag?.hoverIndex >= hiringBlocks.filter(b => b !== drag?.blockId).length && (
-                <div className="modular-block-placeholder is-hiring" style={{ height: drag?.ghostHeight }} />
-              )}
-            </div>
-          </section>
-        </div>
+      {visibleTab === "hiring" && hiringData && (
+        <>
+          {hiringData.totalApplicants === 0 && !hiringDiagnostics?.onboarding?.configured ? (
+            <DiagnosticsEmptyState plugin="hiring" report={hiringDiagnostics} />
+          ) : (
+            <section
+              ref={hiringSectionRef}
+              className="home-analytics-section"
+              aria-label="Hiring Section"
+              style={{ width: "100%", overflow: "visible", position: "relative" }}
+            >
+              <div className="modular-dashboard-grid">
+                {hiringBlocks.map((blockId, idx) => renderBlock(blockId, idx, "hiring", renderHiringBlockContent))}
+                {isDragActive && drag?.currentSection === "hiring" && drag?.hoverIndex >= hiringBlocks.filter(b => b !== drag?.blockId).length && (
+                  <div className="modular-block-placeholder is-hiring" style={{ height: drag?.ghostHeight }} />
+                )}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* ── Drag Ghost Card (follows cursor) ── */}

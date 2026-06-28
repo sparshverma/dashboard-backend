@@ -5757,11 +5757,19 @@ button {
 .modular-block-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  position: relative;
+  text-align: center;
   padding-bottom: 0.8rem;
   border-bottom: 1px solid var(--line);
   margin-bottom: 1rem;
   cursor: grab;
+}
+
+.modular-block-header .drag-handle-grip {
+  position: absolute;
+  left: 0;
+  margin-right: 0;
 }
 
 .modular-block-header h3 {
@@ -5773,6 +5781,8 @@ button {
 }
 
 .modular-block-actions {
+  position: absolute;
+  right: 0;
   display: flex;
   align-items: center;
   gap: 0.25rem;
