@@ -4,8 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon } from "./Icons";
-import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from "@heroicons/react/24/outline";
+import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronDoubleLeft, ChevronDoubleRight } from "./Icons";
 import { ensureSessionProfile, SessionProfile } from "../lib/auth";
 
 type WorkspaceNavItem = {
@@ -115,9 +114,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronDoubleRightIcon width={14} height={14} strokeWidth={2.5} />
+              <ChevronDoubleRight size={14} strokeWidth={2.5} />
             ) : (
-              <ChevronDoubleLeftIcon width={14} height={14} strokeWidth={2.5} />
+              <ChevronDoubleLeft size={14} strokeWidth={2.5} />
             )}
           </button>
         </div>
