@@ -2037,33 +2037,6 @@ export function AdvancedAnalytics({ mode = "both" }: AdvancedAnalyticsProps) {
             </label>
           )}
 
-          {visibleTab === "hiring" && (
-            <label className="analytics-field">
-              <span>Stage</span>
-              <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="Stage filter">
-                <option value="">All</option>
-                <option value="applied">Applied</option>
-                <option value="screening">Screening</option>
-                <option value="interview">Interview</option>
-                <option value="offer">Offer</option>
-                <option value="hired">Hired</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </label>
-          )}
-
-          {visibleTab === "hiring" && (
-            <label className="analytics-field">
-              <span>Source</span>
-              <input
-                type="text"
-                value={sourceFilter}
-                onChange={(e) => setSourceFilter(e.target.value)}
-                placeholder="Applicant source"
-                aria-label="Source filter"
-              />
-            </label>
-          )}
         </div>
 
 
