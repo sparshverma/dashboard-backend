@@ -365,7 +365,7 @@ export class AssistantService {
   }
 
   private async buildSystemPrompt(tenantId: string): Promise<string> {
-    const [products, channels, dateRange, org] = await Promise.all([
+    const [products, channels, dateRange, org, tier] = await Promise.all([
       this.prisma.salesRecord.findMany({
         where: { tenantId, product: { not: null } },
         select: { product: true },
@@ -382,6 +382,7 @@ export class AssistantService {
         _max: { recordDate: true },
       }),
       this.prisma.organization.findUnique({ where: { tenantId }, select: { name: true } }),
+      this.getTenantTier(tenantId),
     ]);
 
     const currency = await this.getTenantCurrency(tenantId);
@@ -400,6 +401,13 @@ Business context:
 - Sales channels in database: ${channelList}
 - Sales data available from: ${earliestDate} to ${latestDate}
 - Today's date: ${new Date().toISOString().slice(0, 10)}
+- Current subscription plan/tier: ${tier}
+- Available pricing plans and costs:
+  - Free: $0/month
+  - Starter: $19/month
+  - Pro: $39/month
+  - Enterprise: $99/month
+- Active candidates (applicants) definition: Active candidates are those whose current hiring stage is NOT "hired" and NOT "rejected" (i.e. stages like "applied", "screening", "interview", or "offer"). To answer "how many active candidates do I have" or count them, you should call \`query_hiring_summary\` and sum up the applicants in these active stages.
 
 CRITICAL SECURITY AND FIREWALL RULES:
 1. NEVER output or answer in any code format (including JavaScript, TypeScript, Python, HTML, CSS, SQL, shell commands, or JSON).
