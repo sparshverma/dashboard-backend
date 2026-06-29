@@ -23,6 +23,7 @@ export function buildApiRewrites(apiOrigin) {
   return [
     { source: "/api", destination: `${apiOrigin}/api` },
     { source: "/api/:path*", destination: `${apiOrigin}/api/:path*` },
+    { source: "/uploads/:path*", destination: `${apiOrigin}/uploads/:path*` },
   ];
 }
 

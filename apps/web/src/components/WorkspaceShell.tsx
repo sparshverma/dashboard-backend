@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Building2, Handshake, LayoutDashboard, UserCircle2, UserSearch, Sun, Moon, ChevronDoubleLeft, ChevronDoubleRight } from "./Icons";
-import { ensureSessionProfile, SessionProfile } from "../lib/auth";
+import { API_BASE, ensureSessionProfile, SessionProfile } from "../lib/auth";
 
 type WorkspaceNavItem = {
   href: "/" | "/crm/deals" | "/crm/contacts" | "/crm/companies" | "/billing";
@@ -214,7 +214,15 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
           <div className="sidebar-profile-footer">
             <div className="profile-avatar-badge" title={fullName}>
-              {initials}
+              {profile?.profilePhoto ? (
+                <img
+                  src={(API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE) + profile.profilePhoto}
+                  alt={fullName}
+                  style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }}
+                />
+              ) : (
+                initials
+              )}
             </div>
             {!collapsed && (
               <div className="profile-text-details">

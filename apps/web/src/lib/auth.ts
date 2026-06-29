@@ -6,6 +6,7 @@ export type SessionProfile = {
   tenantId?: string;
   tokenType?: string;
   sub?: string;
+  profilePhoto?: string;
 };
 
 export type IssuedSession = {

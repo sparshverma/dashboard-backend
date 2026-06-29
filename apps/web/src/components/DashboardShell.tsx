@@ -22,7 +22,7 @@ import { AdvancedAnalytics } from "./AdvancedAnalytics";
 import { HomeAnalyticsSummary } from "./HomeAnalyticsSummary";
 import { OrganizationManager } from "./OrganizationManager";
 import { ChatWidget } from "./ChatWidget";
-import { ensureSessionProfile, SessionProfile } from "../lib/auth";
+import { API_BASE, ensureSessionProfile, SessionProfile } from "../lib/auth";
 
 const BILLING_ROUTE = "/billing" as const;
 
@@ -249,7 +249,15 @@ export function DashboardShell() {
 
           <div className="sidebar-profile-footer">
             <div className="profile-avatar-badge" title={fullName}>
-              {initials}
+              {profile?.profilePhoto ? (
+                <img
+                  src={(API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE) + profile.profilePhoto}
+                  alt={fullName}
+                  style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }}
+                />
+              ) : (
+                initials
+              )}
             </div>
             {!collapsed && (
               <div className="profile-text-details">
