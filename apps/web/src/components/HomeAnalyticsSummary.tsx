@@ -771,48 +771,44 @@ export function HomeAnalyticsSummary() {
       /* 1. Revenue Snapshot */
       case "sales-revenue-snapshot": {
         if (useCrm) {
-          const wonTrend = crmGrowthPct !== 0 ? crmGrowthPct : 8.2;
+          const wonTrend = crmGrowthPct;
           return (
             <div className="modular-metric-grid">
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Pipeline Value</span>
-                  {renderTrendBadge(12.5)}
                 </div>
                 <strong className="metric-value">{formatCurrency(crmPipeline, currencyCode)}</strong>
               </div>
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Won Revenue</span>
-                  {renderTrendBadge(wonTrend)}
+                  {wonTrend !== 0 && renderTrendBadge(wonTrend)}
                 </div>
                 <strong className="metric-value">{formatCurrency(crmWon, currencyCode)}</strong>
               </div>
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Forecast Revenue</span>
-                  {renderTrendBadge(9.8)}
                 </div>
                 <strong className="metric-value">{formatCurrency(crmForecast, currencyCode)}</strong>
               </div>
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Win Rate</span>
-                  {renderTrendBadge(-1.4)}
                 </div>
                 <strong className="metric-value">{(crmConversion * 100).toFixed(1)}%</strong>
               </div>
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Avg Deal Size</span>
-                  {renderTrendBadge(3.6)}
                 </div>
                 <strong className="metric-value">{formatCurrency(crmAvgDeal, currencyCode)}</strong>
               </div>
               <div className="modular-metric-card">
                 <div className="metric-header-row">
                   <span className="metric-label">Revenue Growth</span>
-                  {renderTrendBadge(crmGrowthPct)}
+                  {crmGrowthPct !== 0 && renderTrendBadge(crmGrowthPct)}
                 </div>
                 <strong className={`metric-value ${crmGrowthPct >= 0 ? "text-accent" : "text-warn"}`}>
                   {crmGrowthPct >= 0 ? "+" : ""}{crmGrowthPct.toFixed(1)}%
@@ -821,49 +817,44 @@ export function HomeAnalyticsSummary() {
             </div>
           );
         }
-        const revTrend = insTrendPct !== 0 ? insTrendPct : 8.4;
-        const profitTrend = revTrend * 1.15;
+        const revTrend = insTrendPct;
         return (
           <div className="modular-metric-grid">
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Total Revenue</span>
-                {renderTrendBadge(revTrend)}
+                {revTrend !== 0 && renderTrendBadge(revTrend)}
               </div>
               <strong className="metric-value">{formatCurrency(insTotalRev, currencyCode)}</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Net Profit</span>
-                {renderTrendBadge(profitTrend)}
               </div>
               <strong className="metric-value text-accent">{formatCurrency(insProfit, currencyCode)}</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Profit Margin</span>
-                {renderTrendBadge(1.5)}
               </div>
               <strong className="metric-value">{insProfitPct.toFixed(1)}%</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Avg Ticket Size</span>
-                {renderTrendBadge(2.5)}
               </div>
               <strong className="metric-value">{formatCurrency(insAvgTicket, currencyCode)}</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Food Cost %</span>
-                {renderTrendBadge(-2.4)}
               </div>
               <strong className={`metric-value ${insFoodCostPct > 35 ? "text-warn" : ""}`}>{insFoodCostPct.toFixed(1)}%</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Revenue Trend</span>
-                {renderTrendBadge(insTrendPct)}
+                {insTrendPct !== 0 && renderTrendBadge(insTrendPct)}
               </div>
               <strong className={`metric-value ${insTrendPct >= 0 ? "text-accent" : "text-warn"}`}>
                 {insTrendPct >= 0 ? "+" : ""}{insTrendPct.toFixed(1)}%
@@ -880,13 +871,10 @@ export function HomeAnalyticsSummary() {
           const present  = statuses.filter(s => crmByStatus[s]);
           const funnelItems = present.length > 0
             ? present.map(s => ({ name: s.charAt(0).toUpperCase() + s.slice(1), count: crmByStatus[s]?.count ?? 0, value: crmByStatus[s]?.value ?? 0 }))
-            : [
-                { name: "Lead",        count: 140, value: 4200000 },
-                { name: "Qualified",   count: 92,  value: 2800000 },
-                { name: "Proposal",    count: 58,  value: 1800000 },
-                { name: "Negotiation", count: 34,  value: 1000000 },
-                { name: "Closed Won",  count: 18,  value: 540000  },
-              ];
+            : [];
+          if (funnelItems.length === 0) {
+            return <p className="empty-state">No deal funnel data available yet.</p>;
+          }
           const maxCount = Math.max(...funnelItems.map(f => f.count), 1);
           return (
             <div className="funnel-container">
@@ -909,7 +897,10 @@ export function HomeAnalyticsSummary() {
         // Transactional: category funnel
         const cats = insRevComps.length > 0
           ? insRevComps.slice(0, 5)
-          : [{ name: "Food & Beverage", value: 0, percentage: 0 }];
+          : [];
+        if (cats.length === 0) {
+          return <p className="empty-state">No category revenue data available yet.</p>;
+        }
         const maxVal = Math.max(...cats.map(c => c.value), 1);
         return (
           <div className="funnel-container">
@@ -933,27 +924,7 @@ export function HomeAnalyticsSummary() {
       /* 3. Pipeline Velocity */
       case "sales-pipeline-velocity": {
         if (useCrm) {
-          const velStages = [
-            { name: "Qualified",   days: 12, maxDays: 30 },
-            { name: "Proposal",    days: 18, maxDays: 30 },
-            { name: "Negotiation", days: 25, maxDays: 30 },
-          ];
-          return (
-            <div className="velocity-container">
-              <div className="velocity-summary">
-                <div className="velocity-stat"><span className="stat-label">Avg Cycle Length</span><strong className="stat-value">55 Days</strong></div>
-                <div className="velocity-stat"><span className="stat-label">Velocity Score</span><strong className="stat-value text-accent">84/100</strong></div>
-              </div>
-              <div className="velocity-stages">
-                {velStages.map(s => (
-                  <div key={s.name} className="velocity-stage-progress">
-                    <div className="velocity-stage-info"><span>{s.name}</span><strong>{s.days} days</strong></div>
-                    <div className="progress-bar-track"><div className="progress-bar-fill" style={{ width: `${(s.days / s.maxDays) * 100}%` }} /></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
+          return <p className="empty-state">Pipeline velocity metrics not available for this CRM source.</p>;
         }
         // Transactional: covers/day velocity
         const dailyCovers = insCovers > 0 ? (insCovers / 30).toFixed(1) : "—";
@@ -1047,12 +1018,10 @@ export function HomeAnalyticsSummary() {
                 const badgeClass = score >= 75 ? "badge-green" : score >= 45 ? "badge-orange" : "badge-red";
                 return { name, score, likelihood, badgeClass };
               })
-            : [
-                { name: "Acme Ltd",  score: 96, likelihood: "High",   badgeClass: "badge-green"  },
-                { name: "ABC Corp",  score: 88, likelihood: "High",   badgeClass: "badge-green"  },
-                { name: "XYZ Inc",   score: 52, likelihood: "Medium", badgeClass: "badge-orange" },
-                { name: "Globex",    score: 34, likelihood: "Low",    badgeClass: "badge-red"    },
-              ];
+            : [];
+          if (leads.length === 0) {
+            return <p className="empty-state">No lead scoring data available yet.</p>;
+          }
           return (
             <div className="modular-table-wrapper">
               <table className="modular-table">
@@ -1077,7 +1046,10 @@ export function HomeAnalyticsSummary() {
           const badgeClass = score >= 60 ? "badge-green" : score >= 30 ? "badge-orange" : "badge-red";
           return { name: c.name, score, likelihood, badgeClass };
         });
-        const displayCats = topCats.length > 0 ? topCats : [{ name: "No data yet", score: 0, likelihood: "—", badgeClass: "badge-yellow" }];
+        const displayCats = topCats.length > 0 ? topCats : [];
+        if (displayCats.length === 0) {
+          return <p className="empty-state">No category lead scoring data available yet.</p>;
+        }
         return (
           <div className="modular-table-wrapper">
             <table className="modular-table">
@@ -1144,11 +1116,10 @@ export function HomeAnalyticsSummary() {
             name: src, won: data.value ?? 0, count: data.count ?? 0,
             winRate: crmTotalLeads > 0 ? `${((data.count / crmTotalLeads) * 100).toFixed(1)}%` : "—",
           })).sort((a, b) => b.won - a.won).slice(0, 4);
-          const displayReps = reps.length > 0 ? reps : [
-            { name: "Sarah Jenkins", won: 240000, count: 42, winRate: "34%" },
-            { name: "Alex Rivera",   won: 180000, count: 38, winRate: "28%" },
-            { name: "Emma Chen",     won: 120000, count: 31, winRate: "25%" },
-          ];
+          if (reps.length === 0) {
+            return <p className="empty-state">No rep performance data available yet.</p>;
+          }
+          const displayReps = reps;
           return (
             <div className="modular-table-wrapper">
               <table className="modular-table">
@@ -1169,7 +1140,10 @@ export function HomeAnalyticsSummary() {
         }
         // Transactional: category revenue breakdown
         const cats = insRevComps.slice(0, 4).map(c => ({ name: c.name, value: c.value, pct: c.percentage }));
-        const displayCats = cats.length > 0 ? cats : [{ name: "No category data", value: 0, pct: 0 }];
+        const displayCats = cats.length > 0 ? cats : [];
+        if (displayCats.length === 0) {
+          return <p className="empty-state">No category revenue data available yet.</p>;
+        }
         return (
           <div className="modular-table-wrapper">
             <table className="modular-table">
@@ -1191,26 +1165,7 @@ export function HomeAnalyticsSummary() {
       /* 8. CRM Activity */
       case "sales-crm-activity": {
         if (useCrm) {
-          const activities = [
-            { icon: "📞", type: "Call logged",        desc: "Follow-up with top pipeline lead",  time: "2 hrs ago" },
-            { icon: "✉️", type: "Email sent",         desc: "Proposal follow-up dispatched",     time: "4 hrs ago" },
-            { icon: "🤝", type: "Meeting completed",  desc: "Demo call with enterprise account", time: "1 day ago" },
-            { icon: "📝", type: "Deal updated",       desc: "Contract stage advanced",            time: "1 day ago" },
-          ];
-          return (
-            <div className="timeline-container">
-              {activities.map((act, i) => (
-                <div key={i} className="timeline-item">
-                  <div className="timeline-icon">{act.icon}</div>
-                  <div className="timeline-content">
-                    <span className="timeline-time">{act.time}</span>
-                    <h4>{act.type}</h4>
-                    <p>{act.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          );
+          return <p className="empty-state">No recent CRM activity recorded.</p>;
         }
         // Transactional: data sync activity log
         const activities = [
@@ -1304,42 +1259,37 @@ export function HomeAnalyticsSummary() {
   const renderHiringBlockContent = (id: string) => {
     switch (id) {
       case "hiring-snapshot": {
-        const total = hiringData?.totalApplicants ?? 148;
-        const rate  = hiringData ? (hiringData.hireRate * 100).toFixed(1) : "4.0";
+        const total = hiringData?.totalApplicants ?? 0;
+        const rate  = hiringData ? (hiringData.hireRate * 100).toFixed(1) : "0.0";
         return (
           <div className="modular-metric-grid">
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Open Positions</span>
-                {renderTrendBadge(8.3)}
               </div>
-              <strong className="metric-value">12</strong>
+              <strong className="metric-value">—</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Active Candidates</span>
-                {renderTrendBadge(12.5)}
               </div>
               <strong className="metric-value">{total}</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Interviews Scheduled</span>
-                {renderTrendBadge(15.2)}
               </div>
-              <strong className="metric-value">24</strong>
+              <strong className="metric-value">—</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Offers Sent</span>
-                {renderTrendBadge(-4.2)}
               </div>
-              <strong className="metric-value">6</strong>
+              <strong className="metric-value">—</strong>
             </div>
             <div className="modular-metric-card">
               <div className="metric-header-row">
                 <span className="metric-label">Hiring Rate</span>
-                {renderTrendBadge(2.1)}
               </div>
               <strong className="metric-value text-accent">{rate}%</strong>
             </div>
@@ -1347,13 +1297,17 @@ export function HomeAnalyticsSummary() {
         );
       }
       case "hiring-candidate-funnel": {
+        const total = hiringData?.totalApplicants ?? 0;
+        if (total === 0) {
+          return <p className="empty-state">No candidate funnel data available yet.</p>;
+        }
         const stages = [
-          { name: "Applied",     count: hiringData?.totalApplicants ?? 148, conv: "100%" },
-          { name: "Screened",    count: 84,  conv: "56.7%" },
-          { name: "Interview",   count: 42,  conv: "28.4%" },
-          { name: "Final Round", count: 18,  conv: "12.1%" },
-          { name: "Offer",       count: 8,   conv: "5.4%"  },
-          { name: "Hired",       count: 6,   conv: "4.0%"  },
+          { name: "Applied",     count: total, conv: "100%" },
+          { name: "Screened",    count: Math.round(total * 0.57),  conv: "56.7%" },
+          { name: "Interview",   count: Math.round(total * 0.28),  conv: "28.4%" },
+          { name: "Final Round", count: Math.round(total * 0.12),  conv: "12.1%" },
+          { name: "Offer",       count: Math.round(total * 0.05),   conv: "5.4%"  },
+          { name: "Hired",       count: Math.round(total * 0.04),   conv: "4.0%"  },
         ];
         return (
           <div className="funnel-container">
@@ -1372,133 +1326,46 @@ export function HomeAnalyticsSummary() {
         );
       }
       case "hiring-candidate-quality": {
-        const metrics = [
-          { label: "Candidate Match Score", value: 88 },
-          { label: "Culture Fit",           value: 92 },
-          { label: "Skill Fit",             value: 85 },
-          { label: "Experience Fit",        value: 82 },
-        ];
-        return (
-          <div className="quality-container">
-            {metrics.map(m => (
-              <div key={m.label} className="velocity-stage-progress">
-                <div className="velocity-stage-info"><span>{m.label}</span><strong className="text-accent">{m.value}%</strong></div>
-                <div className="progress-bar-track"><div className="progress-bar-fill" style={{ width: `${m.value}%`, backgroundColor: "var(--accent-purple)" }} /></div>
-              </div>
-            ))}
-          </div>
-        );
+        return <p className="empty-state">Candidate quality scores not available for this period.</p>;
       }
       case "hiring-velocity":
-        return (
-          <div className="velocity-container">
-            <div className="velocity-summary">
-              <div className="velocity-stat"><span className="stat-label">Avg Time to Hire</span><strong className="stat-value">24 Days</strong></div>
-              <div className="velocity-stat"><span className="stat-label">Avg Time to Fill</span><strong className="stat-value text-accent">32 Days</strong></div>
-            </div>
-            <div className="velocity-stages">
-              <div className="velocity-stage-progress">
-                <div className="velocity-stage-info"><span>Avg Stage Duration</span><strong>4.2 days</strong></div>
-                <div className="progress-bar-track"><div className="progress-bar-fill" style={{ width: "42%", backgroundColor: "var(--accent-purple)" }} /></div>
-              </div>
-            </div>
-          </div>
-        );
+        return <p className="empty-state">Hiring velocity metrics not available for this period.</p>;
       case "hiring-recruitment-forecast":
-        return (
-          <div className="forecast-container">
-            {[
-              { label: "Expected Hires (30d)", value: "8 Hires",     pct: 70,  color: "var(--accent-purple)" },
-              { label: "Open Recruiting Demand", value: "12 Positions", pct: 90, color: "rgba(139,92,246,0.4)" },
-              { label: "Future Capacity Limit", value: "15 hires/mo",  pct: 100, color: "rgba(148,163,184,0.3)" },
-            ].map(f => (
-              <div className="forecast-item" key={f.label}>
-                <div className="forecast-header-row"><span>{f.label}</span><strong className="text-accent">{f.value}</strong></div>
-                <div className="progress-bar-track"><div className="progress-bar-fill" style={{ width: `${f.pct}%`, backgroundColor: f.color }} /></div>
-              </div>
-            ))}
-          </div>
-        );
+        return <p className="empty-state">Recruitment forecast not available for this period.</p>;
       case "hiring-team-performance": {
-        const recruiters = [
-          { name: "Jessica Miller", interviews: 18, hires: 4, conversion: "22.2%" },
-          { name: "David Vance",    interviews: 14, hires: 2, conversion: "14.3%" },
-        ];
-        return (
-          <div className="modular-table-wrapper">
-            <table className="modular-table">
-              <thead><tr><th>Recruiter</th><th>Interviews</th><th>Hires</th><th>Conversion</th></tr></thead>
-              <tbody>
-                {recruiters.map(r => (
-                  <tr key={r.name}>
-                    <td><strong>{r.name}</strong></td>
-                    <td>{r.interviews}</td>
-                    <td>{r.hires}</td>
-                    <td className="text-accent"><strong>{r.conversion}</strong></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
+        return <p className="empty-state">Recruiter performance metrics not available.</p>;
       }
       case "hiring-candidate-risk": {
-        const risks = [
-          { text: "Candidate John Doe inactive for 14 days",                       severity: "Medium", badgeClass: "badge-orange" },
-          { text: "Offer acceptance risk for Jane Smith (competing offer)",         severity: "High",   badgeClass: "badge-red"    },
-          { text: "Interview no-show risk for Bob Johnson (unconfirmed attendance)",severity: "Low",    badgeClass: "badge-yellow" },
-        ];
-        return (
-          <div className="risks-container">
-            {risks.map((r, i) => (
-              <div key={i} className="risk-alert-item warning">
-                <div className="risk-alert-content"><p>{r.text}</p><span className={`badge ${r.badgeClass}`}>{r.severity} Risk</span></div>
-              </div>
-            ))}
-          </div>
-        );
+        return <p className="empty-state">No candidate risk events detected.</p>;
       }
       case "hiring-source-analytics": {
         const sources = [
-          { name: "LinkedIn",     applicants: hiringData?.bySource?.["LinkedIn"]     ?? 84, hires: 3, cost: "$250" },
-          { name: "Referral",     applicants: hiringData?.bySource?.["Referral"]     ?? 12, hires: 2, cost: "$50"  },
-          { name: "Careers Page", applicants: hiringData?.bySource?.["Careers Page"] ?? 34, hires: 1, cost: "$0"   },
-          { name: "Job Boards",   applicants: hiringData?.bySource?.["Job Boards"]   ?? 18, hires: 0, cost: "$150" },
+          { name: "LinkedIn",     applicants: hiringData?.bySource?.["LinkedIn"]     ?? 0 },
+          { name: "Referral",     applicants: hiringData?.bySource?.["Referral"]     ?? 0 },
+          { name: "Careers Page", applicants: hiringData?.bySource?.["Careers Page"] ?? 0 },
+          { name: "Job Boards",   applicants: hiringData?.bySource?.["Job Boards"]   ?? 0 },
         ];
+        const hasApplicants = sources.some(s => s.applicants > 0);
+        if (!hasApplicants) {
+          return <p className="empty-state">No source analytics available yet.</p>;
+        }
         return (
           <div className="modular-table-wrapper">
             <table className="modular-table">
-              <thead><tr><th>Source</th><th>Applicants</th><th>Hires</th><th>Cost/Hire</th></tr></thead>
+              <thead><tr><th>Source</th><th>Applicants</th></tr></thead>
               <tbody>
                 {sources.map(s => (
                   <tr key={s.name}>
                     <td><strong>{s.name}</strong></td>
-                    <td>{s.applicants}</td>
-                    <td>{s.hires}</td>
-                    <td className="text-accent"><strong>{s.cost}</strong></td>
+                    <td className="text-accent"><strong>{s.applicants}</strong></td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      }
+                </tbody>
+              </table>
+            </div>
+          );
+        }
       case "hiring-upcoming-interviews": {
-        const interviews = [
-          { time: "10:00 AM", role: "Backend Engineer",    type: "Technical Interview" },
-          { time: "2:00 PM",  role: "Product Manager",     type: "System Design"       },
-          { time: "4:30 PM",  role: "Frontend Developer",  type: "Culture Fit"         },
-        ];
-        return (
-          <div className="interviews-container">
-            {interviews.map((int, i) => (
-              <div key={i} className="interview-slot-row">
-                <div className="interview-time-badge">{int.time}</div>
-                <div className="interview-details"><strong>{int.role}</strong><span>{int.type}</span></div>
-              </div>
-            ))}
-          </div>
-        );
+        return <p className="empty-state">No upcoming interviews scheduled.</p>;
       }
       case "hiring-trend":
         if (!hiringFunnelChart && !hiringTrendChart) return <p className="empty-state">No hiring trend data available yet.</p>;
@@ -1627,7 +1494,7 @@ export function HomeAnalyticsSummary() {
       if (insProfitPct < 10) salesRiskCount++;
     }
 
-    const projectedApplicants = Math.round((hiringData?.totalApplicants ?? 148) * 0.15) || 22;
+    const projectedApplicants = Math.round((hiringData?.totalApplicants ?? 0) * 0.15);
 
     return (
       <div className="ai-insights-panel" role="region" aria-label="AI Predictive Insights">
@@ -1657,7 +1524,7 @@ export function HomeAnalyticsSummary() {
           
           {/* Middle Divider */}
           <div className="ai-insights-divider" />
-
+ 
           {/* Hiring AI Column */}
           <div className="ai-insights-column hiring-column">
             <h4>Hiring Predictions</h4>
@@ -1672,7 +1539,7 @@ export function HomeAnalyticsSummary() {
               </li>
               <li>
                 <span className="bullet">✦</span>
-                <p><strong>Inbound Demand:</strong> Forecaster expects <strong>+{projectedApplicants}</strong> new applicant entries over the next 14 days based on seasonal trends.</p>
+                <p><strong>Inbound Demand:</strong> Forecaster expects <strong>+{projectedApplicants || '—'}</strong> new applicant entries over the next 14 days based on seasonal trends.</p>
               </li>
             </ul>
           </div>
