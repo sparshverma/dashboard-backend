@@ -1359,9 +1359,10 @@ export function HomeAnalyticsSummary() {
                     <td><strong>{s.name}</strong></td>
                     <td className="text-accent"><strong>{s.applicants}</strong></td>
                   </tr>
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
           );
         }
       case "hiring-upcoming-interviews": {
