@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { API_BASE, buildAuthHeaders, clearSessionCache, fetchWithAuth } from "../lib/auth";
+import { API_BASE, buildAuthHeaders, clearSessionCache, ensureSessionProfile, fetchWithAuth } from "../lib/auth";
 import { parseSalesFile } from "../lib/parse-sales-file";
 import { CustomSelect } from "./CustomSelect";
 
@@ -735,6 +735,11 @@ export function ProfileWorkspace() {
       setBannerMessage("Profile photo uploaded successfully!");
       setSaveState("saved");
       window.setTimeout(() => setSaveState("idle"), 2200);
+
+      // Force refresh session profile cache and notify other components
+      void ensureSessionProfile(true).then(() => {
+        window.dispatchEvent(new Event("profile-updated"));
+      });
     } catch (err) {
       setError((err as Error).message);
       setSaveState("idle");
@@ -1153,6 +1158,11 @@ export function ProfileWorkspace() {
       }
       setSaveState("saved");
       window.setTimeout(() => setSaveState("idle"), 2200);
+
+      // Force refresh session profile cache and notify other components
+      void ensureSessionProfile(true).then(() => {
+        window.dispatchEvent(new Event("profile-updated"));
+      });
     } catch (err) {
       setError((err as Error).message);
       setSaveState("idle");

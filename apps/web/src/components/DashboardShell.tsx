@@ -50,9 +50,18 @@ export function DashboardShell() {
   const [profile, setProfile] = useState<SessionProfile | null>(null);
 
   useEffect(() => {
-    ensureSessionProfile().then((prof) => {
-      if (prof) setProfile(prof);
-    });
+    const updateProfile = () => {
+      ensureSessionProfile().then((prof) => {
+        if (prof) setProfile(prof);
+      });
+    };
+
+    updateProfile();
+
+    window.addEventListener("profile-updated", updateProfile);
+    return () => {
+      window.removeEventListener("profile-updated", updateProfile);
+    };
   }, []);
 
   /* ── Theme ── */

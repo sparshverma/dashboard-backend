@@ -490,8 +490,24 @@ export class AuthController {
       throw new UnauthorizedException("User session not found.");
     }
 
+    const existingUser = await this.auth.getFreshUser(email);
+    const oldPhoto = existingUser?.profilePhoto;
+
     const dbPath = `/uploads/profile-photos/${safeFilename}`;
     await this.auth.updateProfilePhoto(email, dbPath);
+
+    // Clean up old file from disk if it was a local upload
+    if (oldPhoto && oldPhoto.startsWith("/uploads/profile-photos/")) {
+      try {
+        const oldFilename = oldPhoto.replace("/uploads/profile-photos/", "");
+        const oldFilePath = path.join(uploadDir, oldFilename);
+        if (fs.existsSync(oldFilePath)) {
+          fs.unlinkSync(oldFilePath);
+        }
+      } catch (cleanupErr) {
+        this.logger.warn(`Failed to delete old profile photo: ${oldPhoto}`, cleanupErr);
+      }
+    }
 
     return { profilePhoto: dbPath };
   }
