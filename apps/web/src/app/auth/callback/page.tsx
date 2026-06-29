@@ -289,13 +289,116 @@ export default function AuthCallbackPage() {
 
   if (errorMessage) {
     return (
-      <section className="card auth-callback-error" aria-live="assertive">
-        <h1>We could not finish signing you in</h1>
-        <p>{errorMessage}</p>
-        <p>Please try signing in again. If this keeps happening, contact support with the time of failure.</p>
-      </section>
+      <div style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: "100vh",
+        fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+        backgroundColor: "var(--bg, #0f172a)",
+        color: "var(--ink, #f8fafc)",
+        padding: "2rem"
+      }}>
+        <div style={{
+          padding: "3rem",
+          borderRadius: "24px",
+          background: "var(--card-bg, rgba(30, 41, 59, 0.7))",
+          border: "1px solid var(--warn, #ef4444)",
+          boxShadow: "0 20px 40px rgba(239, 68, 68, 0.1)",
+          backdropFilter: "blur(12px)",
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          maxWidth: "450px",
+          width: "100%"
+        }}>
+          {/* Warning / Error Indicator */}
+          <div style={{
+            width: "48px",
+            height: "48px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: "50%",
+            backgroundColor: "rgba(239, 68, 68, 0.1)",
+            color: "var(--warn, #ef4444)",
+            fontSize: "1.5rem",
+            fontWeight: "bold",
+            marginBottom: "1.5rem"
+          }}>
+            !
+          </div>
+          <h2 style={{ fontSize: "1.5rem", fontWeight: "600", marginBottom: "0.5rem", color: "var(--ink, #f8fafc)" }}>
+            Sign-in failed
+          </h2>
+          <p style={{ color: "var(--ink, #f8fafc)", opacity: 0.8, fontSize: "0.95rem", marginBottom: "1.5rem" }}>
+            {errorMessage}
+          </p>
+          <p style={{ color: "var(--ink, #f8fafc)", opacity: 0.6, fontSize: "0.85rem", marginBottom: "1.5rem" }}>
+            Please try signing in again. If this keeps happening, contact support with the time of failure.
+          </p>
+          <a href="/login" style={{
+            display: "inline-block",
+            padding: "0.75rem 1.5rem",
+            borderRadius: "12px",
+            background: "var(--accent, #2dd4bf)",
+            color: "#0f172a",
+            fontWeight: "600",
+            fontSize: "0.95rem",
+            textDecoration: "none",
+            transition: "opacity 0.2s"
+          }}>
+            Back to Login
+          </a>
+        </div>
+      </div>
     );
   }
 
-  return <p className="auth-callback-status">Completing sign-in...</p>;
+  return (
+    <div style={{
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: "100vh",
+      fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+      backgroundColor: "var(--bg, #0f172a)",
+      color: "var(--ink, #f8fafc)",
+      padding: "2rem"
+    }}>
+      <div style={{
+        padding: "3rem",
+        borderRadius: "24px",
+        background: "var(--card-bg, rgba(30, 41, 59, 0.7))",
+        border: "1px solid var(--line, rgba(248, 250, 252, 0.1))",
+        boxShadow: "0 20px 40px rgba(0, 0, 0, 0.3)",
+        backdropFilter: "blur(12px)",
+        textAlign: "center",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        maxWidth: "400px",
+        width: "100%"
+      }}>
+        {/* Animated Spin Loader */}
+        <div className="spin" style={{
+          width: "48px",
+          height: "48px",
+          border: "4px solid rgba(45, 212, 191, 0.1)",
+          borderTop: "4px solid var(--accent, #2dd4bf)",
+          borderRadius: "50%",
+          marginBottom: "1.5rem"
+        }} />
+        <h2 style={{ fontSize: "1.5rem", fontWeight: "600", marginBottom: "0.5rem", color: "var(--ink, #f8fafc)" }}>
+          Completing sign-in
+        </h2>
+        <p style={{ color: "var(--ink, #f8fafc)", opacity: 0.7, fontSize: "0.95rem" }}>
+          Please wait while we secure your session and prepare your command center...
+        </p>
+      </div>
+    </div>
+  );
 }
