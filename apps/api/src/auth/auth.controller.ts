@@ -453,13 +453,11 @@ export class AuthController {
     const contentString = buffer.toString("utf-8").toLowerCase();
     const maliciousPatterns = [
       "<?php",
-      "<?",
       "<script",
       "onload=",
       "onerror=",
       "javascript:",
       "<html",
-      "xmlns",
       "eval(",
       "exec(",
     ];
