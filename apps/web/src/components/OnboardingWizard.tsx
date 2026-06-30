@@ -11,7 +11,6 @@ type PluginScope = "sales" | "hiring" | "both";
 type StepKey =
   | "plugin-selection"
   | "common-workspace"
-  | "common-crm"
   | "sales-required"
   | "hiring-required"
   | "review";
@@ -29,7 +28,7 @@ function isPluginScope(value: string): value is PluginScope {
 }
 
 function flowForScope(scope: PluginScope | null): StepKey[] {
-  const base: StepKey[] = ["plugin-selection", "common-workspace", "common-crm"];
+  const base: StepKey[] = ["plugin-selection", "common-workspace"];
   if (scope === "sales") return [...base, "sales-required", "review"];
   if (scope === "hiring") return [...base, "hiring-required", "review"];
   if (scope === "both") return [...base, "sales-required", "hiring-required", "review"];
@@ -553,9 +552,7 @@ export function OnboardingWizard() {
       if (!timezone.trim()) return "Timezone is required.";
     }
 
-    if (step === "common-crm") {
-      if (!dedupKey.trim()) return "Choose how to identify duplicate records.";
-    }
+
 
     if (step === "sales-required") {
       if (!salesSource.trim()) {
@@ -665,8 +662,6 @@ export function OnboardingWizard() {
         location: location.trim(),
         timezone: timezone.trim(),
       };
-    } else if (step === "common-crm") {
-      payload = { dedupKey: dedupKey.trim() };
     } else if (step === "sales-required") {
       payload = {
         source: salesSource.trim(),
@@ -927,34 +922,7 @@ export function OnboardingWizard() {
             </div>
           )}
 
-          {currentStep === "common-crm" && (
-            <div className="onboarding-step-panel">
-              <div className="onboarding-step-heading">
-                <h2>Duplicate matching</h2>
-                <p>Choose the field we should use when checking if a record already exists in your workspace.</p>
-              </div>
 
-              <GlassDropdown
-                label="How should we match duplicates?"
-                helperText="This tells us which field should identify the same record across imports."
-                value={dedupKey}
-                options={[
-                  {
-                    value: "externalId",
-                    label: "External ID",
-                    description: "Use the unique identifier from the source system.",
-                  },
-                  {
-                    value: "email",
-                    label: "Email",
-                    description: "Use email when that is the most reliable unique field.",
-                  },
-                ]}
-                placeholder="Choose a matching key"
-                onChange={setDedupKey}
-              />
-            </div>
-          )}
 
           {currentStep === "sales-required" && (
             <div className="onboarding-step-panel">

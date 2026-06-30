@@ -56,7 +56,6 @@ describe("OnboardingService", () => {
       stepResponses: [
         { stepKey: "plugin-selection" },
         { stepKey: "common-workspace" },
-        { stepKey: "common-crm" },
         { stepKey: "sales-required" },
         { stepKey: "hiring-required" },
       ],

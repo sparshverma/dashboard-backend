@@ -108,17 +108,6 @@ describe("Core workflows (e2e - Live Environment)", () => {
       .patch("/api/onboarding/step")
       .set(auth)
       .send({
-        stepKey: "common-crm",
-        payload: {
-          dedupKey: "externalId",
-        },
-      })
-      .expect(200);
-
-    await request(LIVE_URL)
-      .patch("/api/onboarding/step")
-      .set(auth)
-      .send({
         stepKey: "sales-required",
         payload: {
           source: "crm",

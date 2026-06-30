@@ -234,7 +234,7 @@ export class OnboardingService {
   }
 
   private requiredSteps(pluginScope: PluginScope): string[] {
-    const baseSteps = ["plugin-selection", "common-workspace", "common-crm"];
+    const baseSteps = ["plugin-selection", "common-workspace"];
     if (pluginScope === "sales") return [...baseSteps, "sales-required"];
     if (pluginScope === "hiring") return [...baseSteps, "hiring-required"];
     return [...baseSteps, "sales-required", "hiring-required"];
