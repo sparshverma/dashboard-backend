@@ -66,11 +66,11 @@ The synced Kubernetes secret name is:
 - `AUTH_CALLBACK_API_BASE`
 - `SESSION_COOKIE_DOMAIN`
 
-### OpenAI Dashboard Analysis
-- `OPENAI_API_KEY`
-- `OPENAI_BASE_URL`
-- `OPENAI_ANALYSIS_MODEL`
-- `OPENAI_ANALYSIS_TIMEOUT_MS`
+### OpenRouter Dashboard Analysis
+- `OPENROUTER_API_KEY`
+- `OPENROUTER_BASE_URL`
+- `OPENROUTER_MODEL`
+- `OPENROUTER_TIMEOUT_MS`
 
 ## Vercel
 For a Vercel frontend deployment, add environment variables in:
@@ -82,7 +82,7 @@ Minimum recommended Vercel variables:
 - `DASHBOARD_URL` = your Vercel app URL
 - `AUTH_CALLBACK_API_BASE` = your dashboard callback proxy, usually `https://<your-vercel-app>/api`
 
-If you want OpenAI-powered dashboard narrative analysis, `OPENAI_API_KEY` must be available to the API runtime, not exposed in client-side code.
+If you want OpenRouter-powered dashboard narrative analysis, `OPENROUTER_API_KEY` must be available to the API runtime, not exposed in client-side code.
 
 ### Auth Session Notes
 - Leave `SESSION_COOKIE_DOMAIN` blank for split-domain deployments such as Vercel plus Azure or preview URLs. This keeps cookies host-only.

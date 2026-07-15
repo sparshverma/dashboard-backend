@@ -25,11 +25,11 @@ Production-oriented SaaS dashboard with plugin architecture, AI recommendations,
 - Set `NEXT_PUBLIC_API_URL` to your deployed API origin, for example `https://api.yourdomain.com`.
 - Set `FRONTEND_URL` and `DASHBOARD_URL` to your Vercel app URL, for example `https://your-dashboard-domain.vercel.app`.
 - Set `AUTH_CALLBACK_API_BASE` to your dashboard callback proxy, for example `https://your-dashboard-domain.vercel.app/api`.
-- Set `OPENAI_API_KEY` in Vercel Project Settings -> Environment Variables if you want OpenAI-backed dashboard analysis.
-- Optional OpenAI tuning vars:
-  - `OPENAI_ANALYSIS_MODEL`
-  - `OPENAI_BASE_URL`
-  - `OPENAI_ANALYSIS_TIMEOUT_MS`
+- Set `OPENROUTER_API_KEY` in your API environment variables (e.g., Azure Container App) to enable OpenRouter-backed dashboard analysis and AI assistant.
+- Optional OpenRouter tuning variables:
+  - `OPENROUTER_MODEL` (defaults to `google/gemma-4-31b-it`)
+  - `OPENROUTER_BASE_URL` (defaults to `https://openrouter.ai/api/v1`)
+  - `OPENROUTER_TIMEOUT_MS` (defaults to `30000`)
 - If you use the ML endpoints, also set `ML_SERVICE_URL` to the deployed ML service origin.
 - Redeploy the frontend after changing `NEXT_PUBLIC_API_URL`; production builds now fail fast when it is missing.
 
