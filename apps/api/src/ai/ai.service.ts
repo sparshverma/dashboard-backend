@@ -40,7 +40,7 @@ export type DashboardAnalysisResult = {
   highlights: string[];
   actions: string[];
   riskLevel: "low" | "medium" | "high";
-  source: "groq" | "heuristic";
+  source: "openrouter" | "heuristic";
   generatedAt: string;
   salesCurrencyCode: string;
 };
@@ -71,7 +71,7 @@ export type SalesInsightResult = {
   insights: string[];
   recommendation: string;
   riskLevel: "low" | "medium" | "high";
-  source: "groq" | "heuristic";
+  source: "openrouter" | "heuristic";
   generatedAt: string;
   currencyCode: string;
 };
@@ -80,17 +80,17 @@ export type SalesInsightResult = {
 export class AiService {
   private readonly mlBaseUrl = process.env.ML_SERVICE_URL?.trim() || null;
   private readonly logger = new Logger(AiService.name);
-  private readonly groqBaseUrl = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
-  private readonly groqModel = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  private readonly openRouterBaseUrl = (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+  private readonly openRouterModel = process.env.OPENROUTER_MODEL || "google/gemma-4-31b-it";
 
-  /** Exposes whether Groq is configured for diagnostic / health endpoints. */
-  get isGroqConfigured(): boolean {
-    return Boolean(process.env.GROQ_API_KEY?.trim());
+  /** Exposes whether OpenRouter is configured for diagnostic / health endpoints. */
+  get isOpenRouterConfigured(): boolean {
+    return Boolean(process.env.OPENROUTER_API_KEY?.trim());
   }
 
   /** Currently-resolved model identifier (env-var if set, otherwise default). */
-  get groqModelName(): string {
-    return this.groqModel;
+  get openRouterModelName(): string {
+    return this.openRouterModel;
   }
 
   private getMlHeaders() {
@@ -342,19 +342,19 @@ export class AiService {
   }
 
   private async generateOpenAiSalesInsight(input: SalesInsightInput): Promise<SalesInsightResult | null> {
-    const apiKey = process.env.GROQ_API_KEY?.trim();
+    const apiKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
-      this.logger.debug(`Groq sales insight skipped for tenant ${input.tenantId}: GROQ_API_KEY not configured.`);
+      this.logger.debug(`OpenRouter sales insight skipped for tenant ${input.tenantId}: OPENROUTER_API_KEY not configured.`);
       return null;
     }
 
-    this.logger.log(`Groq sales insight requested for tenant ${input.tenantId} | model=${this.groqModel}`);
+    this.logger.log(`OpenRouter sales insight requested for tenant ${input.tenantId} | model=${this.openRouterModel}`);
 
     try {
       const response = await axios.post(
-        `${this.groqBaseUrl}/chat/completions`,
+        `${this.openRouterBaseUrl}/chat/completions`,
         {
-          model: this.groqModel,
+          model: this.openRouterModel,
           response_format: { type: "json_object" },
           messages: [
             {
@@ -383,8 +383,13 @@ export class AiService {
           ],
         },
         {
-          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          timeout: Number(process.env.GROQ_TIMEOUT_MS || 12000),
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://zitboard.dev",
+            "X-Title": "ZitBoard Dashboard Platform",
+          },
+          timeout: Number(process.env.OPENROUTER_TIMEOUT_MS || 30000),
         },
       );
 
@@ -399,10 +404,10 @@ export class AiService {
 
       if (!summary || insights.length === 0 || !recommendation || !riskLevel) return null;
 
-      this.logger.log(`Groq sales insight succeeded for tenant ${input.tenantId}`);
-      return { model: this.groqModel, summary, insights, recommendation, riskLevel, source: "groq", generatedAt: new Date().toISOString(), currencyCode: input.currencyCode };
+      this.logger.log(`OpenRouter sales insight succeeded for tenant ${input.tenantId}`);
+      return { model: this.openRouterModel, summary, insights, recommendation, riskLevel, source: "openrouter", generatedAt: new Date().toISOString(), currencyCode: input.currencyCode };
     } catch (error) {
-      this.logger.warn(`Groq sales insight fell back to heuristics for tenant ${input.tenantId}: ${(error as Error).message}`);
+      this.logger.warn(`OpenRouter sales insight fell back to heuristics for tenant ${input.tenantId}: ${(error as Error).message}`);
       return null;
     }
   }
@@ -479,23 +484,23 @@ export class AiService {
   }
 
   private async generateOpenAiDashboardAnalysis(input: DashboardAnalysisInput): Promise<DashboardAnalysisResult | null> {
-    const apiKey = process.env.GROQ_API_KEY?.trim();
+    const apiKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
       this.logger.debug(
-        `Groq dashboard analysis skipped for tenant ${input.tenantId}: GROQ_API_KEY is not configured.`,
+        `OpenRouter dashboard analysis skipped for tenant ${input.tenantId}: OPENROUTER_API_KEY is not configured.`,
       );
       return null;
     }
 
     this.logger.log(
-      `Groq dashboard analysis requested for tenant ${input.tenantId} | model=${this.groqModel}`,
+      `OpenRouter dashboard analysis requested for tenant ${input.tenantId} | model=${this.openRouterModel}`,
     );
 
     try {
       const response = await axios.post(
-        `${this.groqBaseUrl}/chat/completions`,
+        `${this.openRouterBaseUrl}/chat/completions`,
         {
-          model: this.groqModel,
+          model: this.openRouterModel,
           response_format: { type: "json_object" },
           messages: [
             {
@@ -524,8 +529,10 @@ export class AiService {
           headers: {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
+            "HTTP-Referer": "https://zitboard.dev",
+            "X-Title": "ZitBoard Dashboard Platform",
           },
-          timeout: Number(process.env.GROQ_TIMEOUT_MS || 12000),
+          timeout: Number(process.env.OPENROUTER_TIMEOUT_MS || 30000),
         },
       );
 
@@ -545,21 +552,21 @@ export class AiService {
       }
 
       this.logger.log(
-        `Groq dashboard analysis succeeded for tenant ${input.tenantId} | model=${this.groqModel}`,
+        `OpenRouter dashboard analysis succeeded for tenant ${input.tenantId} | model=${this.openRouterModel}`,
       );
       return {
-        model: this.groqModel,
+        model: this.openRouterModel,
         summary,
         highlights,
         actions,
         riskLevel,
-        source: "groq",
+        source: "openrouter",
         generatedAt: new Date().toISOString(),
         salesCurrencyCode: input.salesCurrencyCode,
       };
     } catch (error) {
       this.logger.warn(
-        `Groq dashboard analysis fell back to heuristics for tenant ${input.tenantId} | model=${this.groqModel} | ${(error as Error).message}`,
+        `OpenRouter dashboard analysis fell back to heuristics for tenant ${input.tenantId} | model=${this.openRouterModel} | ${(error as Error).message}`,
       );
       return null;
     }

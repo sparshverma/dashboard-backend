@@ -178,9 +178,9 @@ const TOOLS: OpenAiTool[] = [
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
-  private readonly groqBaseUrl = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
-  private readonly model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-  private readonly timeoutMs = Number(process.env.GROQ_TIMEOUT_MS || 30000);
+  private readonly openRouterBaseUrl = (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+  private readonly model = process.env.OPENROUTER_MODEL || "google/gemma-4-31b-it";
+  private readonly timeoutMs = Number(process.env.OPENROUTER_TIMEOUT_MS || 30000);
   private readonly maxHistoryTurns = parseInt(process.env.ASSISTANT_MAX_HISTORY_TURNS ?? "10", 10);
 
   constructor(
@@ -222,9 +222,9 @@ export class AssistantService {
     const toolsUsed: ToolName[] = [];
     let finalReply = "";
 
-    const apiKey = process.env.GROQ_API_KEY?.trim();
+    const apiKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
-      finalReply = "The AI assistant is not configured yet (missing GROQ_API_KEY). Please contact your administrator.";
+      finalReply = "The AI assistant is not configured yet (missing OPENROUTER_API_KEY). Please contact your administrator.";
     } else {
       try {
         finalReply = await this.runAgenticLoop(tenantId, messages, toolsUsed, apiKey);
@@ -301,11 +301,11 @@ export class AssistantService {
     const MAX_ROUNDS = 5;
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const response = await this.callGroq(messages, apiKey);
+      const response = await this.callOpenRouter(messages, apiKey);
       const choice = response.choices?.[0];
 
       if (!choice) {
-        this.logger.warn(`[Assistant] Groq returned no choices (round ${round})`);
+        this.logger.warn(`[Assistant] OpenRouter returned no choices (round ${round})`);
         return "I could not generate a response. Please try again.";
       }
 
@@ -341,9 +341,9 @@ export class AssistantService {
     return "I reached the maximum reasoning steps. Please try a more specific question.";
   }
 
-  private async callGroq(messages: OpenAiMessage[], apiKey: string) {
+  private async callOpenRouter(messages: OpenAiMessage[], apiKey: string) {
     const response = await axios.post(
-      `${this.groqBaseUrl}/chat/completions`,
+      `${this.openRouterBaseUrl}/chat/completions`,
       {
         model: this.model,
         messages,
@@ -351,7 +351,12 @@ export class AssistantService {
         tool_choice: "auto",
       },
       {
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://zitboard.dev",
+          "X-Title": "ZitBoard Dashboard Platform",
+        },
         timeout: this.timeoutMs,
       },
     );

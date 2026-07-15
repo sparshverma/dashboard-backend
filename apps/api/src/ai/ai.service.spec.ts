@@ -23,7 +23,7 @@ describe("AiService", () => {
 
   afterEach(() => {
     jest.clearAllMocks();
-    delete process.env.OPENAI_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
     process.env.ML_SERVICE_URL = originalMlServiceUrl;
   });
 
@@ -46,7 +46,7 @@ describe("AiService", () => {
     expect(result.topApplicants).toHaveLength(1);
   });
 
-  it("falls back to heuristic dashboard analysis when OpenAI is not configured", async () => {
+  it("falls back to heuristic dashboard analysis when OpenRouter is not configured", async () => {
     prismaMock.onboardingSession.findUnique.mockResolvedValue({
       id: "session-1",
       answers: {},

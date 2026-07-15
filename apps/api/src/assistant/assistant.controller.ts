@@ -60,8 +60,8 @@ export class AssistantController {
   health() {
     return {
       status: "ok",
-      groqConfigured: Boolean(process.env.GROQ_API_KEY?.trim()),
-      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+      openRouterConfigured: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
+      model: process.env.OPENROUTER_MODEL || "google/gemma-4-31b-it",
     };
   }
 }
