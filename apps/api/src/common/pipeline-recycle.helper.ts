@@ -17,7 +17,8 @@ export async function recycleThroughPipeline(tenantId: string, source: string, r
     const year = now.getFullYear();
     const month = (now.getMonth() + 1).toString().padStart(2, "0");
     const day = now.getDate().toString().padStart(2, "0");
-    const storagePath = `raw_ingestion_log/${tenantId}/${source}/${year}/${month}/${day}/${hash}.json`;
+    const safeSource = source.replace(/[<>:"/\\|?*]/g, "_");
+    const storagePath = `raw_ingestion_log/${tenantId}/${safeSource}/${year}/${month}/${day}/${hash}.json`;
 
     // Persist raw state (Bronze Tier)
     const savedPath = await storage.uploadBlob(storagePath, serializedPayload);

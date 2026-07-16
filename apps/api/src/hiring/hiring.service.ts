@@ -75,7 +75,7 @@ export class HiringService {
   }
 
   async ingestFromGoogleSheet(tenantId: string, applicants: IngestApplicantInput[]): Promise<IngestionResult> {
-    const result = await this.ingestion.submit(
+    return this.ingestion.submit(
       tenantId,
       "hiring",
       applicants.map((a) => ({ ...a })),
@@ -88,13 +88,11 @@ export class HiringService {
           update: { ...applicant, appliedAt },
         });
       },
+      async (tid, item) => {
+        const applicant = item as unknown as IngestApplicantInput;
+        await recycleThroughPipeline(tid, applicant.source || "hiring-sheets", applicant);
+      },
     );
-
-    for (const applicant of applicants) {
-      await recycleThroughPipeline(tenantId, applicant.source || "hiring-sheets", applicant);
-    }
-
-    return result;
   }
 
   async funnel(tenantId: string) {

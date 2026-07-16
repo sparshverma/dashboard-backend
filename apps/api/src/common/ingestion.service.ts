@@ -34,6 +34,7 @@ export class IngestionService {
     plugin: string,
     items: IngestionItem[],
     upsertFn: (tenantId: string, item: IngestionItem) => Promise<void>,
+    postIngestFn?: (tenantId: string, item: IngestionItem) => Promise<void>,
   ): Promise<IngestionResult> {
     const job = await this.prisma.ingestionJob.create({
       data: {
@@ -46,6 +47,29 @@ export class IngestionService {
       },
     });
 
+    // Execute the processing loop asynchronously in the background
+    this.processJobBackground(job.id, tenantId, plugin, items, upsertFn, postIngestFn).catch((err) => {
+      this.logger.error(`Error during background ingestion job ${job.id}: ${err instanceof Error ? err.message : String(err)}`);
+    });
+
+    return {
+      jobId: job.id,
+      status: "running",
+      totalItems: items.length,
+      processed: 0,
+      failed: 0,
+      duplicates: 0,
+    };
+  }
+
+  private async processJobBackground(
+    jobId: string,
+    tenantId: string,
+    plugin: string,
+    items: IngestionItem[],
+    upsertFn: (tenantId: string, item: IngestionItem) => Promise<void>,
+    postIngestFn?: (tenantId: string, item: IngestionItem) => Promise<void>,
+  ): Promise<void> {
     let processed = 0;
     let failed = 0;
     let duplicates = 0;
@@ -75,6 +99,12 @@ export class IngestionService {
             data: { tenantId, plugin, recordHash: hash, externalId: item.externalId },
           }).catch(() => { /* ignore duplicate constraint race */ });
 
+          if (postIngestFn) {
+            await postIngestFn(tenantId, item).catch((err) => {
+              this.logger.warn(`Post-ingest callback failed for ${item.externalId}: ${err instanceof Error ? err.message : String(err)}`);
+            });
+          }
+
           break;
         } catch (err) {
           lastError = err instanceof Error ? err.message : "Unknown error";
@@ -89,14 +119,14 @@ export class IngestionService {
         processed++;
       } else {
         failed++;
-        this.logger.error(`Dead-letter: item ${item.externalId} in job ${job.id} after max retries: ${lastError}`);
+        this.logger.error(`Dead-letter: item ${item.externalId} in job ${jobId} after max retries: ${lastError}`);
       }
     }
 
     const finalStatus = failed > 0 ? (processed > 0 ? "partial" : "failed") : "completed";
 
     await this.prisma.ingestionJob.update({
-      where: { id: job.id },
+      where: { id: jobId },
       data: {
         status: finalStatus,
         processed,
@@ -112,10 +142,8 @@ export class IngestionService {
       action: `ingestion.${plugin}.${finalStatus}`,
       resource: "ingestion",
       outcome: failed > 0 ? "failure" : "success",
-      details: `job=${job.id} total=${items.length} processed=${processed} failed=${failed} dupes=${duplicates}`,
+      details: `job=${jobId} total=${items.length} processed=${processed} failed=${failed} dupes=${duplicates}`,
     });
-
-    return { jobId: job.id, status: finalStatus, totalItems: items.length, processed, failed, duplicates };
   }
 
   /**

@@ -106,7 +106,41 @@ function parseCredentialRecord<T extends Error>(
 export function isGoogleServiceAccountConfigured(serviceAccountRaw: string | undefined): boolean {
   const trimmed = (serviceAccountRaw || "").trim();
   const stripped = stripMatchingQuotes(trimmed);
-  return !!(stripped && stripped !== "null" && stripped !== "undefined");
+  if (!stripped || stripped === "null" || stripped === "undefined") {
+    return false;
+  }
+
+  // Check if it is an existing file path
+  try {
+    if (fs.existsSync(stripped)) {
+      return true;
+    }
+  } catch {
+    // Ignore fs check errors
+  }
+
+  // Check if it starts with a JSON object format
+  if (stripped.startsWith("{")) {
+    try {
+      JSON.parse(stripped);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Check if it is base64-encoded JSON
+  try {
+    const decoded = Buffer.from(stripped, "base64").toString("utf8").trim();
+    if (decoded.startsWith("{")) {
+      JSON.parse(decoded);
+      return true;
+    }
+  } catch {
+    // Ignore base64/JSON parsing failures
+  }
+
+  return false;
 }
 
 export async function createGoogleSheetsClient<T extends Error>(

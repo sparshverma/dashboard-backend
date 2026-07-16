@@ -32,7 +32,7 @@ export class SalesService {
   ) {}
 
   async ingest(tenantId: string, leads: IngestLeadInput[]): Promise<IngestionResult> {
-    const result = await this.ingestion.submit(
+    return this.ingestion.submit(
       tenantId,
       "sales",
       leads.map((l) => ({ ...l })),
@@ -44,13 +44,11 @@ export class SalesService {
           update: { ...lead },
         });
       },
+      async (tid, item) => {
+        const lead = item as unknown as IngestLeadInput;
+        await recycleThroughPipeline(tid, lead.source || "sales-upload", lead);
+      },
     );
-
-    for (const lead of leads) {
-      await recycleThroughPipeline(tenantId, lead.source || "sales-upload", lead);
-    }
-
-    return result;
   }
 
   async trends(tenantId: string) {
