@@ -43,6 +43,41 @@ export class SalesService {
           create: { tenantId: tid, ...lead },
           update: { ...lead },
         });
+
+        // Mirror to SalesRecord for analytics support
+        const record = await this.prisma.salesRecord.upsert({
+          where: { tenantId_externalId: { tenantId: tid, externalId: lead.externalId } },
+          create: {
+            tenantId: tid,
+            externalId: lead.externalId,
+            recordDate: new Date(),
+            totalValue: lead.valueEstimate,
+            channel: lead.source || "csv-excel",
+            product: lead.companyName,
+          },
+          update: {
+            totalValue: lead.valueEstimate,
+            channel: lead.source || "csv-excel",
+            product: lead.companyName,
+          },
+        });
+
+        await this.prisma.salesRecordCategory.upsert({
+          where: {
+            salesRecordId_categoryName: {
+              salesRecordId: record.id,
+              categoryName: lead.status || "new",
+            },
+          },
+          create: {
+            salesRecordId: record.id,
+            categoryName: lead.status || "new",
+            value: lead.valueEstimate,
+          },
+          update: {
+            value: lead.valueEstimate,
+          },
+        });
       },
       async (tid, item) => {
         const lead = item as unknown as IngestLeadInput;

@@ -95,7 +95,7 @@ export class DiagnosticsService {
         const source = salesStep?.source && typeof salesStep.source === "string" ? salesStep.source.trim() : null;
         const link = salesStep?.googleSheetsLink && typeof salesStep.googleSheetsLink === "string" ? salesStep.googleSheetsLink.trim() : null;
 
-        const isConfigured = source === "salesforce" || source === "hubspot" || (source === "google-sheets" && !!link);
+        const isConfigured = source === "google-sheets" ? !!link : !!source;
 
         return {
           configured: isConfigured,
@@ -104,12 +104,23 @@ export class DiagnosticsService {
           googleSheetsLinkRedacted: link ? redactSheetLink(link) : null,
         };
       }
-      const cfg = await getConfiguredHiringGoogleSheets(this.prisma, tenantId);
+
+      const session = await this.prisma.onboardingSession.findUnique({
+        where: { tenantId },
+        select: { answers: true },
+      });
+      const answers = session?.answers as Record<string, unknown> | null | undefined;
+      const hiringStep = answers?.["hiring-required"] as Record<string, unknown> | null | undefined;
+      const source = hiringStep?.source && typeof hiringStep.source === "string" ? hiringStep.source.trim() : null;
+      const link = hiringStep?.googleSheetsLink && typeof hiringStep.googleSheetsLink === "string" ? hiringStep.googleSheetsLink.trim() : null;
+
+      const isConfigured = source === "google-sheets" ? !!link : !!source;
+
       return {
-        configured: cfg !== null,
-        source: cfg?.source ?? null,
-        googleSheetsLinkPresent: !!cfg?.googleSheetsLink,
-        googleSheetsLinkRedacted: cfg?.googleSheetsLink ? redactSheetLink(cfg.googleSheetsLink) : null,
+        configured: isConfigured,
+        source,
+        googleSheetsLinkPresent: link !== null,
+        googleSheetsLinkRedacted: link ? redactSheetLink(link) : null,
       };
     } catch (error) {
       this.logger.warn(`Failed to collect onboarding diagnostics for ${plugin}/${tenantId}: ${(error as Error).message}`);
