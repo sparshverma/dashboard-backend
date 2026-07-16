@@ -502,12 +502,15 @@ export class CsvExcelSalesConnector implements SalesSourceConnector {
   constructor(private readonly prisma: PrismaService) {}
 
   async refresh(tenantId: string): Promise<number> {
+    await this.syncLeadsToRecords(tenantId);
     return this.prisma.salesLead.count({
       where: { tenantId },
     });
   }
 
   async refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }> {
+    await this.syncLeadsToRecords(tenantId);
+
     const recordCount = await this.prisma.salesRecord.count({
       where: { tenantId },
     });
@@ -532,5 +535,47 @@ export class CsvExcelSalesConnector implements SalesSourceConnector {
       categories: categories.map((c) => c.categoryName),
       currencyCode,
     };
+  }
+
+  private async syncLeadsToRecords(tenantId: string): Promise<void> {
+    const leads = await this.prisma.salesLead.findMany({
+      where: { tenantId },
+    });
+
+    for (const lead of leads) {
+      const record = await this.prisma.salesRecord.upsert({
+        where: { tenantId_externalId: { tenantId, externalId: lead.externalId } },
+        create: {
+          tenantId,
+          externalId: lead.externalId,
+          recordDate: lead.createdAt || new Date(),
+          totalValue: lead.valueEstimate,
+          channel: lead.source || "csv-excel",
+          product: lead.companyName,
+        },
+        update: {
+          totalValue: lead.valueEstimate,
+          channel: lead.source || "csv-excel",
+          product: lead.companyName,
+        },
+      });
+
+      await this.prisma.salesRecordCategory.upsert({
+        where: {
+          salesRecordId_categoryName: {
+            salesRecordId: record.id,
+            categoryName: lead.status || "new",
+          },
+        },
+        create: {
+          salesRecordId: record.id,
+          categoryName: lead.status || "new",
+          value: lead.valueEstimate,
+        },
+        update: {
+          value: lead.valueEstimate,
+        },
+      });
+    }
   }
 }
