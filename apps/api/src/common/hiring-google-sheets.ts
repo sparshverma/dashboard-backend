@@ -1,5 +1,5 @@
 import type { PrismaService } from "../prisma/prisma.service";
-import { createGoogleSheetsClient } from "./google-sheets-auth";
+import { createGoogleSheetsClient, isGoogleServiceAccountConfigured } from "./google-sheets-auth";
 import { selectBestSheetTab } from "./sheet-selector";
 import {
   extractGoogleSpreadsheetId,
@@ -116,23 +116,28 @@ export async function loadHiringApplicantsFromGoogleSheet(
   }
 
   let rows: unknown[][] = [];
-  let lastIssue: HiringSyncIssue | null = null;
+  let publicFetchIssue: HiringSyncIssue | null = null;
   try {
     rows = await fetchPublicGoogleSheetRows(link);
   } catch (error) {
-    lastIssue = toHiringSyncIssue(error);
+    publicFetchIssue = toHiringSyncIssue(error);
   }
 
   if (!rows.length) {
     try {
       rows = await loadHiringRowsWithSheetsApi(spreadsheetId);
     } catch (error) {
-      lastIssue = toHiringSyncIssue(error);
+      const apiIssue = toHiringSyncIssue(error);
+      const hasServiceAccount = isGoogleServiceAccountConfigured(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+      if (!hasServiceAccount && publicFetchIssue) {
+        throw publicFetchIssue;
+      }
+      throw apiIssue;
     }
   }
 
   if (!rows.length) {
-    throw lastIssue ?? new HiringSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured hiring Google Sheet has no rows.");
+    throw new HiringSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured hiring Google Sheet has no rows.");
   }
 
   const { headerMap, hasHeaders, headerRowIndex } = findHeaderSelection(rows);

@@ -103,12 +103,18 @@ function parseCredentialRecord<T extends Error>(
   return value as Record<string, unknown>;
 }
 
+export function isGoogleServiceAccountConfigured(serviceAccountRaw: string | undefined): boolean {
+  const trimmed = (serviceAccountRaw || "").trim();
+  const stripped = stripMatchingQuotes(trimmed);
+  return !!(stripped && stripped !== "null" && stripped !== "undefined");
+}
+
 export async function createGoogleSheetsClient<T extends Error>(
   serviceAccountRaw: string | undefined,
   invalidIssue: GoogleIssueFactory<T>,
   adcIssue: GoogleIssueFactory<T>,
 ) {
-  if (serviceAccountRaw && serviceAccountRaw.trim().length > 0) {
+  if (isGoogleServiceAccountConfigured(serviceAccountRaw)) {
     const parsed = parseCredentialRecord(serviceAccountRaw, invalidIssue);
     const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email : undefined;
     const privateKey = typeof parsed.private_key === "string" ? parsed.private_key : undefined;

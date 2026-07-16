@@ -2,7 +2,7 @@ import { Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
 import { randomUUID } from "node:crypto";
-import { createGoogleSheetsClient } from "./google-sheets-auth";
+import { createGoogleSheetsClient, isGoogleServiceAccountConfigured } from "./google-sheets-auth";
 import { selectBestSheetTab } from "./sheet-selector";
 import {
   extractGoogleSpreadsheetId,
@@ -339,7 +339,7 @@ export async function loadSalesRecordsFromGoogleSheet(
   }
 
   let rows: unknown[][] = [];
-  let lastIssue: SalesSyncIssue | null = null;
+  let publicFetchIssue: SalesSyncIssue | null = null;
 
   try {
     const publicRows = await fetchPublicGoogleSheetRows(link);
@@ -353,19 +353,24 @@ export async function loadSalesRecordsFromGoogleSheet(
       );
     }
   } catch (error) {
-    lastIssue = toSalesSyncIssue(error);
+    publicFetchIssue = toSalesSyncIssue(error);
   }
 
   if (!rows.length) {
     try {
       rows = await loadSalesRowsWithSheetsApi(spreadsheetId);
     } catch (error) {
-      lastIssue = toSalesSyncIssue(error);
+      const apiIssue = toSalesSyncIssue(error);
+      const hasServiceAccount = isGoogleServiceAccountConfigured(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+      if (!hasServiceAccount && publicFetchIssue) {
+        throw publicFetchIssue;
+      }
+      throw apiIssue;
     }
   }
 
   if (!rows.length) {
-    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
+    throw new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "The configured Google Sheet has no rows.");
   }
 
   return parseSalesSheet(rows);

@@ -104,7 +104,27 @@ function logIntegrationReadiness() {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+
+  app.use(
+    express.json({
+      limit: "10mb",
+      verify: (req: any, res, buf) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
+
+  app.use(
+    express.urlencoded({
+      limit: "10mb",
+      extended: true,
+      verify: (req: any, res, buf) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
+
   app.enableShutdownHooks();
 
   logIntegrationReadiness();
