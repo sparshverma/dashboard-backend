@@ -305,6 +305,15 @@ export function OnboardingWizard() {
   });
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => {
+        setError(null);
+      }, 15000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
   async function handleDisconnectCrm(provider: string) {
     if (!tenantId) return;
     if (!window.confirm(`Are you sure you want to disconnect ${provider === "salesforce" ? "Salesforce" : "HubSpot"}? This will permanently delete all synchronized leads and records.`)) {

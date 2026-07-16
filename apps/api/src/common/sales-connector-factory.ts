@@ -5,16 +5,21 @@ import {
   HubspotSalesConnector,
   SalesforceSalesConnector,
   SalesSourceConnector,
+  CsvExcelSalesConnector,
 } from "./sales-connectors";
 
 @Injectable()
 export class SalesConnectorFactory {
+  private readonly csvExcel: CsvExcelSalesConnector;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly googleSheets: GoogleSheetsSalesConnector,
     private readonly hubspot: HubspotSalesConnector,
     private readonly salesforce: SalesforceSalesConnector,
-  ) {}
+  ) {
+    this.csvExcel = new CsvExcelSalesConnector(prisma);
+  }
 
   async getConnectorForTenant(tenantId: string): Promise<SalesSourceConnector> {
     const session = await this.prisma.onboardingSession.findUnique({
@@ -33,6 +38,8 @@ export class SalesConnectorFactory {
         return this.hubspot;
       case "salesforce":
         return this.salesforce;
+      case "csv-excel":
+        return this.csvExcel;
       default:
         throw new BadRequestException(`Unsupported sales integration source: ${source}`);
     }

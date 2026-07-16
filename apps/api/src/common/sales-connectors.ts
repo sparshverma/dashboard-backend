@@ -494,3 +494,43 @@ export class SalesforceSalesConnector implements SalesSourceConnector {
     }
   }
 }
+
+@Injectable()
+export class CsvExcelSalesConnector implements SalesSourceConnector {
+  readonly sourceKey = "csv-excel";
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async refresh(tenantId: string): Promise<number> {
+    return this.prisma.salesLead.count({
+      where: { tenantId },
+    });
+  }
+
+  async refreshRecords(tenantId: string): Promise<{ recordCount: number; categories: string[]; currencyCode: string | null }> {
+    const recordCount = await this.prisma.salesRecord.count({
+      where: { tenantId },
+    });
+
+    const categories = await this.prisma.salesRecordCategory.findMany({
+      where: { salesRecord: { tenantId } },
+      select: { categoryName: true },
+      distinct: ["categoryName"],
+    });
+
+    const session = await this.prisma.onboardingSession.findUnique({
+      where: { tenantId },
+      select: { answers: true },
+    });
+
+    const answers = session?.answers as any;
+    const salesStep = answers?.["sales-required"];
+    const currencyCode = salesStep?.currency || null;
+
+    return {
+      recordCount,
+      categories: categories.map((c) => c.categoryName),
+      currencyCode,
+    };
+  }
+}

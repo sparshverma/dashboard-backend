@@ -425,6 +425,15 @@ export function ProfileWorkspace() {
     }, 4500);
   }
 
+  useEffect(() => {
+    if (bannerMessage) {
+      const timer = setTimeout(() => {
+        setBannerMessage(null);
+      }, 15000);
+      return () => clearTimeout(timer);
+    }
+  }, [bannerMessage]);
+
   async function handleDisconnectCrm(provider: string) {
     if (!tenantId) return;
     if (!window.confirm(`Are you sure you want to disconnect ${provider === "salesforce" ? "Salesforce" : "HubSpot"}? This will permanently delete all synchronized leads and records.`)) {
