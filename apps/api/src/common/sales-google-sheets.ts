@@ -96,24 +96,29 @@ export async function loadSalesLeadsFromGoogleSheet(link: string): Promise<Sales
   }
 
   let rows: unknown[][] = [];
-  let lastIssue: SalesSyncIssue | null = null;
+  let publicFetchIssue: SalesSyncIssue | null = null;
 
   try {
     rows = await fetchPublicGoogleSheetRows(link);
   } catch (error) {
-    lastIssue = toSalesSyncIssue(error);
+    publicFetchIssue = toSalesSyncIssue(error);
   }
 
   if (!rows.length) {
     try {
       rows = await loadSalesRowsWithSheetsApi(spreadsheetId);
     } catch (error) {
-      lastIssue = toSalesSyncIssue(error);
+      const apiIssue = toSalesSyncIssue(error);
+      const hasServiceAccount = isGoogleServiceAccountConfigured(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+      if (!hasServiceAccount && publicFetchIssue) {
+        throw publicFetchIssue;
+      }
+      throw apiIssue;
     }
   }
 
   if (!rows.length) {
-    throw lastIssue ?? new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "No parseable sales rows were found in the configured Google Sheet.");
+    throw new SalesSyncIssue("GOOGLE_SHEETS_EMPTY", "No parseable sales rows were found in the configured Google Sheet.");
   }
 
   const { headerMap, hasHeaders, headerRowIndex } = findHeaderSelection(rows);
